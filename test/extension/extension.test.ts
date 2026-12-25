@@ -18,6 +18,7 @@ suite('BlaiseDiff', () => {
     assert.ok(found, 'The extension is not installed.');
     extension = found;
     await extension.activate();
+    await loadFirstPage();
   });
 
   teardown(async () => {
@@ -81,6 +82,21 @@ suite('BlaiseDiff', () => {
     assert.match(panel.webview.html, new RegExp(`<html lang="${vscode.env.language}"`));
   });
 });
+
+/**
+ * The first page of a tab ever loaded in a profile makes VS Code set up a service worker. If that
+ * tab closes before the end, the next one can stay blank for good. The tests are fast enough to
+ * do that, so they let a first page load completely.
+ */
+async function loadFirstPage(): Promise<void> {
+  const panel = vscode.window.createWebviewPanel(VIEW_TYPE, '', vscode.ViewColumn.One, {
+    enableScripts: true,
+  });
+  const loaded = new Promise((resolve) => panel.webview.onDidReceiveMessage(resolve));
+  panel.webview.html = '<script>acquireVsCodeApi().postMessage("loaded")</script>';
+  await loaded;
+  panel.dispose();
+}
 
 function openTabs(): vscode.Tab[] {
   return vscode.window.tabGroups.all
