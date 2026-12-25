@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { answerWith, eventually, letUserAnswer, openProject, Page, type Project } from './tools.ts';
@@ -149,7 +149,10 @@ suite('Uncommitted changes', () => {
   });
 
   test('can start a repository', async () => {
+    // Like the clone of an empty repository: the branch follows one that the remote does not have.
     await project.run('switch', '--quiet', '--orphan', 'fresh');
+    await project.run('config', 'branch.fresh.remote', 'origin');
+    await project.run('config', 'branch.fresh.merge', 'refs/heads/fresh');
     await change({ 'new.txt': 'New\n' });
     await showsHead('fresh');
     await showsFiles({ untracked: 'new.txt' });
@@ -159,6 +162,7 @@ suite('Uncommitted changes', () => {
     await showsFiles({});
     const head = await project.run('rev-parse', 'HEAD');
     await eventually(() => assert.equal(page.shown?.commit, head));
+    assert.equal(page.shown?.upstream, undefined);
 
     page.ask({ type: 'publish', repository });
     await eventually(() => assert.equal(page.shown?.upstream?.name, 'origin/fresh'));
@@ -301,6 +305,9 @@ suite('Uncommitted changes', () => {
       await showsRemote(0, 0);
     });
 
+    const resolve = (...paths: string[]) =>
+      page.ask({ type: 'stage', repository, group: 'conflicts', paths });
+
     test('end a merge once the conflicts are resolved', async () => {
       await assert.rejects(project.run('merge', 'origin/feature/discount'));
       await project.refresh();
@@ -309,16 +316,13 @@ suite('Uncommitted changes', () => {
       const message = "Merge remote-tracking branch 'origin/feature/discount'";
       await eventually(() => assert.equal(page.draft?.text, message));
 
-      const questions = answerWith('Keep the file', undefined, 'Keep the file', 'Stage anyway');
-      const resolve = () => {
-        const paths = ['notes.txt', 'price.js'];
-        page.ask({ type: 'stage', repository, group: 'conflicts', paths });
-      };
-      resolve();
+      // To give up at the second question also cancels the first answer.
+      const questions = answerWith('Delete the file', undefined, 'Keep the file', 'Stage anyway');
+      resolve('notes.txt', 'price.js');
       await eventually(() => assert.equal(questions.length, 2));
       assert.match(questions[0] ?? '', /“notes\.txt” was deleted on our side/);
       assert.match(questions[1] ?? '', /“price\.js” still has conflict markers/);
-      resolve();
+      resolve('notes.txt', 'price.js');
       await showsFiles({ staged: 'notes.txt price.js' });
 
       commit(message, { all: false });
@@ -328,11 +332,29 @@ suite('Uncommitted changes', () => {
       assert.equal(await project.run('log', '-1', '--merges', '--format=%s'), message);
     });
 
+    test('lose a file that one side deleted, if the user agrees', async () => {
+      await assert.rejects(project.run('merge', 'origin/feature/discount'));
+      await project.refresh();
+      await showsFiles({ conflicts: 'notes.txt price.js' });
+
+      answerWith('Delete the file');
+      resolve('notes.txt');
+      await showsFiles({ conflicts: 'price.js' });
+      await assert.rejects(readFile(join(project.directory, 'notes.txt')), { code: 'ENOENT' });
+    });
+
     test('wait for the end of a rebase', async () => {
       await assert.rejects(project.run('rebase', 'origin/feature/discount'));
       await project.refresh();
       await showsHead(undefined, 'rebase');
       await showsFiles({ conflicts: 'notes.txt price.js' });
+
+      // The user already deleted the file: there is nothing left to ask.
+      const questions = answerWith();
+      await rm(join(project.directory, 'notes.txt'));
+      resolve('notes.txt');
+      await showsFiles({ conflicts: 'price.js', staged: 'notes.txt' });
+      assert.deepEqual(questions, []);
     });
   });
 });

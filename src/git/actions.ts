@@ -14,10 +14,11 @@ export async function stage(
   t: Translate,
 ): Promise<void> {
   if (changes.length === 0) return; // Git would stage everything.
-  for (const change of changes) {
-    if (!(await settleDeletion(change, t))) return;
-  }
-  if (await acceptMarkers(changes, t)) await repository.add(pathsOf(changes));
+  const unwanted = await chooseDeletions(changes, t);
+  if (!unwanted || !(await acceptMarkers(changes, t))) return;
+  // Not before the last question: until then, the user can give up.
+  for (const file of unwanted) await vscode.workspace.fs.delete(file);
+  await repository.add(pathsOf(changes));
 }
 
 export async function unstage(repository: GitRepository, changes: Changes): Promise<void> {
@@ -112,16 +113,31 @@ function ask(question: string, detail: string, ...answers: string[]): Thenable<s
   return vscode.window.showWarningMessage(question, { modal: true, detail }, ...answers);
 }
 
-/** One side deleted the file, the other changed it. Returns false when the user gives up. */
-async function settleDeletion({ status, uri }: GitChange, t: Translate): Promise<boolean> {
-  const byUs = status === GitStatus.DELETED_BY_US;
-  if (!byUs && status !== GitStatus.DELETED_BY_THEM) return true;
+/**
+ * Asks what to do with the files that one side deleted and that the other changed. Returns those to
+ * delete, or `undefined` when the user gives up.
+ */
+async function chooseDeletions(changes: Changes, t: Translate): Promise<vscode.Uri[] | undefined> {
+  const unwanted: vscode.Uri[] = [];
+  for (const { status, uri } of changes) {
+    const byUs = status === GitStatus.DELETED_BY_US;
+    if (!byUs && status !== GitStatus.DELETED_BY_THEM) continue;
+    if (!(await exists(uri))) continue; // The user already chose to delete it.
 
-  const [keep, remove] = [t('deletion.keep'), t('deletion.delete')];
-  const question = t(byUs ? 'deletion.byUs' : 'deletion.byThem', { name: nameOf(uri) });
-  const answer = await ask(question, '', keep, remove);
-  if (answer === remove) await vscode.workspace.fs.delete(uri);
-  return answer !== undefined;
+    const [keep, remove] = [t('deletion.keep'), t('deletion.delete')];
+    const question = t(byUs ? 'deletion.byUs' : 'deletion.byThem', { name: nameOf(uri) });
+    const answer = await ask(question, '', keep, remove);
+    if (answer === undefined) return undefined;
+    if (answer === remove) unwanted.push(uri);
+  }
+  return unwanted;
+}
+
+function exists(file: vscode.Uri): Thenable<boolean> {
+  return vscode.workspace.fs.stat(file).then(
+    () => true,
+    () => false,
+  );
 }
 
 /** Asks for confirmation when files still have conflict markers. */
