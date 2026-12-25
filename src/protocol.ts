@@ -212,6 +212,8 @@ const hostMessages = {
     commits: isListOf(isCommit),
     /** Whether the history ends with them. */
     isComplete: isBoolean,
+    /** The current commit, if the history has it: the uncommitted changes lead to it. */
+    head: isOptional(isHash),
   }),
   /** Every branch, each time that one of them moves. */
   branches: isShape({
@@ -219,6 +221,8 @@ const hostMessages = {
     all: isListOf(isBranch),
     /** The `ref` of the branch that the others are merged into, if there is one. */
     base: isOptional(isString),
+    /** The `ref` of the only branch whose commits the history has. Missing when it has them all. */
+    shown: isOptional(isString),
   }),
   /** Answers `inspect`. */
   details: isShape({ repository, details: isCommitDetails }),
@@ -254,6 +258,8 @@ const webviewMessages = {
   publish: isShape({ repository }),
   /** Asks for the commits that follow the first `from` ones. */
   more: isShape({ repository, from: isCount }),
+  /** Asks for the commits of a single branch, by its `ref`, or for those of all of them. */
+  filter: isShape({ repository, branch: isOptional(isString) }),
   /** Asks for what the list does not show of a commit. */
   inspect: isShape({ repository, commit: isHash }),
   /** Asks for the last ancestor that two commits have in common. */

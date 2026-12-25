@@ -1,3 +1,4 @@
+import { extendGraph, startGraph, type Graph } from '../src/core/graph.ts';
 import type { Action, HostMessage, Problem, Repositories } from '../src/protocol.ts';
 
 /** What a message says, without its type. */
@@ -9,8 +10,8 @@ export interface State {
   draft: Content<'draft'>;
   action: Action | undefined;
   problem: Problem | undefined;
-  /** All the commits received so far. */
-  history: Omit<Content<'history'>, 'from'> | undefined;
+  /** All the commits received so far, and where the graph draws them. */
+  history: (Omit<Content<'history'>, 'from' | 'head'> & { graph: Graph }) | undefined;
   /** Why there is no other commit. */
   historyFailure: Content<'unreadable'> | undefined;
   branches: Content<'branches'> | undefined;
@@ -49,14 +50,16 @@ export function receive(state: State, message: HostMessage): State {
     case 'problem':
       return { ...state, problem: message.problem };
     case 'history': {
-      const { repository, from, commits, isComplete } = message;
-      const known = about(repository, state.history)?.commits ?? [];
+      const { repository, from, commits, isComplete, head } = message;
+      const known = from > 0 ? about(repository, state.history) : undefined;
       // These commits follow others that are no longer there.
-      if (from > 0 && from !== known.length) return state;
+      if (from !== (known?.commits.length ?? 0)) return state;
       const history = {
         repository,
-        commits: from > 0 ? [...known, ...commits] : commits,
+        commits: known ? [...known.commits, ...commits] : commits,
         isComplete,
+        // The graph goes on from where the previous commits left it.
+        graph: extendGraph(known?.graph ?? startGraph(head), commits),
       };
       return { ...state, history, historyFailure: undefined };
     }

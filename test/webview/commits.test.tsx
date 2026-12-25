@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { answer, hashOf, readHistory } from '../../bench/page/commits.ts';
+import { hashOf, huge, readHistory, simulate } from '../../bench/page/commits.ts';
 import { scenarios } from '../../bench/page/scenarios.ts';
 import type { HostMessage } from '../../src/protocol.ts';
 import {
@@ -21,6 +21,7 @@ import {
 const ROW = 24;
 const repository = 'shop';
 const many = scenarios['100,000 commits'];
+const answer = simulate();
 
 const list = () => find('[role="listbox"]');
 const pane = () => find('.history');
@@ -40,7 +41,7 @@ function openAnswered(...[messages, place]: Parameters<typeof open>) {
   const page = open(messages, place);
   const answerAll = () => {
     const asked = page.takeAsked();
-    void page.receive(...asked.map(answer).filter((message) => message !== undefined));
+    void page.receive(...asked.flatMap(answer));
     return asked;
   };
   answerAll();
@@ -85,7 +86,7 @@ describe('the commits', () => {
     void scrollTo(310);
     expect(takeAsked()).toEqual([{ type: 'more', repository, from: 500 }]);
 
-    void receive(readHistory(100_000, 500));
+    void receive(readHistory(huge, 500));
     expect(takeAsked()).toEqual([]);
     void scrollTo(990);
     expect(row(999).textContent).toContain('Commit number 999');
@@ -94,7 +95,7 @@ describe('the commits', () => {
 
   it('ignore those that follow commits that are gone', () => {
     const { receive } = open(many);
-    void receive(readHistory(100_000, 2000));
+    void receive(readHistory(huge, 2000));
     void scrollTo(490);
     expect(row(499)).toBeTruthy();
     expect(document.querySelector('#commit-501')).toBeNull();
@@ -102,7 +103,7 @@ describe('the commits', () => {
 
   it('stay in place when others come above them', () => {
     const { receive } = open(many);
-    const history = readHistory(100_000) as Extract<HostMessage, { type: 'history' }>;
+    const history = readHistory(huge) as Extract<HostMessage, { type: 'history' }>;
     const [first, ...others] = history.commits;
     if (!first) throw new Error('The bench has no commit.');
     const added = [1, 2, 3].map((number) => ({ ...first, hash: hashOf(-1 - number) }));
@@ -148,7 +149,7 @@ describe('the commits', () => {
     expect(find('.history [role="alert"]').textContent).toContain(reason);
     expect(document.querySelector('.history [role="status"]')).toBeNull();
 
-    void receive(readHistory(100_000));
+    void receive(readHistory(huge));
     expect(document.querySelector('.history [role="alert"]')).toBeNull();
     expect(find('.history [role="status"]')).toBeTruthy();
   });
@@ -215,7 +216,7 @@ describe('a commit', () => {
   });
 
   it('finds its parent among the commits to load', () => {
-    const history = readHistory(100_000) as Extract<HostMessage, { type: 'history' }>;
+    const history = readHistory(huge) as Extract<HostMessage, { type: 'history' }>;
     const [first, ...others] = history.commits;
     if (!first) throw new Error('The bench has no commit.');
     const commits = [{ ...first, parents: [hashOf(1500)] }, ...others];
@@ -224,9 +225,9 @@ describe('a commit', () => {
     void click(button(hashOf(1500).slice(0, 7)));
     expect(takeAsked()).toContainEqual({ type: 'more', repository, from: 500 });
 
-    void receive(readHistory(100_000, 500));
+    void receive(readHistory(huge, 500));
     expect(takeAsked()).toEqual([{ type: 'more', repository, from: 1000 }]);
-    void receive(readHistory(100_000, 1000));
+    void receive(readHistory(huge, 1000));
     expect(takeAsked()).not.toContainEqual(expect.objectContaining({ type: 'more' }));
     expect(selected()).toBe('commit-1501');
     expect(find('.details h1').textContent).toBe('Commit number 1500');
@@ -317,8 +318,7 @@ describe('the place of the user', () => {
     const inspect = { type: 'inspect', repository, commit } as const;
     expect(takeAsked()).toEqual([{ type: 'ready' }, inspect]);
 
-    const details = answer(inspect);
-    if (details) void receive(details);
+    void receive(...answer(inspect));
     expect(find('.details h1').textContent).toBe('Commit number 9000');
     expect(takeAsked()).toEqual([
       { type: 'compare', repository, before: hashOf(9001), after: commit },

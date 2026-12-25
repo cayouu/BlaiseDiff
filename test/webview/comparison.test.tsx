@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { answer, branches, hashOf } from '../../bench/page/commits.ts';
+import { branches, hashOf, simulate } from '../../bench/page/commits.ts';
 import { comparisons, scenarios } from '../../bench/page/scenarios.ts';
 import { button, choose, click, find, open, press, state, textsOf } from './tools.tsx';
 
@@ -15,6 +15,7 @@ const selected = () =>
 const sides = () =>
   [...document.querySelectorAll<HTMLSelectElement>('.sides select')].map(({ value }) => value);
 const box = () => find('.comparison [type="checkbox"]') as HTMLInputElement;
+const answer = simulate();
 
 /** Opens the page. `answerAll` answers its questions, and returns them. */
 function openAnswered(name: keyof typeof scenarios = 'changes') {
@@ -23,7 +24,7 @@ function openAnswered(name: keyof typeof scenarios = 'changes') {
   const page = open(scenarios[name], place);
   const answerAll = () => {
     const asked = page.takeAsked();
-    void page.receive(...asked.map(answer).filter((message) => message !== undefined));
+    void page.receive(...asked.flatMap(answer));
     return asked;
   };
   return { ...page, answerAll };
@@ -128,12 +129,12 @@ describe('two branches', () => {
     answerAll();
     answerAll();
     const all = branches.map((each) => (each.ref === main ? { ...each, commit: hashOf(1) } : each));
-    void receive({ type: 'branches', repository, all, base: origin });
+    void receive({ type: 'branches', repository, all, base: origin, shown: undefined });
     expect(answerAll()).toEqual([
       { type: 'findFork', repository, one: hashOf(2), other: hashOf(1) },
     ]);
     const others = all.filter(({ ref }) => ref !== main);
-    void receive({ type: 'branches', repository, all: others, base: origin });
+    void receive({ type: 'branches', repository, all: others, base: origin, shown: undefined });
     expect(find('.comparison [role="alert"]').textContent).toContain('no longer exists');
     expect(textsOf('.sides option')).toContain('main');
   });

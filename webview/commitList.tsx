@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { startGraph, type Graph, type GraphRow } from '../src/core/graph.ts';
 import type { Translate } from '../src/core/i18n.ts';
 import { WORKING_TREE, type Commit } from '../src/protocol.ts';
-import { Icon } from './controls.tsx';
 import type { Dates } from './dates.ts';
+import { GraphCell } from './graph.tsx';
 import { Labels } from './labels.tsx';
 import type { Gesture } from './selection.ts';
 
@@ -15,11 +16,16 @@ const STEP = 10;
 /** How many rows before the last one the next commits are asked for. */
 const ANTICIPATION = 200;
 
+/** The graph while the extension reads the commits: the uncommitted changes alone. */
+const noGraph = startGraph(undefined);
+
 interface CommitListProps {
   /** How many files are not committed. */
   uncommitted: number;
   /** Missing until the extension reads them. */
   commits: readonly Commit[] | undefined;
+  /** Where the graph draws the uncommitted changes, then each commit. */
+  graph: Graph | undefined;
   /** Whether no other commit follows. */
   isComplete: boolean;
   /** What Git said if it could not read the commits. */
@@ -36,6 +42,8 @@ interface CommitListProps {
   top: string | undefined;
   /** When the user goes to a commit, or to `WORKING_TREE`. */
   onSelect: (row: string, gesture: Gesture) => void;
+  /** When the user presses Enter, to go on with what the selected row shows beside the list. */
+  onOpen: () => void;
   /** When the user stops scrolling, with this commit at the top. */
   onScroll: (top: string | undefined) => void;
   /** Asks for the commits that follow the first `from` ones. */
@@ -47,7 +55,7 @@ interface CommitListProps {
 /** The uncommitted changes, then the commits. Only the rows in sight are drawn. */
 export function CommitList(props: CommitListProps) {
   const { uncommitted, commits = [], isComplete, failure, selected, active, compared } = props;
-  const { isSought, onSelect, onScroll, onMore, t, dates } = props;
+  const { graph = noGraph, isSought, onSelect, onOpen, onScroll, onMore, t, dates } = props;
   const pane = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const windowHeight = useWindowHeight();
@@ -103,6 +111,11 @@ export function CommitList(props: CommitListProps) {
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      onOpen();
+      return;
+    }
     const page = Math.floor((pane.current?.clientHeight ?? 0) / ROW_HEIGHT) - 1;
     const from = active ?? findTopRow(pane.current);
     const targets = new Map([
@@ -139,23 +152,25 @@ export function CommitList(props: CommitListProps) {
       >
         {rows.map((row) => {
           const commit = commits[row - 1];
+          const drawn = graph.rows[row];
           return (
             <div
               key={commit?.hash ?? 'uncommitted'}
               id={idOf(row)}
               role="option"
               class="row"
+              aria-description={commit && drawn && describe(commit, drawn, t)}
               aria-selected={row === active || row === compared}
               aria-posinset={row + 1}
               aria-setsize={isComplete ? count : -1}
               style={{ insetBlockStart: `${row * ROW_HEIGHT}px` }}
               onClick={(event) => onSelect(nameOf(commit), gestureOf(event))}
             >
+              {drawn && <GraphCell row={drawn} width={graph.width} isHollow={!commit} />}
               {commit ? (
                 <CommitRow commit={commit} t={t} dates={dates} />
               ) : (
                 <span class="message">
-                  <Icon name="circle-large-outline" />
                   <span class="subject">{t('history.uncommitted', { count: uncommitted })}</span>
                 </span>
               )}
@@ -181,6 +196,12 @@ export function CommitList(props: CommitListProps) {
 const idOf = (row: number) => `commit-${row}`;
 
 const nameOf = (commit: Commit | undefined) => commit?.hash ?? WORKING_TREE;
+
+/** What the graph shows of a commit, for those who cannot see it. */
+function describe({ parents }: Commit, { lane }: GraphRow, t: Translate): string {
+  const line = t('graph.lane', { number: lane + 1 });
+  return parents.length > 1 ? `${line}, ${t('graph.merge', { count: parents.length })}` : line;
+}
 
 /** Only two rows can be selected: Shift goes from one to the other, without those between them. */
 function gestureOf({ shiftKey, ctrlKey, metaKey }: MouseEvent): Gesture {

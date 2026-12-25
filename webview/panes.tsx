@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useMemo, useState } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import type { Translate } from '../src/core/i18n.ts';
 import {
   WORKING_TREE,
@@ -34,8 +34,10 @@ export function Panes(props: PanesProps) {
   /** Whether the user followed a link to the selected commit. */
   const [isSought, seek] = useState(false);
 
+  const panes = useRef<HTMLElement>(null);
+
   const { selected, comparison } = place;
-  const { commits, isComplete = false } = about(id, state.history) ?? {};
+  const { commits, graph, isComplete = false } = about(id, state.history) ?? {};
   const branches = about(id, state.branches);
   const choice = useMemo(
     () => findChoice(selected, comparison, branches?.all),
@@ -56,10 +58,11 @@ export function Panes(props: PanesProps) {
   const details = about(id, state.details)?.details;
 
   return (
-    <main class="panes">
+    <main class="panes" ref={panes}>
       <CommitList
         uncommitted={new Set(files).size}
         commits={commits}
+        graph={graph}
         isComplete={isComplete}
         failure={about(id, state.historyFailure)?.reason}
         selected={choice.other ?? choice.anchor}
@@ -75,6 +78,7 @@ export function Panes(props: PanesProps) {
             comparison: other === undefined ? undefined : compareRows(anchor, other, commits),
           });
         }}
+        onOpen={() => focusBeside(panes.current)}
         onScroll={(top) => move({ top })}
         onMore={(from) => post({ type: 'more', repository: id, from })}
         t={t}
@@ -118,6 +122,15 @@ export function Panes(props: PanesProps) {
       )}
     </main>
   );
+}
+
+/** Gives the focus to the files that the pane beside the list shows, or else to what comes first. */
+function focusBeside(panes: HTMLElement | null): void {
+  const pane = [...(panes?.children ?? [])].find(
+    (each) => each instanceof HTMLElement && !each.hidden && !each.classList.contains('history'),
+  );
+  const file = pane?.querySelector<HTMLElement>('[data-path][tabindex="0"]');
+  (file ?? pane?.querySelector<HTMLElement>('button, select, textarea, input'))?.focus();
 }
 
 /** The rows that the list shows as selected. */

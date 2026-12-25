@@ -32,6 +32,12 @@
   "history.loading": "Lecture des commits…",
   "history.unreadable": "Git n’a pas pu lire les commits.",
 
+  "graph.lane": "Ligne {number} du graphe",
+  "graph.merge": "fusion de {count} commits",
+  "filter.name": "Branches affichées",
+  "filter.title": "Affiche les commits de toutes les branches, ou seulement ceux de l’une d’elles",
+  "filter.all": "Toutes les branches",
+
   "label.head": "HEAD détachée",
   "label.currentBranch": "Branche courante",
   "label.branch": "Branche",

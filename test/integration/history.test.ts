@@ -1,5 +1,6 @@
 import { describe, it } from 'vitest';
 import { History } from '../../src/git/history.ts';
+import { git } from '../fixtures/repositories.ts';
 import { makeRepository, showSignatures } from './temporary.ts';
 
 const main = '51484941f952d4e37e587852712e5edd61144299';
@@ -25,8 +26,87 @@ describe.concurrent('the history', () => {
       ['Add the cart', '', 1],
       ['Start the project', '', 0],
     ]);
-    context.expect(page).toMatchObject({ from: 0, isComplete: true });
+    context.expect(page).toMatchObject({ from: 0, isComplete: true, head: main });
     context.expect(page?.commits[1]).toMatchObject({ author: 'Luc', date: 1767621600 });
+  });
+
+  it('gives each commit after all its children, even when its date is wrong', async (context) => {
+    const { directory, git: read, run } = await makeRepository('linear', context);
+    // The clock of the machine was ahead when the first of these commits was made.
+    const commit = (branch: string, date: number, parent: string) =>
+      `commit refs/heads/${branch}\nmark :${date}\ncommitter Ana <ana@example.com> ${date} +0000\n` +
+      `data 5\nLate\nfrom ${parent}\n`;
+    const late = Date.UTC(2030, 0) / 1000;
+    await git(
+      directory,
+      ['fast-import', '--quiet'],
+      commit('one', late, 'refs/heads/main') +
+        commit('one', 2, `:${late}`) +
+        commit('two', 1, `:${late}`),
+    );
+    const page = await new History(read).refresh(await run('rev-parse', 'main'));
+
+    const hashes = page?.commits.map(({ hash }) => hash) ?? [];
+    for (const { hash, parents } of page?.commits ?? []) {
+      for (const parent of parents) {
+        context.expect(hashes.indexOf(parent), parent).toBeGreaterThan(hashes.indexOf(hash));
+      }
+    }
+    context.expect(hashes).toHaveLength(8);
+    context.expect(hashes.indexOf(await run('rev-parse', 'one~1'))).toBe(2);
+  });
+
+  it('only has the commits of a branch when the user chooses one', async (context) => {
+    const { git: read, run } = await makeRepository('merge', context);
+    const history = new History(read);
+    await history.refresh(main);
+    history.show('refs/heads/feature/export');
+    context.expect(history.shown).toBe('refs/heads/feature/export');
+
+    const page = await history.refresh(main);
+    context
+      .expect(page?.commits.map(({ subject }) => subject))
+      .toEqual(['Add the export', 'Add the cart', 'Start the project']);
+    // The current commit is not one of them.
+    context.expect(page).toMatchObject({ isComplete: true, head: undefined });
+    // They keep the labels of the other branches and of the tags.
+    context.expect(page?.commits[0]?.labels).toEqual([{ kind: 'branch', name: 'feature/export' }]);
+
+    // A branch that goes further than the current one has the current commit.
+    const next = await run('commit-tree', 'main^{tree}', '-p', 'main', '-m', 'Go on');
+    await run('update-ref', 'refs/heads/next', next);
+    history.show('refs/heads/next');
+    const further = await history.refresh(main);
+    context.expect(further?.commits).toHaveLength(7);
+    context.expect(further?.head).toBe(main);
+
+    history.show('refs/heads/main');
+    context
+      .expect(await history.refresh(main))
+      .toMatchObject({ commits: { length: 6 }, head: main });
+    history.show(undefined);
+    context.expect((await history.refresh(main))?.commits).toHaveLength(8);
+    context.expect(history.shown).toBeUndefined();
+  });
+
+  it('has the commits of every branch again when the chosen one is gone', async (context) => {
+    const { git: read, run } = await makeRepository('merge', context);
+    const history = new History(read);
+    await history.refresh(main);
+    // What the page sends is never a name for Git: only a branch that the history knows.
+    for (const unknown of ['refs/heads/unknown', '--all', main]) {
+      history.show(unknown);
+      context.expect(history.shown).toBeUndefined();
+      context.expect((await history.refresh(main))?.commits).toHaveLength(7);
+    }
+
+    history.show('refs/heads/feature/search');
+    context.expect((await history.refresh(main))?.commits).toHaveLength(6);
+    await run('branch', '--quiet', '-D', 'feature/search');
+    const page = await history.refresh(main);
+    context.expect(page?.commits).toHaveLength(6);
+    context.expect(page?.commits[0]?.subject).toBe('Fix the total');
+    context.expect(history.shown).toBeUndefined();
   });
 
   it('comes page after page', async (context) => {
@@ -83,7 +163,7 @@ describe.concurrent('the history', () => {
   it('is empty before the first commit', async (context) => {
     const { git: read } = await makeRepository('empty', context);
     const page = await new History(read).refresh(undefined);
-    context.expect(page).toEqual({ from: 0, commits: [], isComplete: true });
+    context.expect(page).toEqual({ from: 0, commits: [], isComplete: true, head: undefined });
   });
 
   it('tells where a detached HEAD is, even out of every branch', async (context) => {
@@ -95,6 +175,7 @@ describe.concurrent('the history', () => {
       subject: 'Try something',
       labels: [{ kind: 'head', name: 'HEAD' }],
     });
+    context.expect(page?.head).toBe(page?.commits[0]?.hash);
   });
 
   it('ignores the tags that are not on a commit', async (context) => {

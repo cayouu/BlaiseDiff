@@ -8,6 +8,7 @@ import {
   type Repository,
   type WebviewMessage,
 } from '../src/protocol.ts';
+import { BranchOptions } from './branches.tsx';
 import { ComparedFiles, Waiting } from './comparedFiles.tsx';
 import { resolve, type Comparison } from './comparison.ts';
 import { Button, Icon } from './controls.tsx';
@@ -155,26 +156,13 @@ interface SideListProps {
 
 /** The branches, and the commit that the user chose in the list of the commits. */
 function SideList({ side, name, withDisk, branches, commits, onChoose, t }: SideListProps) {
-  const local = branches.filter(({ isRemote }) => !isRemote);
-  const remote = branches.filter(({ isRemote }) => isRemote);
   const isListed = side === WORKING_TREE || branches.some(({ ref }) => ref === side);
   const subject = commits?.find(({ hash }) => hash === side)?.subject ?? '';
-  const group = (label: string, all: readonly Branch[]) =>
-    all.length > 0 && (
-      <optgroup label={label}>
-        {all.map((branch) => (
-          <option key={branch.ref} value={branch.ref}>
-            {branch.name}
-          </option>
-        ))}
-      </optgroup>
-    );
   return (
     <select value={side} onChange={({ currentTarget }) => onChoose(currentTarget.value)}>
       {!isListed && <option value={side}>{`${name} ${subject}`.trim()}</option>}
       {withDisk && <option value={WORKING_TREE}>{t('comparison.workingTree')}</option>}
-      {group(t('comparison.branches'), local)}
-      {group(t('comparison.remoteBranches'), remote)}
+      <BranchOptions branches={branches} t={t} />
     </select>
   );
 }

@@ -1,7 +1,7 @@
 /** Stands in for VS Code: applies the settings of the bench, then answers with simulated data. */
 import { parseWebviewMessage, type HostMessage } from '../../src/protocol.ts';
-import { answer } from './commits.ts';
-import { comparisons, scenarios, selections, settings } from './scenarios.ts';
+import { simulate, usual, type Story } from './commits.ts';
+import { comparisons, scenarios, selections, settings, stories } from './scenarios.ts';
 
 const address = new URLSearchParams(location.search);
 const setting = (name: keyof typeof settings) => address.get(name) ?? settings[name][0] ?? '';
@@ -14,6 +14,8 @@ const messages: Record<string, HostMessage[]> = scenarios;
 const selected: Record<string, string | undefined> = selections;
 
 const compared: Record<string, unknown> = comparisons;
+const told: Record<string, Story | undefined> = stories;
+const answer = simulate(told[setting('scenario')] ?? usual);
 
 /** What VS Code keeps for the page. */
 let state: unknown = {
@@ -30,9 +32,8 @@ function acquireVsCodeApi() {
     postMessage(data: unknown) {
       const message = parseWebviewMessage(data);
       if (!message) throw new Error(`Invalid message from the tab: ${JSON.stringify(data)}`);
-      const reply = answer(message);
-      const replies = message.type === 'ready' ? messages[setting('scenario')] : reply && [reply];
-      if (!replies) console.log('The tab asks:', message);
+      const replies = message.type === 'ready' ? messages[setting('scenario')] : answer(message);
+      if (!replies?.length) console.log('The tab asks:', message);
       setTimeout(() => {
         for (const each of replies ?? []) window.postMessage(each, location.origin);
       }, DELAY);

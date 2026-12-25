@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { hashOf, readHistory } from '../../bench/page/commits.ts';
+import { hashOf, readHistory, usual } from '../../bench/page/commits.ts';
 import type { HostMessage } from '../../src/protocol.ts';
 import { chooseRow, compareRows } from '../../webview/comparison.ts';
 
 const disk = 'workingTree';
-const { commits } = readHistory(5) as Extract<HostMessage, { type: 'history' }>;
+const { commits } = readHistory({ ...usual, count: 5 }) as Extract<
+  HostMessage,
+  { type: 'history' }
+>;
 
 describe('chooseRow', () => {
   const alone = { anchor: 'a', other: undefined };

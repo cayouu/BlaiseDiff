@@ -7,7 +7,16 @@ import type {
   Repository,
 } from '../../src/protocol.ts';
 import type { Comparison } from '../../webview/comparison.ts';
-import { branches, FEW, hashOf, readHistory } from './commits.ts';
+import {
+  branchesOf,
+  FEW,
+  hashOf,
+  huge,
+  readHistory,
+  tangled,
+  usual,
+  type Story,
+} from './commits.ts';
 
 const file = (status: FileStatus, path: string, from?: string): FileChange => ({
   path,
@@ -69,11 +78,14 @@ export const shop: Repository = {
   groups: some,
 };
 
+/** A repository that has no commit yet. */
+const empty: Story = { ...usual, count: 0 };
+
 /** What the tab receives of a repository that differs from `shop` by these properties. */
 const show = (
   differences: Partial<Repository> = {},
   { text = '', amend = false } = {},
-  history = readHistory(FEW),
+  story = usual,
 ): HostMessage[] => [
   {
     type: 'repositories',
@@ -84,8 +96,14 @@ const show = (
     },
   },
   { type: 'draft', repository: 'shop', draft: { text, amend } },
-  { type: 'branches', repository: 'shop', all: branches, base: 'refs/remotes/origin/main' },
-  history,
+  {
+    type: 'branches',
+    repository: 'shop',
+    all: branchesOf(story),
+    base: 'refs/remotes/origin/main',
+    shown: undefined,
+  },
+  readHistory(story),
 ];
 
 /** What the simulated extension host says when the tab is ready. */
@@ -105,7 +123,7 @@ export const scenarios = {
       groups: { ...noChanges, untracked: [file('untracked', 'README.md')] },
     },
     {},
-    readHistory(0),
+    empty,
   ),
   'branch to publish': show({ branch: 'feature/discount', upstream: undefined }),
   'detached HEAD': show({ branch: undefined, tag: 'v1.0', upstream: undefined }),
@@ -157,7 +175,7 @@ export const scenarios = {
         shown: shop,
       },
     },
-    readHistory(FEW),
+    readHistory(usual),
   ],
   'long names': show({
     branch: `feature/${long}`,
@@ -175,7 +193,8 @@ export const scenarios = {
   'two branches': show(),
   'branches with nothing in common': show(),
   'commit and working tree': show(),
-  '100,000 commits': show({}, {}, readHistory(100_000)),
+  'branches and merges': show({ commit: hashOf(tangled.head) }, {}, tangled),
+  '100,000 commits': show({}, {}, huge),
   'commits on their way': show().slice(0, -1),
   'unreadable commits': [
     ...show().slice(0, -1),
@@ -192,6 +211,13 @@ export const scenarios = {
   'still looking': [{ type: 'repositories', repositories: { status: 'loading' } }],
   'Git unavailable': [{ type: 'repositories', repositories: { status: 'unavailable' } }],
 } satisfies Record<string, HostMessage[]>;
+
+/** The commits of the scenarios that do not have the usual ones. */
+export const stories: Partial<Record<keyof typeof scenarios, Story>> = {
+  'first commit': empty,
+  'branches and merges': tangled,
+  '100,000 commits': huge,
+};
 
 /** The commit that is selected when the tab opens, in some of the scenarios. */
 export const selections: Partial<Record<keyof typeof scenarios, string>> = {
