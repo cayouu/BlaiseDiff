@@ -161,6 +161,8 @@ function FileList({ repository, group, files, selection, onSelect, post, t }: Fi
     if (next && nextPath !== undefined) {
       go(nextPath, event.shiftKey ? 'extend' : 'only');
       focusRow(next, command);
+    } else if (isSelectAll(event)) {
+      onSelect(selectAll(group, paths, path));
     } else if (command !== undefined) {
       return; // The key is for the button.
     } else if (event.key === 'Enter') {
@@ -169,8 +171,6 @@ function FileList({ repository, group, files, selection, onSelect, post, t }: Fi
       go(path, 'toggle');
     } else if (event.key === ' ') {
       open(path, false);
-    } else if (isSelectAll(event)) {
-      onSelect(selectAll(group, paths, path));
     } else {
       return;
     }

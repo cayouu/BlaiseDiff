@@ -179,6 +179,7 @@ describe('the files', () => {
     void press('Home');
     void press(' ', { ctrlKey: true });
     expect(selected()).toEqual([]);
+    find('[data-path="a"] [data-command="stage"]').focus();
     void press('a', { ctrlKey: true });
     expect(selected()).toEqual(['a', 'b', 'c']);
   });
