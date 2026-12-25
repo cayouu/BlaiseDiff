@@ -186,6 +186,9 @@ export async function git(
     },
     windowsHide: true,
   });
+  running.child.stdin?.on('error', () => {
+    // Git may end without reading its input. Its exit code tells whether it failed.
+  });
   running.child.stdin?.end(input);
   return (await running).stdout;
 }
