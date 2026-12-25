@@ -109,7 +109,11 @@ function settingsOf(repository: GitRepository): vscode.WorkspaceConfiguration {
 }
 
 /** Asks a question that stops the user, and returns their answer. */
-function ask(question: string, detail: string, ...answers: string[]): Thenable<string | undefined> {
+export function ask(
+  question: string,
+  detail: string,
+  ...answers: string[]
+): Thenable<string | undefined> {
   return vscode.window.showWarningMessage(question, { modal: true, detail }, ...answers);
 }
 

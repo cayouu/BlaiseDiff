@@ -6,6 +6,7 @@ import type {
   HostMessage,
   Repository,
 } from '../../src/protocol.ts';
+import { FEW, hashOf, readHistory } from './commits.ts';
 
 const file = (status: FileStatus, path: string, from?: string): FileChange => ({
   path,
@@ -60,17 +61,18 @@ export const shop: Repository = {
   id: 'shop',
   branch: 'main',
   tag: undefined,
-  commit: '51484941f952d4e37e587852712e5edd61144299',
+  commit: hashOf(0),
   hasRemote: true,
   upstream,
   operation: undefined,
   groups: some,
 };
 
-/** The messages for a repository that differs from `shop` by these properties. */
+/** What the tab receives of a repository that differs from `shop` by these properties. */
 const show = (
   differences: Partial<Repository> = {},
   { text = '', amend = false } = {},
+  history = readHistory(FEW),
 ): HostMessage[] => [
   {
     type: 'repositories',
@@ -81,6 +83,7 @@ const show = (
     },
   },
   { type: 'draft', repository: 'shop', draft: { text, amend } },
+  history,
 ];
 
 /** What the simulated extension host says when the tab is ready. */
@@ -92,12 +95,16 @@ export const scenarios = {
     { upstream: { ...upstream, ahead: 0, behind: 0 }, groups: noChanges },
     { text: 'Round the total\n\nTo the nearest cent.', amend: true },
   ),
-  'first commit': show({
-    commit: undefined,
-    hasRemote: false,
-    upstream: undefined,
-    groups: { ...noChanges, untracked: [file('untracked', 'README.md')] },
-  }),
+  'first commit': show(
+    {
+      commit: undefined,
+      hasRemote: false,
+      upstream: undefined,
+      groups: { ...noChanges, untracked: [file('untracked', 'README.md')] },
+    },
+    {},
+    readHistory(0),
+  ),
   'branch to publish': show({ branch: 'feature/discount', upstream: undefined }),
   'detached HEAD': show({ branch: undefined, tag: 'v1.0', upstream: undefined }),
   'merge in conflict': show(
@@ -148,18 +155,48 @@ export const scenarios = {
         shown: shop,
       },
     },
+    readHistory(FEW),
   ],
   'long names': show({
     branch: `feature/${long}`,
     groups: { ...inConflict, untracked: [file('untracked', `${long}/${long}/${long}.ts`)] },
   }),
   '10,000 files': show({ groups: many }),
+  commit: show(),
+  'commit with long names': show(),
+  'commit from right to left': show(),
+  'commit without changes': show(),
+  'commit of 10,000 files': show(),
+  'merge commit': show(),
+  'root commit': show(),
+  '100,000 commits': show({}, {}, readHistory(100_000)),
+  'commits on their way': show().slice(0, -1),
+  'unreadable commits': [
+    ...show().slice(0, -1),
+    {
+      type: 'unreadable',
+      repository: 'shop',
+      commit: undefined,
+      reason: 'fatal: bad object 157ab6a6254d408545a5457af27883dcd06ca94b',
+    },
+  ],
   'no repository': [
     { type: 'repositories', repositories: { status: 'ready', all: [], shown: undefined } },
   ],
   'still looking': [{ type: 'repositories', repositories: { status: 'loading' } }],
   'Git unavailable': [{ type: 'repositories', repositories: { status: 'unavailable' } }],
 } satisfies Record<string, HostMessage[]>;
+
+/** The commit that is selected when the tab opens, in some of the scenarios. */
+export const selections: Partial<Record<keyof typeof scenarios, string>> = {
+  commit: hashOf(1),
+  'merge commit': hashOf(2),
+  'commit with long names': hashOf(5),
+  'commit from right to left': hashOf(6),
+  'commit without changes': hashOf(7),
+  'commit of 10,000 files': hashOf(8),
+  'root commit': hashOf(9),
+};
 
 /** The settings of the bench, in the order of its lists. The first value is the default one. */
 export const settings = {

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { answer, hashOf } from '../../bench/page/commits.ts';
 import { scenarios, shop } from '../../bench/page/scenarios.ts';
 import { parseHostMessage, parseWebviewMessage } from '../../src/protocol.ts';
+
+const after = hashOf(1);
+const before = hashOf(2);
 
 /** What arrives on the other side: a property that is `undefined` is lost on the way. */
 const send = (message: unknown): unknown => JSON.parse(JSON.stringify(message));
@@ -18,6 +22,11 @@ describe('parseWebviewMessage', () => {
     { type: 'draft', repository: 'shop', draft },
     { type: 'commit', repository: 'shop', draft, all: true },
     { type: 'push', repository: 'shop' },
+    { type: 'more', repository: 'shop', from: 500 },
+    { type: 'inspect', repository: 'shop', commit: after },
+    { type: 'compare', repository: 'shop', after },
+    { type: 'openDiff', repository: 'shop', before, after, path: 'a.txt', pin: true },
+    { type: 'openAll', repository: 'shop', before, after, title: 'Fix the total' },
     { type: 'closeProblem' },
   ])('accepts $type', (message) => {
     expect(parseWebviewMessage(send(message))).toEqual(message);
@@ -42,6 +51,13 @@ describe('parseWebviewMessage', () => {
     { type: 'unstage', repository: 'shop', paths: ['a.txt', 2] },
     { type: 'draft', repository: 'shop', draft: { text: 'Fix the total' } },
     { type: 'commit', repository: 'shop', draft, all: 'yes' },
+    { type: 'more', repository: 'shop', from: -1 },
+    // Only full hashes: Git would take something else for a branch or for an option.
+    { type: 'inspect', repository: 'shop', commit: 'main' },
+    { type: 'inspect', repository: 'shop', commit: '--output=a.txt' },
+    { type: 'inspect', repository: 'shop', commit: `${after}\n--all` },
+    { type: 'compare', repository: 'shop', before: 'HEAD~1', after },
+    { type: 'openAll', repository: 'shop', before, title: 'Fix the total' },
   ])('refuses %j', (data) => {
     expect(parseWebviewMessage(data)).toBeUndefined();
   });
@@ -50,6 +66,13 @@ describe('parseWebviewMessage', () => {
 describe('parseHostMessage', () => {
   it.each(Object.entries(scenarios))('accepts the messages of the bench: %s', (_name, messages) => {
     for (const message of messages) expect(parseHostMessage(send(message))).toEqual(message);
+  });
+
+  it('accepts what the bench answers about a commit', () => {
+    const details = answer({ type: 'inspect', repository: 'shop', commit: after });
+    const files = answer({ type: 'compare', repository: 'shop', before, after });
+    for (const message of [details, files])
+      expect(parseHostMessage(send(message))).toEqual(message);
   });
 
   it('accepts that nothing is running and that there is no problem', () => {
@@ -87,6 +110,8 @@ describe('parseHostMessage', () => {
       type: 'problem',
       problem: { repository: 'shop', action: 'push', reason: 'unknown', details: '' },
     },
+    { type: 'history', repository: 'shop', from: 0, commits: [{ hash: after }], isComplete: true },
+    { type: 'files', repository: 'shop', after, files: [{ path: 'a.txt' }] },
   ])('refuses %j', (data) => {
     expect(parseHostMessage(data)).toBeUndefined();
   });

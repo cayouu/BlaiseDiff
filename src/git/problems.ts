@@ -4,8 +4,8 @@ import type { Problem } from '../protocol.ts';
 interface GitError {
   gitErrorCode?: string;
   exitCode?: number;
-  stdout?: string;
-  stderr?: string;
+  stdout?: string | Buffer;
+  stderr?: string | Buffer;
 }
 
 /**
@@ -34,7 +34,7 @@ const reasons: readonly [RegExp, NonNullable<Problem['reason']>][] = [
 /** Explains to the user why an action failed. */
 export function explain(error: unknown): Pick<Problem, 'reason' | 'details'> {
   const { gitErrorCode = '', exitCode, stderr = '', stdout = '' } = error as GitError;
-  const said = (stderr || stdout).trim();
+  const said = String(stderr || stdout).trim();
   const text = `${gitErrorCode}\n${said}`;
   return {
     reason: reasons.find(([pattern]) => pattern.test(text))?.[1],
@@ -54,5 +54,5 @@ export function hasConflicts(error: unknown): boolean {
 
 function whatGitSaid(error: unknown): string {
   const { stderr = '', stdout = '' } = error as GitError;
-  return `${stderr}\n${stdout}`;
+  return `${String(stderr)}\n${String(stdout)}`;
 }

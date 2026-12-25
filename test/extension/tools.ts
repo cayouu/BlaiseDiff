@@ -13,6 +13,7 @@ import {
   type HostMessage,
   type WebviewMessage,
 } from '../../src/protocol.ts';
+import { initialState, receive } from '../../webview/state.ts';
 import type { FixtureName } from '../fixtures/repositories.ts';
 import { createTeam, type Team } from '../fixtures/team.ts';
 
@@ -54,17 +55,15 @@ export function letUserAnswer(): void {
   Object.assign(vscode.window, { showWarningMessage });
 }
 
-/** The messages of the extension, by type. */
-type Received = {
-  [Type in HostMessage['type']]?: Extract<HostMessage, { type: Type }>;
-};
-
 /** Stands in for the page of the tab: asks what a user would ask, and keeps what it receives. */
 export class Page {
-  readonly #received: Received = {};
+  /** What the page would show. */
+  state = initialState;
   readonly #asked = new vscode.EventEmitter<WebviewMessage>();
   readonly #closed = new vscode.EventEmitter<void>();
   #isClosed = false;
+  /** Everything that the extension said. */
+  readonly received: HostMessage[] = [];
   /** What the extension said after the tab closed: VS Code refuses it. */
   readonly late: unknown[] = [];
 
@@ -83,7 +82,8 @@ export class Page {
           if (page.#isClosed) page.late.push(data);
           const message = parseHostMessage(JSON.parse(JSON.stringify(data)));
           if (!message) throw new Error(`Invalid message: ${JSON.stringify(data)}`);
-          Object.assign(page.#received, { [message.type]: message });
+          page.received.push(message);
+          page.state = receive(page.state, message);
           return Promise.resolve(true);
         },
       },
@@ -105,16 +105,16 @@ export class Page {
 
   /** The repository that the page shows. */
   get shown() {
-    const repositories = this.#received.repositories?.repositories;
-    return repositories?.status === 'ready' ? repositories.shown : undefined;
+    const { repositories } = this.state;
+    return repositories.status === 'ready' ? repositories.shown : undefined;
   }
 
   get draft() {
-    return this.#received.draft?.draft;
+    return this.state.draft.draft;
   }
 
   get problem() {
-    return this.#received.problem?.problem;
+    return this.state.problem;
   }
 
   /** The files of each list that is not empty, for instance `{ staged: 'a.txt b.txt' }`. */

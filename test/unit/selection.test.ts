@@ -3,13 +3,13 @@ import { follow, goTo, selectAll, type Selection } from '../../webview/selection
 
 const files = ['a', 'b', 'c', 'd', 'e'];
 const go = (path: string, gesture: 'only' | 'toggle' | 'extend', selection?: Selection) =>
-  goTo(path, gesture, 'unstaged', files, selection);
+  goTo(path, gesture, files, selection);
 const paths = (selection: Selection | undefined) => [...(selection?.paths ?? [])].sort().join('');
 
 describe('goTo', () => {
   it('selects a single file', () => {
     const selection = go('d', 'only', go('b', 'only'));
-    expect(selection).toMatchObject({ group: 'unstaged', active: 'd', anchor: 'd' });
+    expect(selection).toMatchObject({ active: 'd', anchor: 'd' });
     expect(paths(selection)).toBe('d');
   });
 
@@ -25,16 +25,15 @@ describe('goTo', () => {
     expect(paths(go('a', 'extend', down))).toBe('ab');
   });
 
-  it('starts again in another list', () => {
-    const elsewhere = goTo('a', 'only', 'staged', files, undefined);
-    expect(paths(go('c', 'toggle', elsewhere))).toBe('c');
+  it('starts again when the first file is gone', () => {
+    const elsewhere = goTo('f', 'only', ['f'], undefined);
     expect(paths(go('c', 'extend', elsewhere))).toBe('c');
   });
 });
 
 describe('follow', () => {
   it('keeps the files that are still there', () => {
-    const selection = follow(selectAll('unstaged', files, 'c'), ['c', 'e', 'f']);
+    const selection = follow(selectAll(files, 'c'), ['c', 'e', 'f']);
     expect(paths(selection)).toBe('ce');
     expect(selection?.active).toBe('c');
   });

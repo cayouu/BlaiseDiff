@@ -25,6 +25,48 @@
   "publish.title": "Create this branch on the remote and send your commits to it",
   "publish.question": "Where do you want to publish “{branch}”?",
 
+  "history.title": "Commits",
+  "history.uncommitted": "Uncommitted changes ({count})",
+  "history.loading": "Reading the commits…",
+  "history.unreadable": "Git could not read the commits.",
+
+  "label.head": "HEAD, detached",
+  "label.currentBranch": "Current branch",
+  "label.branch": "Branch",
+  "label.remoteBranch": "Remote branch",
+  "label.tag": "Tag",
+
+  "details.author": "Author",
+  "details.committer": "Committed by",
+  "details.commit": "Commit",
+  "details.parents": {
+    "one": "Parent",
+    "other": "Parents"
+  },
+  "details.goToParent": "Go to this commit",
+  "details.loading": "Reading the commit…",
+  "details.unreadable": "Git could not read this commit.",
+
+  "files.title": "Files ({count})",
+  "files.none": "No file differs.",
+  "files.parent": "Compared with parent {number} ({commit})",
+  "files.binary": "Binary",
+  "files.added": {
+    "one": "{count} line added",
+    "other": "{count} lines added"
+  },
+  "files.removed": {
+    "one": "{count} line removed",
+    "other": "{count} lines removed"
+  },
+  "openAll.name": "Open all changes",
+  "openAll.question": {
+    "one": "Open {count} file at once?",
+    "other": "Open {count} files at once?"
+  },
+  "openAll.detail": "VS Code may stop responding for a while.",
+  "openAll.confirm": "Open",
+
   "group.conflicts": "In conflict ({count})",
   "group.staged": "Staged ({count})",
   "group.unstaged": "Modified ({count})",
@@ -166,6 +208,7 @@
 
   "diff.conflicts": "In conflict",
   "diff.deleted": "Deleted",
+  "diff.deletedIn": "Deleted in {commit}",
   "diff.staged": "Staged",
   "diff.unstaged": "Not staged",
   "diff.untracked": "Untracked"

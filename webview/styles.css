@@ -26,6 +26,42 @@ body {
   display: contents;
 }
 
+h1,
+h2 {
+  margin: 0;
+  font-size: inherit;
+}
+
+/* VS Code gives it other colours. */
+code {
+  padding: 0;
+  color: inherit;
+  background: none;
+  font-family: var(--vscode-editor-font-family);
+}
+
+pre {
+  max-block-size: 30vh;
+  margin: 4px 0 0;
+  overflow: auto;
+  font-family: var(--vscode-editor-font-family);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* What only shows when it takes time. */
+.late,
+.progress {
+  opacity: 0;
+  animation: appear 0s 0.4s forwards;
+}
+
+@keyframes appear {
+  to {
+    opacity: 1;
+  }
+}
+
 .placeholder {
   margin: auto;
   padding: 24px;
@@ -80,6 +116,16 @@ button.secondary {
 
 button.secondary:hover {
   background: var(--vscode-button-secondaryHoverBackground);
+}
+
+button.link {
+  padding: 0;
+  color: var(--vscode-textLink-foreground);
+}
+
+button.link:hover {
+  background: none;
+  text-decoration: underline;
 }
 
 button[aria-disabled='true'] {
@@ -177,14 +223,12 @@ button:is(.primary, .secondary):focus-visible {
   margin-inline-start: auto;
 }
 
-/* Only there while an action is running, and only visible when it takes time. */
+/* Only there while an action is running. */
 .progress {
   flex: none;
   block-size: 2px;
   margin-block-end: -2px;
   overflow: hidden;
-  opacity: 0;
-  animation: appear 0s 0.4s forwards;
 }
 
 .progress::before {
@@ -199,12 +243,6 @@ button:is(.primary, .secondary):focus-visible {
 .vscode-reduce-motion .progress::before {
   inline-size: 100%;
   animation: none;
-}
-
-@keyframes appear {
-  to {
-    opacity: 1;
-  }
 }
 
 @keyframes slide {
@@ -253,21 +291,213 @@ button:is(.primary, .secondary):focus-visible {
   cursor: pointer;
 }
 
-.banner pre {
-  max-block-size: 30vh;
-  margin: 4px 0 0;
+/* The commits and, beside them, what is selected */
+
+.panes {
+  flex: 1;
+  display: grid;
+  /* In a wide tab, the buttons stay close to the names of the files. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(40%, 900px));
+  min-block-size: 0;
+}
+
+.panes > :not(.history) {
+  min-block-size: 0;
+  border-inline-start: 1px solid var(--vscode-panel-border);
+}
+
+@media (width < 750px) {
+  .panes {
+    grid-template: minmax(0, 2fr) minmax(0, 3fr) / minmax(0, 1fr);
+  }
+
+  .panes > :not(.history) {
+    border-inline-start: none;
+    border-block-start: 1px solid var(--vscode-panel-border);
+  }
+}
+
+/* The rows of a list */
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 12px;
+  line-height: 24px;
+  cursor: pointer;
+  user-select: none;
+  outline-offset: -1px;
+}
+
+.row:hover {
+  background: var(--vscode-list-hoverBackground);
+  outline: 1px dashed var(--vscode-contrastActiveBorder);
+}
+
+.row[aria-selected='true'] {
+  color: var(--vscode-list-inactiveSelectionForeground);
+  background: var(--vscode-list-inactiveSelectionBackground);
+  outline: 1px dotted var(--vscode-contrastActiveBorder);
+}
+
+:focus-within > .row[aria-selected='true'] {
+  color: var(--vscode-list-activeSelectionForeground);
+  background: var(--vscode-list-activeSelectionBackground);
+}
+
+.row:focus-visible,
+:focus-visible > .row[aria-selected='true'] {
+  outline: 1px solid var(--vscode-list-focusOutline);
+}
+
+/* The branches and the tags of a commit */
+
+.labels {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-inline-size: 100%;
+  padding-inline: 4px;
+  border: 1px solid color-mix(in srgb, currentcolor 50%, transparent);
+  border-radius: 4px;
+  font-size: 0.85em;
+  line-height: 18px;
+}
+
+.label .codicon {
+  font-size: 1.1em;
+}
+
+.label:is([data-kind='head'], [data-kind='currentBranch']) {
+  color: var(--vscode-badge-foreground);
+  background: var(--vscode-badge-background);
+}
+
+/* The commits */
+
+.history {
   overflow: auto;
-  font-family: var(--vscode-editor-font-family);
+  container-type: inline-size;
+}
+
+.history > :not([role='listbox']) {
+  margin: 8px 12px;
+}
+
+[role='listbox'] {
+  position: relative;
+  outline: none;
+}
+
+.history .row {
+  position: absolute;
+  inset-inline: 0;
+  /* As in the code of the list. */
+  block-size: 24px;
+  white-space: nowrap;
+}
+
+.history .message {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+:is(.subject, .author bdi, .label bdi) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history .labels {
+  flex: none;
+  /* Those that do not fit go to a second line, out of sight. */
+  block-size: 20px;
+  max-inline-size: 50%;
+  overflow: hidden;
+}
+
+.history .author {
+  flex: none;
+  display: flex;
+  inline-size: 10em;
+}
+
+.history .date {
+  flex: none;
+  inline-size: 7em;
+}
+
+@container (inline-size < 560px) {
+  .history .hash {
+    display: none;
+  }
+}
+
+@container (inline-size < 440px) {
+  .history .author {
+    display: none;
+  }
+}
+
+/* A commit */
+
+.details {
+  padding-block: 12px;
+  overflow: auto;
+  line-height: 1.5;
+}
+
+.details > :not(.files) {
+  margin-inline: 12px;
+}
+
+.details h1 {
+  font-size: 1.2em;
+  overflow-wrap: anywhere;
+}
+
+.details dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin-block: 12px;
+}
+
+.details dt,
+.details .date {
+  color: var(--vscode-descriptionForeground);
+}
+
+.details dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.details .message {
+  max-block-size: 30vh;
+  margin-block: 12px;
+  overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-/* The commit being written */
+/* The commit being written, above the files */
 
-.commit,
-.changes > section {
-  /* In a wide tab, the buttons stay close to the names of the files. */
-  max-inline-size: 900px;
+.uncommitted:not([hidden]) {
+  display: flex;
+  flex-direction: column;
 }
 
 .commit {
@@ -295,8 +525,6 @@ button:is(.primary, .secondary):focus-visible {
   gap: 8px;
 }
 
-/* The changed files */
-
 .changes {
   flex: 1;
   min-block-size: 120px;
@@ -309,56 +537,29 @@ button:is(.primary, .secondary):focus-visible {
   color: var(--vscode-descriptionForeground);
 }
 
-.changes header {
+/* A list of files */
+
+.files header {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
   padding: 4px 12px;
   background: var(--vscode-editor-background);
 }
 
-.changes h2 {
-  margin: 0;
-  font-size: inherit;
+.files h2 {
+  flex: 1;
 }
 
 .file {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-inline: 12px;
-  line-height: 24px;
-  cursor: pointer;
-  user-select: none;
-  outline-offset: -1px;
   /* Otherwise the header of the list would hide the file that gets the focus. */
   scroll-margin-block-start: 32px;
   /* The browser only draws the files in sight. */
   content-visibility: auto;
   contain-intrinsic-block-size: 24px;
-}
-
-.file:hover {
-  background: var(--vscode-list-hoverBackground);
-  outline: 1px dashed var(--vscode-contrastActiveBorder);
-}
-
-.file[aria-selected='true'] {
-  color: var(--vscode-list-inactiveSelectionForeground);
-  background: var(--vscode-list-inactiveSelectionBackground);
-  outline: 1px dotted var(--vscode-contrastActiveBorder);
-}
-
-:focus-within > .file[aria-selected='true'] {
-  color: var(--vscode-list-activeSelectionForeground);
-  background: var(--vscode-list-activeSelectionBackground);
-}
-
-.file:focus-visible {
-  outline: 1px solid var(--vscode-list-focusOutline);
 }
 
 .file .path {
@@ -387,6 +588,20 @@ button:is(.primary, .secondary):focus-visible {
 
 .file:is(:hover, :focus-within, [aria-selected='true']) .actions {
   opacity: 1;
+}
+
+.lines {
+  display: inline-flex;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lines .added {
+  color: var(--vscode-gitDecoration-addedResourceForeground);
+}
+
+.lines .removed {
+  color: var(--vscode-gitDecoration-deletedResourceForeground);
 }
 
 .file .status {
@@ -419,4 +634,9 @@ button:is(.primary, .secondary):focus-visible {
 
 .file[data-status='untracked'] .status {
   color: var(--vscode-gitDecoration-untrackedResourceForeground);
+}
+
+/* These colours are for the background of the tab. */
+:focus-within > .file[aria-selected='true'] :is(.status, .added, .removed) {
+  color: inherit;
 }

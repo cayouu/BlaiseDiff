@@ -6,6 +6,7 @@ import {
   isBoolean,
   isCount,
   isEither,
+  isHash,
   isListOf,
   isOneOf,
   isOptional,
@@ -83,6 +84,54 @@ const isRepositories = isEither(
 );
 export type Repositories = Checked<typeof isRepositories>;
 
+const isLabel = isShape({
+  /** `head` is HEAD when it is detached. Otherwise, it is on the current branch. */
+  kind: isOneOf('head', 'currentBranch', 'branch', 'remoteBranch', 'tag'),
+  name: isString,
+});
+export type Label = Checked<typeof isLabel>;
+
+/** What the list of the commits shows of one of them. */
+const isCommit = isShape({
+  hash: isHash,
+  parents: isListOf(isHash),
+  /** The first paragraph of the message, on a single line. */
+  subject: isString,
+  author: isString,
+  /** When the author wrote it, in seconds since 1970. */
+  date: isCount,
+  /** The branches and the tags that are on it. */
+  labels: isListOf(isLabel),
+});
+export type Commit = Checked<typeof isCommit>;
+
+/** Who did something, and when. */
+const isSignature = isShape({ name: isString, email: isString, date: isCount });
+export type Signature = Checked<typeof isSignature>;
+
+const isCommitDetails = isShape({
+  hash: isHash,
+  parents: isListOf(isHash),
+  /** The first paragraph of the message, on a single line. */
+  subject: isString,
+  /** The rest of the message. */
+  body: isString,
+  author: isSignature,
+  /** Differs from the author when someone applied the commit again, with a rebase for instance. */
+  committer: isSignature,
+});
+export type CommitDetails = Checked<typeof isCommitDetails>;
+
+/** A file that differs between two commits. */
+const isComparedFile = isShape({
+  path: isString,
+  from: isOptional(isString),
+  status: isFileStatus,
+  /** How many lines were added and removed. Missing for a binary file. */
+  lines: isOptional(isShape({ added: isCount, removed: isCount })),
+});
+export type ComparedFile = Checked<typeof isComparedFile>;
+
 const isAction = isOneOf(
   'commit',
   'discard',
@@ -129,6 +178,8 @@ export type Draft = Checked<typeof isDraft>;
 
 const repository = isString;
 const paths = isListOf(isString);
+/** Two commits to compare. Without `before`, every file of `after` is new. */
+const comparison = { before: isOptional(isHash), after: isHash };
 
 /** From the extension host to the webview. */
 const hostMessages = {
@@ -139,6 +190,20 @@ const hostMessages = {
   activity: isShape({ action: isOptional(isAction) }),
   /** Why the last action failed, if it did. */
   problem: isShape({ problem: isOptional(isProblem) }),
+  /** Commits that follow the first `from` ones: with 0, the history starts over. */
+  history: isShape({
+    repository,
+    from: isCount,
+    commits: isListOf(isCommit),
+    /** Whether the history ends with them. */
+    isComplete: isBoolean,
+  }),
+  /** Answers `inspect`. */
+  details: isShape({ repository, details: isCommitDetails }),
+  /** Answers `compare`. */
+  files: isShape({ repository, ...comparison, files: isListOf(isComparedFile) }),
+  /** What Git said when it could not read this commit, or else the history. */
+  unreadable: isShape({ repository, commit: isOptional(isHash), reason: isString }),
 };
 export type HostMessage = MessageOf<typeof hostMessages>;
 
@@ -163,6 +228,16 @@ const webviewMessages = {
   pull: isShape({ repository }),
   push: isShape({ repository }),
   publish: isShape({ repository }),
+  /** Asks for the commits that follow the first `from` ones. */
+  more: isShape({ repository, from: isCount }),
+  /** Asks for what the list does not show of a commit. */
+  inspect: isShape({ repository, commit: isHash }),
+  /** Asks which files differ. */
+  compare: isShape({ repository, ...comparison }),
+  /** Opens the diff of a file between two commits. */
+  openDiff: isShape({ repository, ...comparison, path: isString, pin: isBoolean }),
+  /** Opens the diffs of all the files between two commits, in a single editor. */
+  openAll: isShape({ repository, ...comparison, title: isString }),
   closeProblem: isShape({}),
   openSourceControl: isShape({}),
 };

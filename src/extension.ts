@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { createTranslator, resolveLocale } from './core/i18n.ts';
 import { ActionQueue } from './git/actionQueue.ts';
+import { CommittedFiles } from './git/committedFiles.ts';
 import { Drafts } from './git/drafts.ts';
 import type { GitExtension } from './git/gitExtension.ts';
 import { GitRepositories } from './git/repositories.ts';
@@ -19,9 +20,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   const log = vscode.window.createOutputChannel('BlaiseDiff', { log: true });
   const queue = new ActionQueue(log);
   const repositories = new GitRepositories(await git.activate(), context.workspaceState);
+  const files = new CommittedFiles(repositories);
   const mainPanel = new MainPanel({
     drafts: new Drafts(),
     extensionUri: context.extensionUri,
+    files,
     locale,
     log,
     queue,
@@ -36,6 +39,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     mainPanel,
     vscode.commands.registerCommand('blaisediff.open', () => mainPanel.open()),
     vscode.window.registerWebviewPanelSerializer(MainPanel.viewType, mainPanel),
+    vscode.workspace.registerFileSystemProvider(CommittedFiles.scheme, files, {
+      isCaseSensitive: true,
+      isReadonly: true,
+    }),
   );
 
   return context.extensionMode === vscode.ExtensionMode.Test ? { mainPanel } : undefined;

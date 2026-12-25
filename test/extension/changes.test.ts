@@ -62,7 +62,7 @@ suite('Uncommitted changes', () => {
     commit('Raise the price', { all: false });
     await showsFiles({ untracked: 'new.txt' });
     await showsRemote(1, 0);
-    assert.equal(page.draft?.text, '');
+    assert.equal(page.draft.text, '');
 
     commit('Add a file');
     await showsFiles({});
@@ -149,7 +149,7 @@ suite('Uncommitted changes', () => {
 
     inputBox.value = 'From the view';
     await change({ 'new.txt': 'New\n' });
-    await eventually(() => assert.equal(page.draft?.text, 'From the view'));
+    await eventually(() => assert.equal(page.draft.text, 'From the view'));
   });
 
   test('can start a repository', async () => {
@@ -318,7 +318,7 @@ suite('Uncommitted changes', () => {
       await showsHead('main', 'merge');
       await showsFiles({ conflicts: 'notes.txt price.js' });
       const message = "Merge remote-tracking branch 'origin/feature/discount'";
-      await eventually(() => assert.equal(page.draft?.text, message));
+      await eventually(() => assert.equal(page.draft.text, message));
 
       // To give up at the second question also cancels the first answer.
       const questions = answerWith('Delete the file', undefined, 'Keep the file', 'Stage anyway');
@@ -332,7 +332,7 @@ suite('Uncommitted changes', () => {
       commit(message, { all: false });
       await showsHead('main');
       await showsFiles({});
-      await eventually(() => assert.equal(page.draft?.text, ''));
+      await eventually(() => assert.equal(page.draft.text, ''));
       assert.equal(await project.run('log', '-1', '--merges', '--format=%s'), message);
     });
 

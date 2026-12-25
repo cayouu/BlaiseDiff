@@ -1,6 +1,8 @@
 import { basename } from 'node:path';
 import * as vscode from 'vscode';
+import type { Difference, Version } from '../core/comparison.ts';
 import type { Translate } from '../core/i18n.ts';
+import { ask } from '../git/actions.ts';
 import { pathIn } from '../git/changes.ts';
 import { GitStatus, type GitChange, type GitRepository } from '../git/gitExtension.ts';
 import type { GroupName } from '../protocol.ts';
@@ -13,6 +15,7 @@ export interface ChangedFile {
 }
 
 type ToGitUri = (uri: vscode.Uri, ref: string) => vscode.Uri;
+type AddressOf = (version: Version) => vscode.Uri;
 
 interface Versions {
   /** Missing when there is nothing to compare: `after` opens alone. */
@@ -20,8 +23,8 @@ interface Versions {
   after: vscode.Uri;
 }
 
-/** Opens the changes of a file in the editor of VS Code, next to the tab. */
-export async function openDiff(
+/** Opens the changes of a file that is not committed in the editor of VS Code, next to the tab. */
+export async function openChange(
   file: ChangedFile,
   toGitUri: ToGitUri,
   options: vscode.TextDocumentShowOptions,
@@ -40,6 +43,70 @@ export async function openDiff(
     await vscode.commands.executeCommand('vscode.open', after, { ...options, override }, title);
   }
 }
+
+/** Opens what a commit changed in a file, next to the tab. */
+export async function openDifference(
+  { file, before, after }: Difference,
+  commit: string,
+  addressOf: AddressOf,
+  options: vscode.TextDocumentShowOptions,
+  t: Translate,
+): Promise<void> {
+  const place = commit.slice(0, 7);
+  const name = basename(file.path);
+  if (before && after) {
+    const title = `${name} (${place})`;
+    const [left, right] = [addressOf(before), addressOf(after)];
+    await vscode.commands.executeCommand('vscode.diff', left, right, title, options);
+    return;
+  }
+  const only = after ?? before;
+  if (!only) return;
+  const title = `${name} (${after ? place : t('diff.deletedIn', { commit: place })})`;
+  await vscode.commands.executeCommand('vscode.open', addressOf(only), options, title);
+}
+
+/** Beyond that many files, VS Code takes several seconds to open them all. */
+const MANY_FILES = 500;
+
+/** Opens what changed in all these files, in a single editor next to the tab. */
+export async function openDifferences(
+  differences: readonly Difference[],
+  title: string,
+  root: vscode.Uri,
+  addressOf: AddressOf,
+  column: vscode.ViewColumn | undefined,
+  t: Translate,
+): Promise<void> {
+  const count = differences.length;
+  if (count > MANY_FILES) {
+    const open = t('openAll.confirm');
+    if ((await ask(t('openAll.question', { count }), t('openAll.detail'), open)) !== open) return;
+  }
+  const files = differences.map(({ file, before, after }) => [
+    // The one that VS Code offers to open, from each diff.
+    vscode.Uri.joinPath(root, file.path),
+    before && addressOf(before),
+    after && addressOf(after),
+  ]);
+  await focusNeighbour(column);
+  await vscode.commands.executeCommand('vscode.changes', title, files);
+}
+
+/** `vscode.changes` only opens in the group that has the focus. */
+async function focusNeighbour(column: vscode.ViewColumn | undefined): Promise<void> {
+  const neighbour = findNeighbour(column);
+  const settings = vscode.workspace.getConfiguration('workbench.editor');
+  const side = settings.get('openSideBySideDirection') === 'down' ? 'Below' : 'Right';
+  const command =
+    neighbour === vscode.ViewColumn.Beside
+      ? `newGroup${side}`
+      : `focus${groupNames[neighbour - 1]}EditorGroup`;
+  await vscode.commands.executeCommand(`workbench.action.${command}`);
+}
+
+/** How the commands of VS Code name the groups of editors. */
+const groupNames = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'];
 
 /** The group next to the one of the tab, or a new one if the tab is alone. */
 export function findNeighbour(column: vscode.ViewColumn | undefined): vscode.ViewColumn {

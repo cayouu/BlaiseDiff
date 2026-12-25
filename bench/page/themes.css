@@ -12,6 +12,8 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
+  --vscode-badge-background: #307e9f;
+  --vscode-badge-foreground: #ffffff;
   --vscode-button-background: #297aa0;
   --vscode-button-border: #297aa0;
   --vscode-button-foreground: #ffffff;
@@ -55,12 +57,15 @@
   --vscode-list-inactiveSelectionForeground: #ededed;
   --vscode-panel-border: #2a2b2c;
   --vscode-progressBar-background: #878889;
+  --vscode-textLink-foreground: #48a0c7;
   --vscode-toolbar-hoverBackground: rgba(90, 93, 94, 0.31);
   --vscode-toolbar-hoverOutline: initial;
 }
 
 [data-theme='light'] {
   color-scheme: light;
+  --vscode-badge-background: #0069cc;
+  --vscode-badge-foreground: #ffffff;
   --vscode-button-background: #0069cc;
   --vscode-button-border: #0069cc;
   --vscode-button-foreground: #ffffff;
@@ -104,12 +109,15 @@
   --vscode-list-inactiveSelectionForeground: #202020;
   --vscode-panel-border: #f0f1f2;
   --vscode-progressBar-background: #0069cc;
+  --vscode-textLink-foreground: #0069cc;
   --vscode-toolbar-hoverBackground: rgba(0, 0, 0, 0.12);
   --vscode-toolbar-hoverOutline: initial;
 }
 
 [data-theme='high-contrast'] {
   color-scheme: dark;
+  --vscode-badge-background: #000000;
+  --vscode-badge-foreground: #ffffff;
   --vscode-button-background: #000000;
   --vscode-button-border: #6fc3df;
   --vscode-button-foreground: #ffffff;
@@ -153,12 +161,15 @@
   --vscode-list-inactiveSelectionForeground: initial;
   --vscode-panel-border: #6fc3df;
   --vscode-progressBar-background: #6fc3df;
+  --vscode-textLink-foreground: #21a6ff;
   --vscode-toolbar-hoverBackground: initial;
   --vscode-toolbar-hoverOutline: #f38518;
 }
 
 [data-theme='high-contrast-light'] {
   color-scheme: light;
+  --vscode-badge-background: #0f4a85;
+  --vscode-badge-foreground: #ffffff;
   --vscode-button-background: #0f4a85;
   --vscode-button-border: #0f4a85;
   --vscode-button-foreground: #ffffff;
@@ -202,6 +213,7 @@
   --vscode-list-inactiveSelectionForeground: initial;
   --vscode-panel-border: #0f4a85;
   --vscode-progressBar-background: #0f4a85;
+  --vscode-textLink-foreground: #0f4a85;
   --vscode-toolbar-hoverBackground: initial;
   --vscode-toolbar-hoverOutline: #006bbd;
 }
