@@ -1,0 +1,20 @@
+{
+  "name": "open-on-start",
+  "description": "Development only: opens the BlaiseDiff tab in the window that F5 starts.",
+  "version": "0.0.0",
+  "private": true,
+  "publisher": "blaisediff-dev",
+  "type": "module",
+  "engines": {
+    "vscode": "^1.108.0"
+  },
+  "main": "./index.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  }
+}

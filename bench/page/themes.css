@@ -1,0 +1,41 @@
+/*
+ * What VS Code gives to the page: its fonts, and the colours of the themes it uses by default,
+ * Dark 2026, Light 2026 and the two high contrast ones.
+ * A test checks that each theme has every variable used by the tab.
+ */
+:root {
+  --vscode-font-family: system-ui, sans-serif;
+  --vscode-font-size: 13px;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --vscode-foreground: #bfbfbf;
+  --vscode-descriptionForeground: #8c8c8c;
+  --vscode-editor-background: #121314;
+  --vscode-panel-border: #2a2b2c;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --vscode-foreground: #202020;
+  --vscode-descriptionForeground: #606060;
+  --vscode-editor-background: #ffffff;
+  --vscode-panel-border: #f0f1f2;
+}
+
+[data-theme='high-contrast'] {
+  color-scheme: dark;
+  --vscode-foreground: #ffffff;
+  --vscode-descriptionForeground: rgba(255, 255, 255, 0.7);
+  --vscode-editor-background: #000000;
+  --vscode-panel-border: #6fc3df;
+}
+
+[data-theme='high-contrast-light'] {
+  color-scheme: light;
+  --vscode-foreground: #292929;
+  --vscode-descriptionForeground: rgba(41, 41, 41, 0.7);
+  --vscode-editor-background: #ffffff;
+  --vscode-panel-border: #0f4a85;
+}

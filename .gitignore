@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.bench/
+.fixtures/
+.vscode-test/
+
+# Local planning notes, not published
+/Plan*.md

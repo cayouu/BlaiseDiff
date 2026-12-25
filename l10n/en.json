@@ -1,0 +1,9 @@
+{
+  "repositories.loading": "Looking for Git repositories…",
+  "repositories.unavailable": "Git is not available in VS Code. Check that it is installed and that the git.enabled setting is on.",
+  "repositories.none": "No Git repository is open.",
+  "repositories.count": {
+    "one": "{count} Git repository open",
+    "other": "{count} Git repositories open"
+  }
+}

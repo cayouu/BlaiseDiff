@@ -1,0 +1,89 @@
+{
+  "name": "blaisediff",
+  "displayName": "BlaiseDiff",
+  "description": "%extension.description%",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "cayouu",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cayouu/BlaiseDiff.git"
+  },
+  "categories": [
+    "SCM Providers"
+  ],
+  "engines": {
+    "node": ">=24.5",
+    "vscode": "^1.108.0"
+  },
+  "main": "./dist/extension.cjs",
+  "extensionKind": [
+    "workspace"
+  ],
+  "extensionDependencies": [
+    "vscode.git"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "%capabilities.untrustedWorkspaces.description%"
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "%capabilities.virtualWorkspaces.description%"
+    }
+  },
+  "activationEvents": [
+    "onWebviewPanel:blaisediff.main"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "blaisediff.open",
+        "title": "%command.open.title%",
+        "category": "BlaiseDiff"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "watch": "node scripts/build.ts --watch",
+    "bench": "node bench/serve.ts",
+    "fixtures": "node test/fixtures/cli.ts",
+    "format": "prettier --write .",
+    "check": "npm run check:format && npm run check:lint && npm run check:styles && npm run check:types",
+    "check:format": "prettier --check .",
+    "check:lint": "eslint .",
+    "check:styles": "stylelint \"{webview,bench}/**/*.css\"",
+    "check:types": "tsc -p . && tsc -p webview && tsc -p bench/page && tsc -p test/extension",
+    "test": "vitest run",
+    "prepare:vscode": "npm run build && npm run fixtures -- merge",
+    "test:extension": "npm run prepare:vscode && vscode-test",
+    "package": "vsce package --no-dependencies --out dist/",
+    "vscode:prepublish": "node scripts/build.ts --production"
+  },
+  "dependencies": {
+    "@vscode/codicons": "~0.0.45",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.20.8",
+    "@types/vscode": "~1.108.0",
+    "@vscode/test-cli": "^0.0.16",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.3",
+    "stylelint": "^17.16.0",
+    "stylelint-config-recommended": "^18.0.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

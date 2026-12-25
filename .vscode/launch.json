@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // Opens a test repository in a new window, with the BlaiseDiff tab.
+      "name": "BlaiseDiff",
+      "type": "extensionHost",
+      "request": "launch",
+      "preLaunchTask": "prepare",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}",
+        "--extensionDevelopmentPath=${workspaceFolder}/dev/open-on-start",
+        "${workspaceFolder}/.fixtures/merge"
+      ]
+    }
+  ]
+}

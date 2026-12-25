@@ -1,0 +1,8 @@
+# Nothing goes into the package unless it is listed here.
+**
+!package.json
+!package.nls*.json
+!README.md
+!LICENSE
+!dist/extension.cjs
+!dist/webview/**

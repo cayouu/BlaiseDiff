@@ -1,0 +1,10 @@
+{
+  "repositories.loading": "Recherche des dépôts Git…",
+  "repositories.unavailable": "Git n’est pas disponible dans VS Code. Vérifiez qu’il est installé et que le paramètre git.enabled est activé.",
+  "repositories.none": "Aucun dépôt Git n’est ouvert.",
+  "repositories.count": {
+    "one": "{count} dépôt Git ouvert",
+    "many": "{count} de dépôts Git ouverts",
+    "other": "{count} dépôts Git ouverts"
+  }
+}
