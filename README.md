@@ -4,7 +4,7 @@
 
 A VS Code extension that shows your Git changes before and after each commit, with the branch graph, in a single tab. Inspired by the _Git Changes_ and _Git Repository_ windows of Visual Studio.
 
-> **Status: under construction.** The tab opens, but it does not show any change yet. Nothing is on the Marketplace.
+> **Status: under construction.** The tab already lets you review your changes, stage them, commit, pull and push. The history of the commits comes next. Nothing is on the Marketplace.
 
 ## What it will do
 
@@ -18,14 +18,14 @@ Changes open in the diff editor of VS Code. The tab speaks English and French. N
 
 You need Git, [Node.js](https://nodejs.org) 24.5 or later and VS Code 1.108 or later. Run `npm install`, then press F5 in VS Code: a new window opens a test repository with the BlaiseDiff tab.
 
-| Command                  | What it does                                                          |
-| ------------------------ | --------------------------------------------------------------------- |
-| `npm run check`          | Checks the format, the code, the styles and the types                 |
-| `npm test`               | Runs the unit and integration tests                                   |
-| `npm run test:extension` | Runs the tests inside VS Code, in English then in French              |
-| `npm run bench`          | Shows the tab in a browser, with simulated data                       |
-| `npm run fixtures`       | Makes test repositories in `.fixtures/`, to try the extension on them |
-| `npm run package`        | Makes the `.vsix` file, in `dist/`                                    |
+| Command                  | What it does                                                           |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `npm run check`          | Checks the format, the code, the styles and the types                  |
+| `npm test`               | Runs the tests of the code and of the page, with real Git repositories |
+| `npm run test:extension` | Runs the tests inside VS Code, in English then in French               |
+| `npm run bench`          | Shows the tab in a browser, with simulated data                        |
+| `npm run fixtures`       | Makes test repositories in `.fixtures/`, to try the extension on them  |
+| `npm run package`        | Makes the `.vsix` file, in `dist/`                                     |
 
 Set `VSCODE_VERSION`, for instance to `1.108.0`, to test inside another version of VS Code.
 

@@ -1,0 +1,92 @@
+import { useLayoutEffect, useState } from 'preact/hooks';
+import type { Translate } from '../src/core/i18n.ts';
+import type { Action, Draft, Repository, WebviewMessage } from '../src/protocol.ts';
+import { findChoices } from './commitChoices.ts';
+import { Button } from './controls.tsx';
+
+interface CommitFormProps {
+  repository: Repository;
+  /** The commit being written, the last time that something else than this form changed it. */
+  draft: Draft;
+  /** The action being done, if any. */
+  action: Action | undefined;
+  post: (message: WebviewMessage) => void;
+  t: Translate;
+}
+
+export function CommitForm({ repository, draft: received, action, post, t }: CommitFormProps) {
+  const [draft, setDraft] = useState(received);
+  useLayoutEffect(() => setDraft(received), [received]);
+
+  const { id, commit: head, groups, operation } = repository;
+  // Git cannot amend a commit while it waits for the user to finish something else.
+  const canAmend = head !== undefined && operation === undefined;
+  const amend = draft.amend && canAmend;
+  const write = (changed: Partial<Draft>) => {
+    const next = { ...draft, ...changed };
+    setDraft(next);
+    post({ type: 'draft', repository: id, draft: next });
+  };
+
+  const choices = findChoices(repository, amend);
+  const isBlocked = groups.conflicts.length > 0 || operation === 'rebase';
+  const isReady = !isBlocked && action === undefined && draft.text.trim() !== '';
+  const commit = (all: boolean) =>
+    post({ type: 'commit', repository: id, draft: { ...draft, amend }, all });
+  const warning = findWarning(repository, amend, t);
+
+  return (
+    <section class="commit" aria-label={t('commit.message')}>
+      <textarea
+        aria-label={t('commit.message')}
+        placeholder={t('commit.placeholder', { shortcut: t('commit.shortcut') })}
+        readOnly={action === 'commit'}
+        value={draft.text}
+        onInput={({ currentTarget }) => write({ text: currentTarget.value })}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+          event.preventDefault();
+          if (isReady && choices[0]) commit(choices[0].all);
+        }}
+      />
+      {canAmend && (
+        <label>
+          <input
+            type="checkbox"
+            checked={amend}
+            onChange={({ currentTarget }) => write({ amend: currentTarget.checked })}
+          />{' '}
+          {t('commit.amend')}
+        </label>
+      )}
+      {warning !== undefined && <p class="hint">{warning}</p>}
+      <div class="buttons">
+        {(choices.length > 0 ? choices : [nothing]).map(({ label, all, count }, index) => (
+          <Button
+            key={label}
+            class={index === 0 ? 'primary' : 'secondary'}
+            disabled={!isReady || choices.length === 0}
+            onPress={() => commit(all)}
+          >
+            {t(label, { count })}
+          </Button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const nothing = { label: 'commit.staged', all: false, count: 0 } as const;
+
+/** Why the user cannot commit, or what they should know before. */
+function findWarning(
+  { branch, commit, groups, operation, upstream }: Repository,
+  amend: boolean,
+  t: Translate,
+): string | undefined {
+  if (operation === 'rebase') return t('commit.rebase');
+  if (groups.conflicts.length > 0) return t('commit.conflicts');
+  if (amend && upstream?.ahead === 0) return t('commit.pushed', { upstream: upstream.name });
+  if (branch === undefined && commit !== undefined) return t('commit.detached');
+  return undefined;
+}

@@ -1,17 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import type { Locale } from '../core/i18n.ts';
-import type { GitRepositories } from '../git/repositories.ts';
-import { parseWebviewMessage, type HostMessage } from '../protocol.ts';
+import type { Problem } from '../protocol.ts';
+import { Conversation, type ConversationDependencies } from './conversation.ts';
 import { renderHtml } from './html.ts';
 
 const TITLE = 'BlaiseDiff';
 
-interface Dependencies {
+interface Dependencies extends ConversationDependencies {
   extensionUri: vscode.Uri;
   locale: Locale;
-  log: vscode.LogOutputChannel;
-  repositories: GitRepositories;
 }
 
 /** The BlaiseDiff tab. There is at most one per window. */
@@ -20,11 +18,13 @@ export class MainPanel implements vscode.Disposable, vscode.WebviewPanelSerializ
 
   readonly #dependencies: Dependencies;
   readonly #assets: vscode.Uri;
+  readonly #failures: vscode.Disposable;
   #panel: vscode.WebviewPanel | undefined;
 
   constructor(dependencies: Dependencies) {
     this.#dependencies = dependencies;
     this.#assets = vscode.Uri.joinPath(dependencies.extensionUri, 'dist', 'webview');
+    this.#failures = dependencies.queue.onDidFail((problem) => this.#notify(problem));
   }
 
   /** Opens the tab, or brings it to the front when it is already open. */
@@ -50,22 +50,19 @@ export class MainPanel implements vscode.Disposable, vscode.WebviewPanelSerializ
   }
 
   dispose(): void {
+    this.#failures.dispose();
     this.#panel?.dispose();
   }
 
   #attach(panel: vscode.WebviewPanel): void {
-    const { locale, repositories } = this.#dependencies;
     const { webview } = panel;
     const assetUri = (name: string) =>
       webview.asWebviewUri(vscode.Uri.joinPath(this.#assets, name)).toString();
 
     this.#panel = panel;
-    const subscriptions = vscode.Disposable.from(
-      webview.onDidReceiveMessage((data: unknown) => this.#receive(data)),
-      repositories.onDidChange(() => this.#sendRepositories()),
-    );
+    const conversation = new Conversation(panel, this.#dependencies);
     panel.onDidDispose(() => {
-      subscriptions.dispose();
+      conversation.dispose();
       this.#panel = undefined;
     });
 
@@ -76,7 +73,7 @@ export class MainPanel implements vscode.Disposable, vscode.WebviewPanelSerializ
       localResourceRoots: [this.#assets],
     };
     webview.html = renderHtml({
-      locale,
+      locale: this.#dependencies.locale,
       title: TITLE,
       cspSource: webview.cspSource,
       nonce: randomBytes(16).toString('base64'),
@@ -85,24 +82,12 @@ export class MainPanel implements vscode.Disposable, vscode.WebviewPanelSerializ
     });
   }
 
-  #receive(data: unknown): void {
-    const message = parseWebviewMessage(data);
-    switch (message?.type) {
-      case 'ready':
-        // Sent each time the page loads: VS Code discards the page while the tab is hidden.
-        this.#sendRepositories();
-        break;
-      case undefined:
-        this.#dependencies.log.warn('Ignored an invalid message from the tab:', data);
-        break;
-    }
-  }
-
-  #sendRepositories(): void {
-    this.#send({ type: 'repositories', state: this.#dependencies.repositories.state });
-  }
-
-  #send(message: HostMessage): void {
-    void this.#panel?.webview.postMessage(message);
+  /** Tells the user about a failure that they cannot see in the tab. */
+  async #notify({ action }: Problem): Promise<void> {
+    if (this.#panel?.visible) return;
+    const { t } = this.#dependencies;
+    const show = t('problem.show');
+    const answer = await vscode.window.showErrorMessage(t(`failure.${action}`), show);
+    if (answer === show) this.open();
   }
 }

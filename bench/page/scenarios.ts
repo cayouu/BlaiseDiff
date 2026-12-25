@@ -1,13 +1,164 @@
 import { dictionaries } from '../../src/core/i18n.ts';
-import type { HostMessage } from '../../src/protocol.ts';
+import type {
+  FileChange,
+  FileStatus,
+  GroupName,
+  HostMessage,
+  Repository,
+} from '../../src/protocol.ts';
 
-/** What the simulated extension host answers when the tab is ready. */
+const file = (status: FileStatus, path: string, from?: string): FileChange => ({
+  path,
+  from,
+  status,
+});
+
+export const noChanges: Readonly<Record<GroupName, FileChange[]>> = {
+  conflicts: [],
+  staged: [],
+  unstaged: [],
+  untracked: [],
+};
+
+const some = {
+  ...noChanges,
+  staged: [
+    file('modified', 'src/cart/total.ts'),
+    file('renamed', 'src/cart/export.ts', 'src/export.ts'),
+    file('added', 'docs/été 2026.md'),
+  ],
+  unstaged: [
+    file('modified', 'README.md'),
+    file('modified', 'src/cart/total.ts'),
+    file('deleted', 'src/legacy/cart.js'),
+  ],
+  untracked: [file('untracked', 'src/cart/discount.ts'), file('untracked', 'notes.txt')],
+};
+
+const inConflict = {
+  ...noChanges,
+  conflicts: [
+    file('bothModified', 'src/cart/total.ts'),
+    file('deletedByThem', 'src/legacy/cart.js'),
+  ],
+  staged: [file('modified', 'README.md')],
+};
+
+const many = {
+  ...noChanges,
+  staged: [file('modified', 'package.json')],
+  unstaged: Array.from({ length: 10_000 }, (_, index) =>
+    file('modified', `packages/package${index % 100}/src/file${index}.ts`),
+  ),
+};
+
+const long = 'a-very-long-name-that-does-not-fit-in-the-tab-'.repeat(4);
+
+const upstream = { name: 'origin/main', ahead: 2, behind: 1 };
+
+export const shop: Repository = {
+  id: 'shop',
+  branch: 'main',
+  tag: undefined,
+  commit: '51484941f952d4e37e587852712e5edd61144299',
+  hasRemote: true,
+  upstream,
+  operation: undefined,
+  groups: some,
+};
+
+/** The messages for a repository that differs from `shop` by these properties. */
+const show = (
+  differences: Partial<Repository> = {},
+  { text = '', amend = false } = {},
+): HostMessage[] => [
+  {
+    type: 'repositories',
+    repositories: {
+      status: 'ready',
+      all: [{ id: 'shop', name: 'shop' }],
+      shown: { ...shop, ...differences },
+    },
+  },
+  { type: 'draft', repository: 'shop', draft: { text, amend } },
+];
+
+/** What the simulated extension host says when the tab is ready. */
 export const scenarios = {
-  'one repository': [{ type: 'repositories', state: { status: 'ready', count: 1 } }],
-  'many repositories': [{ type: 'repositories', state: { status: 'ready', count: 1234 } }],
-  'no repository': [{ type: 'repositories', state: { status: 'ready', count: 0 } }],
-  'still looking': [],
-  'Git unavailable': [{ type: 'repositories', state: { status: 'unavailable' } }],
+  changes: show({}, { text: 'Round the total' }),
+  'nothing to commit': show({ upstream: { ...upstream, ahead: 0, behind: 0 }, groups: noChanges }),
+  'nothing staged': show({ groups: { ...some, staged: [] } }, { text: 'Round the total' }),
+  'commit to amend': show(
+    { upstream: { ...upstream, ahead: 0, behind: 0 }, groups: noChanges },
+    { text: 'Round the total\n\nTo the nearest cent.', amend: true },
+  ),
+  'first commit': show({
+    commit: undefined,
+    hasRemote: false,
+    upstream: undefined,
+    groups: { ...noChanges, untracked: [file('untracked', 'README.md')] },
+  }),
+  'branch to publish': show({ branch: 'feature/discount', upstream: undefined }),
+  'detached HEAD': show({ branch: undefined, tag: 'v1.0', upstream: undefined }),
+  'merge in conflict': show(
+    { operation: 'merge', groups: inConflict },
+    { text: "Merge branch 'feature/export'" },
+  ),
+  'rebase in conflict': show({
+    branch: undefined,
+    upstream: undefined,
+    operation: 'rebase',
+    groups: inConflict,
+  }),
+  'push rejected': [
+    ...show(),
+    {
+      type: 'problem',
+      problem: {
+        repository: 'shop',
+        action: 'push',
+        reason: 'behind',
+        details:
+          'To github.com:example/shop.git\n ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs',
+      },
+    },
+  ],
+  'unknown problem': [
+    ...show(),
+    {
+      type: 'problem',
+      problem: {
+        repository: 'shop',
+        action: 'commit',
+        reason: undefined,
+        details: 'src/cart/total.ts:12: missing semicolon\n'.repeat(30),
+      },
+    },
+  ],
+  'slow action': [...show(), { type: 'activity', action: 'push' }],
+  'several repositories': [
+    {
+      type: 'repositories',
+      repositories: {
+        status: 'ready',
+        all: [
+          { id: 'shop', name: 'shop' },
+          { id: 'api', name: 'services/api' },
+        ],
+        shown: shop,
+      },
+    },
+  ],
+  'long names': show({
+    branch: `feature/${long}`,
+    groups: { ...inConflict, untracked: [file('untracked', `${long}/${long}/${long}.ts`)] },
+  }),
+  '10,000 files': show({ groups: many }),
+  'no repository': [
+    { type: 'repositories', repositories: { status: 'ready', all: [], shown: undefined } },
+  ],
+  'still looking': [{ type: 'repositories', repositories: { status: 'loading' } }],
+  'Git unavailable': [{ type: 'repositories', repositories: { status: 'unavailable' } }],
 } satisfies Record<string, HostMessage[]>;
 
 /** The settings of the bench, in the order of its lists. The first value is the default one. */

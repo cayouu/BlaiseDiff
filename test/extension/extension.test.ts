@@ -5,18 +5,20 @@ import manifest from '../../package.json' with { type: 'json' };
 import fr from '../../package.nls.fr.json' with { type: 'json' };
 import en from '../../package.nls.json' with { type: 'json' };
 import type { TestApi } from '../../src/extension.ts';
-import type { GitExtension } from '../../src/git/gitExtension.ts';
+import type { GitApi, GitExtension } from '../../src/git/gitExtension.ts';
 import { GitRepositories } from '../../src/git/repositories.ts';
+import { eventually, findExtension, Page } from './tools.ts';
 
 const VIEW_TYPE = 'blaisediff.main';
+
+/** The user has not chosen any repository yet. */
+const noMemory = { get: () => undefined, update: () => Promise.resolve(), keys: () => [] };
 
 suite('BlaiseDiff', () => {
   let extension: vscode.Extension<TestApi>;
 
   suiteSetup(async () => {
-    const found = vscode.extensions.getExtension<TestApi>(`${manifest.publisher}.${manifest.name}`);
-    assert.ok(found, 'The extension is not installed.');
-    extension = found;
+    extension = findExtension();
     await extension.activate();
     await loadFirstPage();
   });
@@ -35,8 +37,42 @@ suite('BlaiseDiff', () => {
   });
 
   test('finds the repository of the workspace', async () => {
-    const { repositories } = extension.exports;
-    await until(() => repositories.state.status === 'ready' && repositories.state.count === 1);
+    const page = await Page.open();
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    await eventually(() => {
+      assert.equal(page.shown?.id, folder?.uri.toString());
+      assert.equal(page.shown?.branch, 'main');
+    });
+    page.close();
+  });
+
+  test('says nothing more once the user closes the tab', async () => {
+    const page = await Page.open();
+    await eventually(() => assert.ok(page.shown));
+    page.ask({ type: 'ready' });
+    page.close(); // The extension is still reading the repository again.
+    await delay(500);
+    assert.deepEqual(page.late, []);
+  });
+
+  test('prefers the repository of the workspace to the first one that VS Code finds', () => {
+    const { event } = new vscode.EventEmitter<never>();
+    const [submodule, project] = ['/shop/vendor', '/shop'].map((path) => ({
+      rootUri: vscode.Uri.file(path),
+      state: { onDidChange: event },
+    }));
+    const api = {
+      repositories: [submodule, project],
+      getRepository: () => project,
+      onDidChangeState: event,
+      onDidOpenRepository: event,
+      onDidCloseRepository: event,
+    } as unknown as GitApi;
+    const git = { enabled: true, onDidChangeEnablement: event, getAPI: () => api };
+
+    const repositories = new GitRepositories(git, noMemory);
+    assert.equal(repositories.shown, project);
+    repositories.dispose();
   });
 
   test('follows Git when the user turns it on', async () => {
@@ -51,20 +87,20 @@ suite('BlaiseDiff', () => {
         return real.getAPI(1);
       },
     };
-    const repositories = new GitRepositories(git);
-    assert.deepEqual(repositories.state, { status: 'unavailable' });
+    const repositories = new GitRepositories(git, noMemory);
+    assert.deepEqual(await repositories.read(), { status: 'unavailable' });
 
     // VS Code announces it just before `getAPI` works.
     git.enabled = true;
     enablement.fire(true);
     ready = true;
-    await until(() => repositories.state.status === 'ready');
+    await eventually(async () => assert.equal((await repositories.read()).status, 'ready'));
     repositories.dispose();
   });
 
   test('opens a single tab', async () => {
     await vscode.commands.executeCommand('blaisediff.open');
-    await until(() => openTabs().length === 1);
+    await eventually(() => assert.equal(openTabs().length, 1));
 
     await vscode.commands.executeCommand('blaisediff.open');
     await delay(500);
@@ -103,9 +139,4 @@ function openTabs(): vscode.Tab[] {
     .flatMap((group) => group.tabs)
     .filter(({ input }) => input instanceof vscode.TabInputWebview)
     .filter(({ input }) => (input as vscode.TabInputWebview).viewType.endsWith(VIEW_TYPE));
-}
-
-/** Waits for the condition. The test fails when its own time runs out. */
-async function until(condition: () => boolean): Promise<void> {
-  while (!condition()) await delay(50);
 }

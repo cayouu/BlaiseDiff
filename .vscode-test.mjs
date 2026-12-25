@@ -7,12 +7,13 @@ const version = process.env.VSCODE_VERSION ?? 'stable';
 const profiles = fileURLToPath(new URL('.vscode-test/profiles', import.meta.url));
 
 /** Each version and language has its own profile, so that they can run at the same time. */
-const inLanguage = (language) => {
+const inLanguage = (language, files) => {
   const profile = join(profiles, `${version}-${language}`);
   addLanguage(language, join(profile, 'data'));
+  addSettings(join(profile, 'data'));
   return {
     label: language,
-    files: 'dist/test/*.test.cjs',
+    files,
     version,
     workspaceFolder: '.fixtures/merge',
     // The only one is `vscode.git`, which is part of VS Code.
@@ -22,8 +23,14 @@ const inLanguage = (language) => {
       `--user-data-dir=${join(profile, 'data')}`,
       `--extensions-dir=${join(profile, 'extensions')}`,
     ],
-    env: { EXPECTED_LANGUAGE: language },
-    mocha: { timeout: 20_000 },
+    env: {
+      EXPECTED_LANGUAGE: language,
+      // Git gives the same results on every machine, whatever its settings.
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_NOSYSTEM: '1',
+    },
+    // Longer than a test needs on a slow machine: each of its waits has its own limit.
+    mocha: { timeout: 60_000 },
   };
 };
 
@@ -44,4 +51,19 @@ function addLanguage(language, userData) {
   );
 }
 
-export default defineConfig([inLanguage('en'), inLanguage('fr')]);
+function addSettings(userData) {
+  const settings = {
+    // The tests open repositories that are not in the workspace.
+    'git.openRepositoryInParentFolders': 'always',
+    // The files that they delete do not fill the trash of the developer.
+    'git.discardUntrackedChangesToTrash': false,
+  };
+  mkdirSync(join(userData, 'User'), { recursive: true });
+  writeFileSync(join(userData, 'User', 'settings.json'), JSON.stringify(settings));
+}
+
+export default defineConfig([
+  inLanguage('en', 'dist/test/*.test.cjs'),
+  // The other tests read and answer questions in English.
+  inLanguage('fr', 'dist/test/extension.test.cjs'),
+]);

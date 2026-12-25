@@ -5,7 +5,7 @@ declare function acquireVsCodeApi(): { postMessage(message: WebviewMessage): voi
 
 /** The link with the extension host. */
 export interface Host {
-  post(message: WebviewMessage): void;
+  post: (message: WebviewMessage) => void;
   /** Passes each valid message to the listener. Returns a function that stops it. */
   subscribe(listener: (message: HostMessage) => void): () => void;
 }

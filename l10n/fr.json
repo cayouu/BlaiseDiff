@@ -2,9 +2,182 @@
   "repositories.loading": "Recherche des dépôts Git…",
   "repositories.unavailable": "Git n’est pas disponible dans VS Code. Vérifiez qu’il est installé et que le paramètre git.enabled est activé.",
   "repositories.none": "Aucun dépôt Git n’est ouvert.",
-  "repositories.count": {
-    "one": "{count} dépôt Git ouvert",
-    "many": "{count} de dépôts Git ouverts",
-    "other": "{count} dépôts Git ouverts"
-  }
+  "repositories.choose": "Dépôt",
+
+  "head.branch": "Branche courante",
+  "head.detached": "HEAD détachée à {commit}",
+  "head.ahead": {
+    "one": "{count} commit à pousser vers {upstream}",
+    "many": "{count} de commits à pousser vers {upstream}",
+    "other": "{count} commits à pousser vers {upstream}"
+  },
+  "head.behind": {
+    "one": "{count} commit à récupérer depuis {upstream}",
+    "many": "{count} de commits à récupérer depuis {upstream}",
+    "other": "{count} commits à récupérer depuis {upstream}"
+  },
+
+  "fetch.name": "Fetch",
+  "fetch.title": "Cherche les nouveaux commits distants, sans toucher à vos fichiers",
+  "pull.name": "Pull",
+  "pull.title": "Ajoute à votre branche les nouveaux commits de la branche distante",
+  "push.name": "Push",
+  "push.title": "Envoie vos commits sur la branche distante",
+  "publish.name": "Publier la branche",
+  "publish.title": "Crée cette branche sur le dépôt distant et y envoie vos commits",
+  "publish.question": "Où voulez-vous publier « {branch} » ?",
+
+  "group.conflicts": "En conflit ({count})",
+  "group.staged": "Indexés ({count})",
+  "group.unstaged": "Modifiés ({count})",
+  "group.untracked": "Non suivis ({count})",
+  "changes.none": "Aucune modification : tout est commité.",
+
+  "status.added": "Ajouté",
+  "status.copied": "Copié depuis {from}",
+  "status.deleted": "Supprimé",
+  "status.modified": "Modifié",
+  "status.renamed": "Renommé depuis {from}",
+  "status.typeChanged": "Type modifié",
+  "status.untracked": "Non suivi",
+  "status.addedByThem": "Ajouté de leur côté",
+  "status.addedByUs": "Ajouté de notre côté",
+  "status.bothAdded": "Ajouté des deux côtés",
+  "status.bothDeleted": "Supprimé des deux côtés",
+  "status.bothModified": "Modifié des deux côtés",
+  "status.deletedByThem": "Supprimé de leur côté",
+  "status.deletedByUs": "Supprimé de notre côté",
+
+  "stage.all": "Tout indexer",
+  "action.stage": {
+    "one": "Indexer ce fichier",
+    "many": "Indexer {count} de fichiers",
+    "other": "Indexer {count} fichiers"
+  },
+  "unstage.all": "Tout désindexer",
+  "action.unstage": {
+    "one": "Désindexer ce fichier",
+    "many": "Désindexer {count} de fichiers",
+    "other": "Désindexer {count} fichiers"
+  },
+  "resolve.all": "Tout marquer comme résolu, et indexer",
+  "action.resolve": {
+    "one": "Marquer comme résolu, et indexer",
+    "many": "Marquer {count} de fichiers comme résolus, et les indexer",
+    "other": "Marquer {count} fichiers comme résolus, et les indexer"
+  },
+
+  "action.discard": {
+    "one": "Abandonner les modifications",
+    "many": "Abandonner les modifications de {count} de fichiers",
+    "other": "Abandonner les modifications de {count} fichiers"
+  },
+  "discard.file": "Abandonner les modifications de « {name} » ?",
+  "discard.files": {
+    "one": "Abandonner les modifications de {count} fichier ?",
+    "many": "Abandonner les modifications de {count} de fichiers ?",
+    "other": "Abandonner les modifications de {count} fichiers ?"
+  },
+  "discard.detail": "Vous ne pourrez pas revenir en arrière.",
+  "discard.confirm": "Abandonner",
+
+  "action.delete": {
+    "one": "Supprimer ce fichier",
+    "many": "Supprimer {count} de fichiers",
+    "other": "Supprimer {count} fichiers"
+  },
+  "delete.file": "Supprimer « {name} » ?",
+  "delete.files": {
+    "one": "Supprimer {count} fichier ?",
+    "many": "Supprimer {count} de fichiers ?",
+    "other": "Supprimer {count} fichiers ?"
+  },
+  "delete.trash": "Git n’a pas de copie de ce qu’il ne suit pas, mais vous pourrez le reprendre dans la corbeille.",
+  "delete.forever": "Git n’a pas de copie de ce qu’il ne suit pas. Vous ne pourrez pas revenir en arrière.",
+  "delete.confirm": "Supprimer",
+
+  "markers.file": "« {name} » contient encore des marques de conflit. L’indexer quand même ?",
+  "markers.files": {
+    "one": "{count} fichier contient encore des marques de conflit. L’indexer quand même ?",
+    "many": "{count} de fichiers contiennent encore des marques de conflit. Les indexer quand même ?",
+    "other": "{count} fichiers contiennent encore des marques de conflit. Les indexer quand même ?"
+  },
+  "markers.confirm": "Indexer quand même",
+  "deletion.byThem": "« {name} » a été supprimé de leur côté et modifié du nôtre. Que voulez-vous en faire ?",
+  "deletion.byUs": "« {name} » a été supprimé de notre côté et modifié du leur. Que voulez-vous en faire ?",
+  "deletion.keep": "Garder le fichier",
+  "deletion.delete": "Supprimer le fichier",
+
+  "commit.message": "Message du commit",
+  "commit.placeholder": "Message du commit ({shortcut} pour commiter)",
+  "commit.shortcut": "Ctrl+Entrée",
+  "commit.amend": "Modifier le dernier commit",
+  "commit.staged": "Commiter les indexés ({count})",
+  "commit.all": "Tout commiter ({count})",
+  "commit.wording": "Changer seulement le message",
+  "commit.conflicts": "Résolvez les conflits et indexez les fichiers avant de commiter.",
+  "commit.rebase": "Le rebase crée les commits lui-même.",
+  "commit.detached": "HEAD est détachée : un commit fait ici n’est sur aucune branche.",
+  "commit.pushed": "Ce commit est déjà sur {upstream}. Le pousser à nouveau après l’avoir modifié demande un push forcé, que BlaiseDiff ne fait pas.",
+
+  "protected.question": "« {branch} » est une branche protégée. Y commiter quand même ?",
+  "protected.confirm": "Commiter quand même",
+  "unsaved.file": "« {name} » a des modifications non enregistrées. L’enregistrer avant de commiter ?",
+  "unsaved.files": {
+    "one": "{count} fichier a des modifications non enregistrées. L’enregistrer avant de commiter ?",
+    "many": "{count} de fichiers ont des modifications non enregistrées. Les enregistrer avant de commiter ?",
+    "other": "{count} fichiers ont des modifications non enregistrées. Les enregistrer avant de commiter ?"
+  },
+  "unsaved.detail": "Les modifications non enregistrées ne seront pas dans le commit.",
+  "unsaved.save": "Enregistrer et commiter",
+  "unsaved.ignore": "Commiter sans enregistrer",
+
+  "diverged.question": "Votre branche et la branche distante ont chacune de nouveaux commits. Comment voulez-vous les réunir ?",
+  "diverged.detail": "Un merge ajoute un commit qui les relie. Un rebase replace vos commits après ceux de la branche distante. Votre choix est gardé pour ce dépôt, dans le paramètre pull.rebase de Git.",
+  "diverged.merge": "Merge",
+  "diverged.rebase": "Rebase",
+
+  "operation.cherryPick": "Un cherry-pick est en cours. Résolvez ses conflits, puis commitez pour le terminer.",
+  "operation.merge": "Un merge est en cours. Résolvez ses conflits, puis commitez pour le terminer.",
+  "operation.rebase": "Un rebase est en cours. Résolvez ses conflits et indexez les fichiers, puis continuez-le ou abandonnez-le dans la vue Contrôle de code source.",
+  "operation.revert": "Un revert est en cours. Résolvez ses conflits, puis commitez pour le terminer.",
+  "operation.openSourceControl": "Ouvrir la vue Contrôle de code source",
+
+  "activity.commit": "Commit en cours…",
+  "activity.discard": "Abandon des modifications…",
+  "activity.fetch": "Fetch en cours…",
+  "activity.publish": "Publication de la branche…",
+  "activity.pull": "Pull en cours…",
+  "activity.push": "Push en cours…",
+  "activity.stage": "Indexation…",
+  "activity.unstage": "Désindexation…",
+
+  "failure.commit": "Le commit a échoué.",
+  "failure.discard": "Les modifications n’ont pas pu être abandonnées.",
+  "failure.fetch": "Le fetch a échoué.",
+  "failure.publish": "La branche n’a pas pu être publiée.",
+  "failure.pull": "Le pull a échoué.",
+  "failure.push": "Le push a échoué.",
+  "failure.stage": "Les fichiers n’ont pas pu être indexés.",
+  "failure.unstage": "Les fichiers n’ont pas pu être désindexés.",
+
+  "problem.authentication": "Le dépôt distant a refusé votre compte. Vérifiez que vous êtes connecté et que vous avez le droit d’utiliser ce dépôt.",
+  "problem.behind": "La branche distante a des commits que vous n’avez pas. Faites un pull, puis poussez à nouveau.",
+  "problem.identity": "Git ne sait pas qui vous êtes. Réglez user.name et user.email dans Git, puis réessayez.",
+  "problem.localChanges": "Git s’est arrêté, car il aurait écrasé des modifications que vous n’avez pas commitées. Commitez-les ou abandonnez-les, puis réessayez.",
+  "problem.locked": "Une autre commande Git est en cours dans ce dépôt. Réessayez quand elle sera terminée.",
+  "problem.refused": "Le dépôt distant a refusé ces commits à cause d’une de ses règles.",
+  "problem.remoteBranchMissing": "La branche distante n’existe plus.",
+  "problem.remoteNotFound": "Le dépôt distant n’existe pas, ou votre compte ne peut pas le voir.",
+  "problem.signature": "Git n’a pas pu signer le commit.",
+  "problem.unreachable": "Le dépôt distant est injoignable. Vérifiez votre connexion et l’adresse du dépôt.",
+  "problem.details": "Ce que dit Git",
+  "problem.close": "Fermer",
+  "problem.show": "Voir le détail",
+
+  "diff.conflicts": "En conflit",
+  "diff.deleted": "Supprimé",
+  "diff.staged": "Indexé",
+  "diff.unstaged": "Non indexé",
+  "diff.untracked": "Non suivi"
 }

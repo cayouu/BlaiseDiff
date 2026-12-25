@@ -18,39 +18,46 @@ describe('resolveLocale', () => {
 describe('createTranslator', () => {
   it('picks the plural form of the language', () => {
     const en = createTranslator('en');
-    expect(en('repositories.count', { count: 0 })).toBe('0 Git repositories open');
-    expect(en('repositories.count', { count: 1 })).toBe('1 Git repository open');
-    expect(en('repositories.count', { count: 2 })).toBe('2 Git repositories open');
+    expect(en('delete.files', { count: 0 })).toBe('Delete 0 files?');
+    expect(en('delete.files', { count: 1 })).toBe('Delete 1 file?');
+    expect(en('delete.files', { count: 2 })).toBe('Delete 2 files?');
 
     const fr = createTranslator('fr');
-    expect(fr('repositories.count', { count: 0 })).toBe('0 dépôt Git ouvert');
-    expect(fr('repositories.count', { count: 1 })).toBe('1 dépôt Git ouvert');
-    expect(fr('repositories.count', { count: 2 })).toBe('2 dépôts Git ouverts');
+    expect(fr('delete.files', { count: 0 })).toBe('Supprimer 0 fichier\u202f?');
+    expect(fr('delete.files', { count: 1 })).toBe('Supprimer 1 fichier\u202f?');
+    expect(fr('delete.files', { count: 2 })).toBe('Supprimer 2 fichiers\u202f?');
   });
 
   it('writes numbers the way the language does', () => {
     const en = createTranslator('en');
-    expect(en('repositories.count', { count: 1_000_000 })).toBe('1,000,000 Git repositories open');
+    expect(en('delete.files', { count: 1_000_000 })).toBe('Delete 1,000,000 files?');
 
     const fr = createTranslator('fr');
-    expect(fr('repositories.count', { count: 1_000_000 })).toBe(
-      '1\u202f000\u202f000 de dépôts Git ouverts',
+    expect(fr('delete.files', { count: 1_000_000 })).toBe(
+      'Supprimer 1\u202f000\u202f000 de fichiers\u202f?',
+    );
+  });
+
+  it('leaves the text that it inserts as it is', () => {
+    const en = createTranslator('en');
+    expect(en('discard.file', { name: '{name} $& <b>.txt' })).toBe(
+      'Discard the changes in “{name} $& <b>.txt”?',
     );
   });
 });
 
 type Message = string | Record<string, string>;
 
-const forms = (message: Message) =>
-  typeof message === 'string' ? [message] : Object.values(message);
-const placeholders = (text: string) => [...text.matchAll(/\{\w+\}/g)].map(String).sort();
+/** Its plural forms, by category. A message without plural only has `other`. */
+const forms = (message: Message) => (typeof message === 'string' ? { other: message } : message);
+const placeholders = (text = '') => [...text.matchAll(/\{\w+\}/g)].map(String);
 
 describe.each(Object.entries(dictionaries))('the "%s" dictionary', (locale, dictionary) => {
   const messages = Object.entries<Message>(dictionary);
-  const reference = Object.entries<Message>(dictionaries.en);
+  const reference = new Map(Object.entries<Message>(dictionaries.en));
 
   it('has the messages of the English one', () => {
-    expect(messages.map(([key]) => key).sort()).toEqual(reference.map(([key]) => key).sort());
+    expect(messages.map(([key]) => key).sort()).toEqual([...reference.keys()].sort());
   });
 
   it('has every plural form of the language', () => {
@@ -62,10 +69,14 @@ describe.each(Object.entries(dictionaries))('the "%s" dictionary', (locale, dict
   });
 
   it('has the placeholders of the English one', () => {
-    const expected = new Map(reference.map(([key, message]) => [key, forms(message)[0] ?? '']));
     for (const [key, message] of messages) {
-      for (const form of forms(message)) {
-        expect(placeholders(form), key).toEqual(placeholders(expected.get(key) ?? ''));
+      const expected = placeholders(forms(reference.get(key) ?? '')['other']);
+      for (const [category, form] of Object.entries(forms(message))) {
+        // "Stage this file" does not need to give the number.
+        const optional = category === 'one' ? ['{count}'] : [];
+        expect(new Set([...placeholders(form), ...optional]), `${key}, ${category}`).toEqual(
+          new Set([...expected, ...optional]),
+        );
       }
     }
   });
