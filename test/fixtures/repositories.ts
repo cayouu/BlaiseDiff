@@ -120,6 +120,28 @@ const binary: Commit[] = [
   { id: 'change', message: 'Change the logo', files: { 'logo.png': pixels(2) } },
 ];
 
+/** To merge `feature/discount` makes conflicts: a changed line, and a deleted file. */
+const conflict: Commit[] = [
+  {
+    id: 'start',
+    message: 'Start the project',
+    files: { 'price.js': 'export const price = 10;\n', 'notes.txt': 'To do\n' },
+  },
+  {
+    id: 'discount',
+    message: 'Add a discount',
+    branch: 'feature/discount',
+    author: 'Luc',
+    files: { 'price.js': 'export const price = 8;\n', 'notes.txt': 'To do: the discount\n' },
+  },
+  {
+    id: 'raise',
+    message: 'Raise the price',
+    parents: ['start'],
+    files: { 'price.js': 'export const price = 12;\n', 'notes.txt': null },
+  },
+];
+
 /** 10,000 commits. A branch leaves `main` every ten commits, and is merged two commits later. */
 const large: Commit[] = Array.from({ length: 10_000 }, (_, index): Commit => {
   const id = (offset = 0) => `c${index + offset}`;
@@ -139,6 +161,7 @@ const fixtures = {
   merge: { commits: merge },
   rename: { commits: rename },
   binary: { commits: binary },
+  conflict: { commits: conflict },
   empty: { commits: [] },
   detached: { commits: linear, detachedAt: 'notes' },
   large: { commits: large },
@@ -183,6 +206,8 @@ export async function git(
       ...Object.fromEntries(inherited),
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',
+      // Like VS Code, whatever the language of the machine.
+      LC_ALL: 'en_US.UTF-8',
     },
     windowsHide: true,
   });
