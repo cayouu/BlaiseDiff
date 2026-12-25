@@ -39,7 +39,9 @@ suite('Uncommitted changes', () => {
       assert.equal(page.shown?.operation, operation);
     });
 
-  /** Changes the files, which VS Code sees at once. */
+  const read = (path: string) => readFile(join(project.directory, path), 'utf8');
+
+  /** Changes the files. Like a user, a test then waits for the page to show them. */
   async function change(files: Record<string, string>): Promise<void> {
     for (const [path, content] of Object.entries(files)) await project.write(path, content);
     await project.refresh();
@@ -77,6 +79,7 @@ suite('Uncommitted changes', () => {
   test('leave the index when the user unstages them', async () => {
     await project.run('mv', 'price.js', 'cost.js');
     await change({ 'new.txt': 'New\n' });
+    await showsFiles({ staged: 'cost.js', untracked: 'new.txt' });
     page.ask({ type: 'stage', repository, group: 'untracked', paths: ['new.txt'] });
     await showsFiles({ staged: 'cost.js new.txt' });
     assert.equal(page.shown?.groups.staged[0]?.from, 'price.js');
@@ -87,6 +90,7 @@ suite('Uncommitted changes', () => {
 
   test('stay as they are when the files of the page are out of date', async () => {
     await change({ 'price.js': 'export const price = 13;\n', 'new.txt': 'New\n' });
+    await showsFiles({ unstaged: 'price.js', untracked: 'new.txt' });
     page.ask({ type: 'stage', repository, group: 'untracked', paths: ['new.txt'] });
     await showsFiles({ staged: 'new.txt', unstaged: 'price.js' });
 
@@ -112,12 +116,12 @@ suite('Uncommitted changes', () => {
       assert.deepEqual(questions, ['Discard the changes in “price.js”?', 'Delete “new.txt”?']);
     });
     await project.refresh();
-    assert.deepEqual(page.files, { unstaged: 'price.js', untracked: 'new.txt' });
+    assert.equal(await read('price.js'), 'export const price = 13;\n');
+    assert.equal(await read('new.txt'), 'New\n');
 
     discard();
     await showsFiles({});
-    const price = await readFile(join(project.directory, 'price.js'), 'utf8');
-    assert.equal(price, 'export const price = 12;\n');
+    assert.equal(await read('price.js'), 'export const price = 12;\n');
   });
 
   test('can join the last commit', async () => {
@@ -340,7 +344,7 @@ suite('Uncommitted changes', () => {
       answerWith('Delete the file');
       resolve('notes.txt');
       await showsFiles({ conflicts: 'price.js' });
-      await assert.rejects(readFile(join(project.directory, 'notes.txt')), { code: 'ENOENT' });
+      await assert.rejects(read('notes.txt'), { code: 'ENOENT' });
     });
 
     test('wait for the end of a rebase', async () => {

@@ -137,7 +137,11 @@ export interface Project extends Team {
   /** Identifies the repository in the messages of the page. */
   id: string;
   repository: GitRepository;
-  /** Makes VS Code see the changes at once: it only looks for them when its window has the focus. */
+  /**
+   * Makes VS Code look at the files: by itself, it only does when its window has the focus.
+   * VS Code may still be looking when this ends: what the page shows tells when it is done.
+   * On Windows, Git can fail to read what the test has just written: VS Code then tries again.
+   */
   refresh(): Promise<void>;
   close(): Promise<void>;
 }
@@ -156,7 +160,7 @@ export async function openProject(name: FixtureName): Promise<Project> {
     ...team,
     id: repository.rootUri.toString(),
     repository,
-    refresh: () => repository.status(),
+    refresh: () => eventually(() => repository.status()),
     async close() {
       // VS Code also opens the submodules.
       const root = repository.rootUri.toString();

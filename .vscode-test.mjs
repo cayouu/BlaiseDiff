@@ -29,7 +29,8 @@ const inLanguage = (language, files) => {
       GIT_CONFIG_GLOBAL: '/dev/null',
       GIT_CONFIG_NOSYSTEM: '1',
     },
-    mocha: { timeout: 20_000 },
+    // Longer than a test needs on a slow machine: each of its waits has its own limit.
+    mocha: { timeout: 60_000 },
   };
 };
 
