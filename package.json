@@ -45,8 +45,29 @@
         "command": "blaisediff.open",
         "title": "%command.open.title%",
         "category": "BlaiseDiff"
+      },
+      {
+        "command": "blaisediff.showFileHistory",
+        "title": "%command.showFileHistory.title%",
+        "category": "BlaiseDiff"
       }
     ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "blaisediff.showFileHistory",
+          "when": "resourceScheme == file && gitOpenRepositoryCount != 0",
+          "group": "3_compare@90"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "blaisediff.showFileHistory",
+          "when": "resourceScheme == file && gitOpenRepositoryCount != 0",
+          "group": "3_compare@90"
+        }
+      ]
+    },
     "configuration": {
       "title": "BlaiseDiff",
       "properties": {
@@ -55,6 +76,20 @@
           "default": "",
           "scope": "resource",
           "markdownDescription": "%configuration.baseBranch.description%"
+        },
+        "blaisediff.detailsPosition": {
+          "type": "string",
+          "enum": [
+            "beside",
+            "below"
+          ],
+          "enumDescriptions": [
+            "%configuration.detailsPosition.beside%",
+            "%configuration.detailsPosition.below%"
+          ],
+          "default": "beside",
+          "scope": "window",
+          "description": "%configuration.detailsPosition.description%"
         }
       }
     }

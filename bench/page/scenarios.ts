@@ -5,6 +5,7 @@ import type {
   GroupName,
   HostMessage,
   Repository,
+  Search,
 } from '../../src/protocol.ts';
 import type { Comparison } from '../../webview/comparison.ts';
 import {
@@ -63,8 +64,6 @@ const many = {
   ),
 };
 
-const long = 'a-very-long-name-that-does-not-fit-in-the-tab-'.repeat(4);
-
 const upstream = { name: 'origin/main', ahead: 2, behind: 1 };
 
 export const shop: Repository = {
@@ -81,11 +80,29 @@ export const shop: Repository = {
 /** A repository that has no commit yet. */
 const empty: Story = { ...usual, count: 0 };
 
-/** What the tab receives of a repository that differs from `shop` by these properties. */
+const long = 'a-very-long-name-that-does-not-fit-in-the-tab-'.repeat(4);
+
+/** What the tab looks for when it opens, in some of the scenarios. */
+export const searches = {
+  search: { text: 'total', author: undefined, path: undefined },
+  'commits of an author': { text: '', author: 'Grace Hopper', path: undefined },
+  'history of a file': { text: '', author: undefined, path: 'src/cart/total.ts' },
+  'search without result': {
+    text: 'nothing like this',
+    author: 'Ada Lovelace',
+    path: `${long}.ts`,
+  },
+} satisfies Record<string, Search>;
+
+/**
+ * What the tab receives of a repository that differs from `shop` by these properties, with the
+ * commits of a story, or only those that the user looks for.
+ */
 const show = (
   differences: Partial<Repository> = {},
   { text = '', amend = false } = {},
   story = usual,
+  search?: Search,
 ): HostMessage[] => [
   {
     type: 'repositories',
@@ -103,7 +120,7 @@ const show = (
     base: 'refs/remotes/origin/main',
     shown: undefined,
   },
-  readHistory(story),
+  readHistory(story, 0, undefined, search),
 ];
 
 /** What the simulated extension host says when the tab is ready. */
@@ -195,6 +212,11 @@ export const scenarios = {
   'commit and working tree': show(),
   'branches and merges': show({ commit: hashOf(tangled.head) }, {}, tangled),
   '100,000 commits': show({}, {}, huge),
+  search: show({}, {}, usual, searches.search),
+  'commits of an author': show({}, {}, usual, searches['commits of an author']),
+  'history of a file': show({}, {}, usual, searches['history of a file']),
+  'search without result': show({}, {}, usual, searches['search without result']),
+  'details below': [{ type: 'settings', settings: { details: 'below' } }, ...show()],
   'commits on their way': show().slice(0, -1),
   'unreadable commits': [
     ...show().slice(0, -1),
@@ -228,6 +250,9 @@ export const selections: Partial<Record<keyof typeof scenarios, string>> = {
   'commit without changes': hashOf(7),
   'commit of 10,000 files': hashOf(8),
   'root commit': hashOf(9),
+  'commits of an author': hashOf(1),
+  'history of a file': hashOf(3),
+  'details below': hashOf(1),
 };
 
 /** What is compared when the tab opens, in some of the scenarios. */

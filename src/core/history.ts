@@ -68,25 +68,39 @@ export function groupLabels(refs: readonly Ref[]): Map<string, Label[]> {
 
 /** What to ask `git log -z` for, to list the commits. */
 export const COMMIT_FORMAT = '%H%x00%P%x00%aN%x00%at%x00%s';
+/** The same, then what the message says after its subject: the user may look for words in it. */
+export const MESSAGE_FORMAT = `${COMMIT_FORMAT}%x00%b`;
 
 export function parseCommits(
   output: string,
   labels: ReadonlyMap<string, readonly Label[]>,
 ): Commit[] {
+  return parseMessages(output, labels, 5).map(([commit]) => commit);
+}
+
+/** Reads the commits, each with the rest of its message when Git wrote it: `width` is then 6. */
+export function parseMessages(
+  output: string,
+  labels: ReadonlyMap<string, readonly Label[]>,
+  width: 5 | 6 = 6,
+): [commit: Commit, body: string][] {
   const fields = output.split('\0');
-  const commits: Commit[] = [];
+  const commits: [Commit, string][] = [];
   // Git also ends the last commit with NUL.
-  for (let index = 0; index < fields.length - 1; index += 5) {
-    const commit = fields.slice(index, index + 5);
-    const [hash = '', parents = '', author = '', date = '', subject = ''] = commit;
-    commits.push({
-      hash,
-      parents: parseParents(parents),
-      author,
-      date: parseDate(date),
-      subject,
-      labels: [...(labels.get(hash) ?? [])],
-    });
+  for (let index = 0; index < fields.length - 1; index += width) {
+    const commit = fields.slice(index, index + width);
+    const [hash = '', parents = '', author = '', date = '', subject = '', body = ''] = commit;
+    commits.push([
+      {
+        hash,
+        parents: parseParents(parents),
+        author,
+        date: parseDate(date),
+        subject,
+        labels: [...(labels.get(hash) ?? [])],
+      },
+      body,
+    ]);
   }
   return commits;
 }

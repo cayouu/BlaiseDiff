@@ -4,6 +4,7 @@ import {
   parseCommits,
   parseDefaultBranch,
   parseDetails,
+  parseMessages,
   parseRefs,
 } from '../../src/core/history.ts';
 
@@ -105,6 +106,26 @@ describe('parseCommits', () => {
 
   it('finds nothing after the last commit', () => {
     expect(parseCommits('', new Map())).toEqual([]);
+  });
+
+  it('reads the rest of each message when Git writes it, for the user to look for words', () => {
+    const output =
+      [
+        main,
+        merge,
+        'Ana',
+        '1767625200',
+        'Fix the total',
+        'It was always 0.\n\nFound by a user.\n',
+      ].join('\0') +
+      '\0' +
+      commit(merge, total, 'Luc', '1767618000', 'Add the export');
+    const read = parseMessages(output, new Map());
+    expect(read.map(([{ subject, author }, body]) => [subject, author, body])).toEqual([
+      ['Fix the total', 'Ana', 'It was always 0.\n\nFound by a user.\n'],
+      ['Add the export', 'Luc', ''],
+    ]);
+    expect(read[1]?.[0]).toMatchObject({ hash: merge, parents: [total] });
   });
 
   it.each([

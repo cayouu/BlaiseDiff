@@ -5,16 +5,25 @@ import type {
   Commit,
   CommitDetails,
   ComparedFile,
+  Search,
   Signature,
   WebviewMessage,
 } from '../src/protocol.ts';
 import { ComparedFiles, Waiting } from './comparedFiles.tsx';
-import { Button } from './controls.tsx';
+import { Button, Icon } from './controls.tsx';
 import type { Dates } from './dates.ts';
 import { Labels } from './labels.tsx';
 
 interface DetailsProps {
   repository: string;
+  /** The current commit. Missing before the first one. */
+  head: string | undefined;
+  /** Whether an action is running. */
+  isBusy: boolean;
+  /** The file whose history the list shows, if any: the one that the user wants to see first. */
+  sought: string | undefined;
+  /** When the user looks for other commits: these parts of what they look for change. */
+  onSearch: (changed: Partial<Search>) => void;
   hash: string;
   /** What the list shows of the commit, if it is loaded. */
   commit: Commit | undefined;
@@ -35,8 +44,8 @@ export const shorten = (hash: string) => hash.slice(0, 7);
 
 /** What a commit changed, and why. */
 export function Details(props: DetailsProps) {
-  const { repository, hash, commit, details, comparison, failure } = props;
-  const { onGoTo, post, t, dates } = props;
+  const { repository, head, isBusy, sought, hash, commit, details, comparison, failure } = props;
+  const { onSearch, onGoTo, post, t, dates } = props;
   const { subject = '', parents } = details ?? commit ?? {};
   /** The parent that the user chose to compare a merge with, instead of the first one. */
   const [chosen, choose] = useState<string>();
@@ -51,15 +60,33 @@ export function Details(props: DetailsProps) {
   const isCompared = comparison?.after === hash && comparison.before === before;
   const comparedTo = { repository, before, after: hash };
   const names = { before: undefined, after: shorten(hash) };
+  // HEAD can still move to a branch that is on its commit.
+  const hasBranch = commit?.labels.some(({ kind }) => kind === 'branch' || kind === 'remoteBranch');
+  const isCurrent = hash === head && hasBranch !== true;
+  const copy = t('copy.title');
 
   return (
     <article class="details">
       <h1 dir="auto">{subject}</h1>
       <Labels labels={commit?.labels ?? []} t={t} />
       <dl>
-        <Authors commit={commit} details={details} t={t} dates={dates} />
+        <Authors
+          commit={commit}
+          details={details}
+          onSearch={(author) => onSearch({ author })}
+          t={t}
+          dates={dates}
+        />
         <Fact name={t('details.commit')}>
           <code dir="ltr">{hash}</code>
+          <Button
+            class="icon"
+            title={copy}
+            label={copy}
+            onPress={() => post({ type: 'copy', repository, commit: hash })}
+          >
+            <Icon name="copy" />
+          </Button>
         </Fact>
         {parents && parents.length > 0 && (
           <Fact name={t('details.parents', { count: parents.length })}>
@@ -81,6 +108,24 @@ export function Details(props: DetailsProps) {
           {details.body}
         </p>
       )}
+      <div class="buttons">
+        <Button
+          class="secondary"
+          title={t(isCurrent ? 'checkout.current' : 'checkout.title')}
+          disabled={isBusy || isCurrent}
+          onPress={() => post({ type: 'checkout', repository, commit: hash })}
+        >
+          <Icon name="target" /> {t('checkout.name')}
+        </Button>
+        <Button
+          class="secondary"
+          title={t('branch.title')}
+          disabled={isBusy}
+          onPress={() => post({ type: 'createBranch', repository, commit: hash })}
+        >
+          <Icon name="git-branch-create" /> {t('branch.name')}
+        </Button>
+      </div>
       {parents && parents.length > 1 && (
         <select
           aria-label={t('details.parents', { count: parents.length })}
@@ -98,6 +143,8 @@ export function Details(props: DetailsProps) {
         <ComparedFiles
           key={before}
           files={comparison.files}
+          first={sought}
+          onHistory={(path) => onSearch({ text: '', author: undefined, path })}
           onOpen={(path, pin) => post({ type: 'openDiff', ...comparedTo, path, names, pin })}
           onOpenAll={() =>
             post({ type: 'openAll', ...comparedTo, title: `${shorten(hash)} ${subject}` })
@@ -119,10 +166,13 @@ function Fact({ name, children }: { name: string; children: ComponentChildren })
   );
 }
 
-type AuthorsProps = Pick<DetailsProps, 'commit' | 'details' | 't' | 'dates'>;
+interface AuthorsProps extends Pick<DetailsProps, 'commit' | 'details' | 't' | 'dates'> {
+  /** When the user looks for the commits of the author. */
+  onSearch: (author: string) => void;
+}
 
 /** Who wrote the commit and, if it is another person or another day, who applied it. */
-function Authors({ commit, details, t, dates }: AuthorsProps) {
+function Authors({ commit, details, onSearch, t, dates }: AuthorsProps) {
   const author =
     details?.author ?? (commit && { name: commit.author, email: '', date: commit.date });
   const committer = details?.committer;
@@ -132,9 +182,17 @@ function Authors({ commit, details, t, dates }: AuthorsProps) {
       <bdi title={email}>{name}</bdi> <span class="date">{dates.full(date)}</span>
     </>
   );
+  const find = t('search.byAuthor');
   return (
     <>
-      {author && <Fact name={t('details.author')}>{sign(author)}</Fact>}
+      {author && (
+        <Fact name={t('details.author')}>
+          {sign(author)}
+          <Button class="icon" title={find} label={find} onPress={() => onSearch(author.name)}>
+            <Icon name="filter" />
+          </Button>
+        </Fact>
+      )}
       {isApplied && <Fact name={t('details.committer')}>{sign(committer)}</Fact>}
     </>
   );

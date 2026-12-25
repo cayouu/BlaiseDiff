@@ -44,6 +44,13 @@ export interface GitRepository {
   getCommit(ref: string): Promise<{ readonly message: string }>;
   setConfig(key: string, value: string): Promise<string>;
 
+  /** Moves HEAD to a branch, or else to a commit, which detaches it. */
+  checkout(treeish: string): Promise<void>;
+  /** `ref` is where the branch starts. With `checkout`, HEAD moves to it. */
+  createBranch(name: string, checkout: boolean, ref?: string): Promise<void>;
+  /** Makes a branch follow another one, such as `origin/main`. */
+  setBranchUpstream(name: string, upstream: string): Promise<void>;
+
   fetch(): Promise<void>;
   pull(): Promise<void>;
   push(remote: string, refspec: string, setUpstream?: boolean): Promise<void>;

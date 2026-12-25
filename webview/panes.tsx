@@ -1,10 +1,11 @@
 import type { ComponentChildren } from 'preact';
-import { useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Translate } from '../src/core/i18n.ts';
 import {
   WORKING_TREE,
   type Branch,
   type Repository,
+  type Search,
   type WebviewMessage,
 } from '../src/protocol.ts';
 import { CommitList } from './commitList.tsx';
@@ -13,13 +14,24 @@ import { ComparisonPane } from './comparisonPane.tsx';
 import type { Dates } from './dates.ts';
 import { Details } from './details.tsx';
 import type { Place } from './host.ts';
+import { isFind } from './keyboard.ts';
+import { SearchBar } from './searchBar.tsx';
 import { about, type State } from './state.ts';
+
+/** How long after the last key the extension looks for what the user typed, in milliseconds. */
+const PAUSE = 250;
 
 interface PanesProps {
   repository: Repository;
   state: State;
   place: Place;
   onMove: (changed: Partial<Place>) => void;
+  /** What the user typed in the search field since the extension last looked for commits. */
+  typed: string | undefined;
+  /** When the field must show another text. Without it, what the list has the commits of. */
+  onType: (text: string | undefined) => void;
+  /** Whether an action is running. */
+  isBusy: boolean;
   post: (message: WebviewMessage) => void;
   /** What the first row of the list shows: the changes that are not committed. */
   children: ComponentChildren;
@@ -29,15 +41,51 @@ interface PanesProps {
 
 /** The commits of a repository and, beside them, what the selected row is about. */
 export function Panes(props: PanesProps) {
-  const { repository, state, place, onMove: move, post, children, t, dates } = props;
+  const { repository, state, place, onMove: move, typed, onType, isBusy, post } = props;
+  const { children, t, dates } = props;
   const { id, groups } = repository;
   /** Whether the user followed a link to the selected commit. */
   const [isSought, seek] = useState(false);
 
   const panes = useRef<HTMLElement>(null);
+  const field = useRef<HTMLInputElement>(null);
 
   const { selected, comparison } = place;
-  const { commits, graph, isComplete = false } = about(id, state.history) ?? {};
+  const { commits, graph, isComplete = false, search } = about(id, state.history) ?? {};
+  const text = typed ?? search?.text ?? '';
+  /** Asks for the commits that the user looks for, once these parts of it have changed. */
+  const look = (changed: Partial<Search>) =>
+    post({
+      type: 'search',
+      repository: id,
+      text,
+      author: search?.author,
+      path: search?.path,
+      ...changed,
+    });
+  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const write = (next: string, isDone: boolean) => {
+    clearTimeout(pause.current);
+    onType(next);
+    if (isDone) look({ text: next });
+    else pause.current = setTimeout(() => look({ text: next }), PAUSE);
+  };
+  useEffect(() => () => clearTimeout(pause.current), []);
+  useEffect(() => {
+    // The field follows the list again, as when the extension itself looks for something else.
+    if (typed === (search?.text ?? '')) onType(undefined);
+  }, [typed, search, onType]);
+  useEffect(() => {
+    const focus = (event: KeyboardEvent) => {
+      if (!isFind(event)) return;
+      event.preventDefault();
+      field.current?.focus();
+      field.current?.select();
+    };
+    window.addEventListener('keydown', focus);
+    return () => window.removeEventListener('keydown', focus);
+  }, []);
+  const focusList = () => panes.current?.querySelector<HTMLElement>('[role="listbox"]')?.focus();
   const branches = about(id, state.branches);
   const choice = useMemo(
     () => findChoice(selected, comparison, branches?.all),
@@ -58,32 +106,57 @@ export function Panes(props: PanesProps) {
   const details = about(id, state.details)?.details;
 
   return (
-    <main class="panes" ref={panes}>
-      <CommitList
-        uncommitted={new Set(files).size}
-        commits={commits}
-        graph={graph}
-        isComplete={isComplete}
-        failure={about(id, state.historyFailure)?.reason}
-        selected={choice.other ?? choice.anchor}
-        active={index}
-        compared={comparedIndex}
-        isSought={isSought}
-        top={place.top}
-        onSelect={(row, gesture) => {
-          seek(false);
-          const { anchor, other } = chooseRow(row, gesture, choice);
-          move({
-            selected: anchor === WORKING_TREE ? undefined : anchor,
-            comparison: other === undefined ? undefined : compareRows(anchor, other, commits),
-          });
-        }}
-        onOpen={() => focusBeside(panes.current)}
-        onScroll={(top) => move({ top })}
-        onMore={(from) => post({ type: 'more', repository: id, from })}
-        t={t}
-        dates={dates}
-      />
+    <main
+      class={state.settings.details === 'below' ? 'panes stacked' : 'panes'}
+      ref={panes}
+      onKeyDown={(event) => {
+        // Escape goes back to the list, as Enter leaves it.
+        const isBeside = event.target instanceof Element && !event.target.closest('.history');
+        if (event.key !== 'Escape' || event.defaultPrevented || !isBeside) return;
+        event.preventDefault();
+        focusList();
+      }}
+    >
+      <div class="history">
+        <SearchBar
+          text={text}
+          found={search}
+          isBusy={about(id, state.reading) !== undefined}
+          onType={write}
+          onChange={look}
+          onLeave={focusList}
+          field={field}
+          t={t}
+        />
+        <CommitList
+          uncommitted={new Set(files).size}
+          commits={commits}
+          graph={graph}
+          isComplete={isComplete}
+          isFiltered={search !== undefined}
+          failure={about(id, state.historyFailure)?.reason}
+          selected={choice.other ?? choice.anchor}
+          active={index}
+          compared={comparedIndex}
+          // Among the commits that the user looks for, the one of a link may never come.
+          isSought={isSought && !search}
+          top={place.top}
+          onSelect={(row, gesture) => {
+            seek(false);
+            const { anchor, other } = chooseRow(row, gesture, choice);
+            move({
+              selected: anchor === WORKING_TREE ? undefined : anchor,
+              comparison: other === undefined ? undefined : compareRows(anchor, other, commits),
+            });
+          }}
+          onOpen={() => focusBeside(panes.current)}
+          onCopy={(commit) => post({ type: 'copy', repository: id, commit })}
+          onScroll={(top) => move({ top })}
+          onMore={(from) => post({ type: 'more', repository: id, from })}
+          t={t}
+          dates={dates}
+        />
+      </div>
       {/* Always there: it holds the message that the user is typing. */}
       <div class="uncommitted" hidden={!isUncommitted}>
         {children}
@@ -98,6 +171,7 @@ export function Panes(props: PanesProps) {
           found={about(id, state.fork)}
           answer={about(id, state.files)}
           failure={failure}
+          onHistory={(path) => look({ text: '', author: undefined, path })}
           post={post}
           t={t}
         />
@@ -106,6 +180,10 @@ export function Panes(props: PanesProps) {
         <Details
           key={selected}
           repository={id}
+          head={repository.commit}
+          isBusy={isBusy}
+          sought={search?.path}
+          onSearch={look}
           hash={selected}
           commit={index === undefined ? undefined : commits?.[index - 1]}
           details={details?.hash === selected ? details : undefined}

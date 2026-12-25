@@ -81,8 +81,8 @@ describe('the graph', () => {
     const { receive } = open(scenarios['100,000 commits']);
     void receive(readHistory(huge, 500));
     void act(() => {
-      find('.history').scrollTop = 600 * 24;
-      find('.history').dispatchEvent(new Event('scroll'));
+      find('.commits').scrollTop = 600 * 24;
+      find('.commits').dispatchEvent(new Event('scroll'));
     });
     // A merge into a branch, beside the line of `main`: the history repeats every 16 commits.
     expect(lines(row(604))).toEqual([

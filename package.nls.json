@@ -1,7 +1,11 @@
 {
   "extension.description": "See your Git changes before and after each commit, with the branch graph, in a single tab.",
   "command.open.title": "Open",
+  "command.showFileHistory.title": "Show File History",
   "configuration.baseBranch.description": "The branch to compare yours with, such as `main` or `origin/develop`. When it is empty or missing from the repository, BlaiseDiff takes the default branch of the remote, or else `main` or `master`.",
+  "configuration.detailsPosition.description": "Where the tab shows what the selected row is about: the files to commit, a commit or a comparison.",
+  "configuration.detailsPosition.beside": "Beside the list of commits. In a narrow tab, below it.",
+  "configuration.detailsPosition.below": "Always below the list of commits.",
   "capabilities.untrustedWorkspaces.description": "BlaiseDiff runs Git in your repositories, so it stays off until you trust the workspace.",
   "capabilities.virtualWorkspaces.description": "BlaiseDiff needs a repository on disk and the Git command line."
 }

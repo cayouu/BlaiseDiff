@@ -1,19 +1,23 @@
 import {
   COMMIT_FORMAT,
   groupLabels,
-  parseCommits,
+  MESSAGE_FORMAT,
   parseDefaultBranch,
+  parseMessages,
   parseRefs,
   REF_FORMAT,
   type Ref,
 } from '../core/history.ts';
-import type { Commit } from '../protocol.ts';
+import { clean, createMatcher } from '../core/search.ts';
+import type { Commit, Search } from '../protocol.ts';
 import { isAncestor } from './commits.ts';
 import type { Git } from './run.ts';
 
 /** The first rows must come fast. Then, the more the user scrolls, the more they get at once. */
 const SMALLEST_PAGE = 500;
 const LARGEST_PAGE = 10_000;
+/** How many commits Git lists at once, at most, for BlaiseDiff to look for some of them. */
+const LARGEST_LIST = 50_000;
 
 export interface Page {
   /** How many commits come before those of this page. */
@@ -23,11 +27,14 @@ export interface Page {
   isComplete: boolean;
   /** The current commit, if the history has it. */
   head: string | undefined;
+  /** What the user looked for. Missing when the history has every commit of its branches. */
+  search: Search | undefined;
 }
 
 /**
  * The commits of all the branches and tags of a repository, or of a single branch, the most recent
- * ones first. Each one comes after all its children, as the graph needs.
+ * ones first. Each one comes after all its children, as the graph needs. When the user looks for
+ * some of them, they are the only ones, and they come as Git lists them.
  */
 export class History {
   readonly #git: Git;
@@ -36,6 +43,7 @@ export class History {
   #defaultBranch: string | undefined;
   /** The full name of the only branch to show, if the user chose one. */
   #wanted: string | undefined;
+  #search: Search | undefined;
   /** The commits that every page starts from. */
   #tips: readonly string[] = [];
   #head: string | undefined;
@@ -43,8 +51,12 @@ export class History {
   #isRead = false;
   /** How many commits were read. */
   #count = 0;
+  /** How many commits Git listed to find them: more, when the user looks for some of them. */
+  #listed = 0;
   /** Only one reading at a time: each one depends on what the previous one found. */
   #last: Promise<unknown> = Promise.resolve();
+  /** Stops the reading in progress. */
+  #reading: AbortController | undefined;
 
   constructor(git: Git) {
     this.#git = git;
@@ -71,37 +83,61 @@ export class History {
     this.forget();
   }
 
-  /** The next `refresh` will read the commits, even if no branch moves. */
-  forget(): void {
-    this.#isRead = false;
+  /** The next `refresh` will only read the commits that the user looks for. */
+  search(search: Search | undefined): void {
+    this.#search = clean(search);
+    this.forget();
   }
 
   /**
-   * Reads again the commits that were already read. Returns nothing if no branch and no tag moved.
-   * `head` is the current commit.
+   * The next `refresh` will read the commits, even if no branch moves. The reading in progress
+   * stops: what it would find is no longer wanted.
+   */
+  forget(): void {
+    this.#isRead = false;
+    this.#reading?.abort();
+  }
+
+  /**
+   * Reads again the commits that were already read. Returns nothing if no branch and no tag moved,
+   * or if the commits are no longer wanted. `head` is the current commit.
    */
   refresh(head: string | undefined): Promise<Page | undefined> {
-    return this.#queue(() => this.#refresh(head));
+    return this.#queue((signal) => this.#refresh(head, signal));
   }
 
   /** Reads the commits that follow the first `from` ones. */
   readMore(from: number): Promise<Page | undefined> {
-    return this.#queue(async () => {
+    return this.#queue(async (signal) => {
       // The history changed since the page asked: what it receives makes it ask again.
-      if (from !== this.#count) return undefined;
-      return this.#read(from, Math.min(Math.max(from, SMALLEST_PAGE), LARGEST_PAGE));
+      if (!this.#isRead || from !== this.#count) return undefined;
+      return this.#read(from, Math.min(Math.max(from, SMALLEST_PAGE), LARGEST_PAGE), signal);
     });
   }
 
-  #queue<Result>(read: () => Promise<Result>): Promise<Result> {
-    const reading = this.#last.then(read, read);
+  #queue(read: (signal: AbortSignal) => Promise<Page | undefined>): Promise<Page | undefined> {
+    const start = async () => {
+      const reading = new AbortController();
+      this.#reading = reading;
+      try {
+        return await read(reading.signal);
+      } catch (error) {
+        if (reading.signal.aborted) return undefined;
+        throw error;
+      } finally {
+        this.#reading = undefined;
+      }
+    };
+    const reading = this.#last.then(start, start);
     this.#last = reading;
     return reading;
   }
 
-  async #refresh(head: string | undefined): Promise<Page | undefined> {
+  async #refresh(head: string | undefined, signal: AbortSignal): Promise<Page | undefined> {
     const folders = ['refs/heads', 'refs/remotes', 'refs/tags'];
-    const output = await this.#git(['for-each-ref', `--format=${REF_FORMAT}`, ...folders]);
+    const output = await this.#git(['for-each-ref', `--format=${REF_FORMAT}`, ...folders], {
+      signal,
+    });
     const refs = parseRefs(String(output));
     const isDetached = !refs.some(({ label }) => label.kind === 'currentBranch');
     if (isDetached && head !== undefined) {
@@ -122,7 +158,7 @@ export class History {
       current !== undefined &&
       (!shown || current.commit === shown.commit || (await this.#has(current.commit, shown)));
     this.#head = isShown ? current.commit : undefined;
-    return this.#read(0, Math.max(this.#count, SMALLEST_PAGE));
+    return this.#read(0, Math.max(this.#count, SMALLEST_PAGE), signal);
   }
 
   #find(ref: string | undefined): Ref | undefined {
@@ -134,26 +170,59 @@ export class History {
     return isAncestor(this.#git, commit, last);
   }
 
-  async #read(from: number, size: number): Promise<Page> {
+  /** Reads `size` commits after the first `from` ones, or fewer when the history ends. */
+  async #read(from: number, size: number, signal: AbortSignal): Promise<Page> {
     this.#isRead = false;
-    const commits = await this.#log(from, size);
+    const search = this.#search;
+    const isSought = search ? createMatcher(search) : () => true;
+    const commits: Commit[] = [];
+    let listed = from === 0 ? 0 : this.#listed;
+    let isComplete = false;
+    // The fewer commits the user looks for, the more Git lists at once to find them.
+    for (let wanted = size; commits.length < size && !isComplete; wanted *= 2) {
+      const count = search ? Math.min(wanted, LARGEST_LIST) : wanted;
+      const found = await this.#list(listed, count, search, signal);
+      let used = 0;
+      while (used < found.length && commits.length < size) {
+        const [commit, body] = found[used++] ?? [];
+        if (commit && isSought(commit, body ?? '')) commits.push(commit);
+      }
+      listed += used;
+      isComplete = used === found.length && found.length < count;
+    }
     this.#isRead = true;
     this.#count = from + commits.length;
-    return { from, commits, isComplete: commits.length < size, head: this.#head };
+    this.#listed = listed;
+    return { from, commits, isComplete, head: this.#head, search };
   }
 
-  async #log(from: number, size: number): Promise<Commit[]> {
+  /** The `size` commits that Git lists after the first `from` ones, each with its message. */
+  async #list(
+    from: number,
+    size: number,
+    search: Search | undefined,
+    signal: AbortSignal,
+  ): Promise<[Commit, string][]> {
     // Git refuses to list the commits of a repository that has none.
     if (this.#tips.length === 0) return [];
+    const { text = '', path } = search ?? {};
+    const hasBody = text !== '';
     const output = await this.#git(
       [
         // With this setting, Git would write the signatures among the commits.
         ...['-c', 'log.showSignature=false'],
-        ...['log', '-z', `--format=${COMMIT_FORMAT}`, '--encoding=UTF-8', '--date-order'],
-        ...[`--skip=${from}`, `--max-count=${size}`, '--stdin'],
+        ...['log', '-z', `--format=${hasBody ? MESSAGE_FORMAT : COMMIT_FORMAT}`],
+        '--encoding=UTF-8',
+        // The graph needs each commit after its children. What the user looks for has no graph.
+        ...(search ? [] : ['--date-order']),
+        ...(path === undefined
+          ? [`--skip=${from}`, `--max-count=${size}`, '--stdin']
+          : // Git only follows a file under its old names from the first commit that it lists.
+            ['--follow', `--max-count=${from + size}`, '--stdin', '--', `:(literal)${path}`]),
       ],
-      { input: this.#tips.join('\n') },
+      { input: this.#tips.join('\n'), signal },
     );
-    return parseCommits(String(output), groupLabels(this.#refs));
+    const commits = parseMessages(String(output), groupLabels(this.#refs), hasBody ? 6 : 5);
+    return path === undefined ? commits : commits.slice(from);
   }
 }

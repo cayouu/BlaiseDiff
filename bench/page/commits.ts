@@ -1,4 +1,5 @@
 /** The simulated commits of the bench. */
+import { clean, createMatcher } from '../../src/core/search.ts';
 import {
   WORKING_TREE,
   type Branch,
@@ -7,6 +8,7 @@ import {
   type FileStatus,
   type HostMessage,
   type Label,
+  type Search,
   type WebviewMessage,
 } from '../../src/protocol.ts';
 
@@ -258,7 +260,7 @@ export const branchesOf = ({ first, descriptions: described }: Story): Branch[] 
 export const branches = branchesOf(usual);
 
 /** The numbers of the commits of a branch, the most recent ones first. All of them without it. */
-function findCommits(story: Story, branch: string | undefined): number[] | undefined {
+function findBranch(story: Story, branch: string | undefined): number[] | undefined {
   const last = branchesOf(story).find(({ ref }) => ref === branch);
   if (!last) return undefined;
   const numberOf = (hash: string) => parseInt(hash.slice(-8), 16);
@@ -270,12 +272,33 @@ function findCommits(story: Story, branch: string | undefined): number[] | undef
   return [...found].sort((one, other) => one - other);
 }
 
+/** The same, among the commits that the user looks for. */
+function findCommits(
+  story: Story,
+  branch: string | undefined,
+  search: Search | undefined,
+): number[] | undefined {
+  const { first, count, descriptions: described } = story;
+  const all = findBranch(story, branch);
+  if (!search) return all;
+  const isSought = createMatcher(search);
+  const { path } = search;
+  const changes = ({ path: changed, from }: ComparedFile) =>
+    path === undefined || changed === path || changed.startsWith(`${path}/`) || from === path;
+  return (all ?? Array.from({ length: count }, (_, number) => first + number)).filter((index) => {
+    const { body = '', files = [] } = described[index - first] ?? {};
+    return isSought(commitAt(index, story), body) && (path === undefined || files.some(changes));
+  });
+}
+
 /**
- * The commits that follow the first `from` ones in a story, or among those of one of its branches.
+ * The commits that follow the first `from` ones in a story, or among those of one of its branches,
+ * or among those that the user looks for.
  */
-export function readHistory(story: Story, from = 0, branch?: string): HostMessage {
+export function readHistory(story: Story, from = 0, branch?: string, sought?: Search): HostMessage {
   const { first, count, head } = story;
-  const shown = findCommits(story, branch);
+  const search = clean(sought);
+  const shown = findCommits(story, branch, search);
   const total = shown?.length ?? count;
   const size = Math.min(Math.max(from, 500), 10_000, total - from);
   const isHeadShown = count > 0 && (shown?.includes(head) ?? true);
@@ -288,23 +311,34 @@ export function readHistory(story: Story, from = 0, branch?: string): HostMessag
     ),
     isComplete: from + size === total,
     head: isHeadShown ? hashOf(head) : undefined,
+    search,
   };
 }
 
-/** Makes what answers the questions of the tab about the commits of a story, like the extension. */
-export function simulate(story = huge) {
+/**
+ * Makes what answers the questions of the tab about the commits of a story, like the extension.
+ * `sought` is what the tab looks for when it opens.
+ */
+export function simulate(story = huge, sought?: Search) {
   /** The branch that the tab asked for. */
   let shown: string | undefined;
+  let search = sought;
   return (message: WebviewMessage): HostMessage[] => {
-    if (message.type === 'more') return [readHistory(story, message.from, shown)];
+    const { repository } = { repository: 'shop', ...message };
+    if (message.type === 'more') return [readHistory(story, message.from, shown, search)];
     if (message.type === 'filter') {
       const all = branchesOf(story);
       shown = all.find(({ ref }) => ref === message.branch)?.ref;
       const base = 'refs/remotes/origin/main';
       return [
-        { type: 'branches', repository: message.repository, all, base, shown },
-        readHistory(story, 0, shown),
+        { type: 'branches', repository, all, base, shown },
+        { type: 'reading', repository },
+        readHistory(story, 0, shown, search),
       ];
+    }
+    if (message.type === 'search') {
+      search = message;
+      return [{ type: 'reading', repository }, readHistory(story, 0, shown, search)];
     }
     if (message.type === 'inspect') return [readDetails(message.commit)];
     if (message.type === 'findFork') {

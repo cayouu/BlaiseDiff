@@ -27,6 +27,8 @@ interface ComparisonPaneProps {
   answer: { before: string | undefined; after: string; files: ComparedFile[] } | undefined;
   /** The last commit that Git could not read, and what it said. */
   failure: { commit: string | undefined; reason: string } | undefined;
+  /** When the user asks for the commits that changed a file. */
+  onHistory: (path: string) => void;
   post: (message: WebviewMessage) => void;
   t: Translate;
 }
@@ -34,7 +36,7 @@ interface ComparisonPaneProps {
 /** The files that differ between two branches, two commits, or one of them and the disk. */
 export function ComparisonPane(props: ComparisonPaneProps) {
   const { repository, comparison, onChange, branches = [], commits, post, t } = props;
-  const { found, answer, failure } = props;
+  const { found, answer, failure, onHistory } = props;
   const { id } = repository;
   const { sinceFork } = comparison;
   const before = resolve(comparison.before, branches);
@@ -127,6 +129,7 @@ export function ComparisonPane(props: ComparisonPaneProps) {
         <ComparedFiles
           key={`${start} ${after}`}
           files={answer.files}
+          onHistory={onHistory}
           onOpen={(path, pin) => post({ type: 'openDiff', ...compared, path, names, pin })}
           onOpenAll={() =>
             post({

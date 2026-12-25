@@ -4,15 +4,27 @@
 
 A VS Code extension that shows your Git changes before and after each commit, with the branch graph, in a single tab. Inspired by the _Git Changes_ and _Git Repository_ windows of Visual Studio.
 
-> **Status: under construction.** The tab already lets you review your changes, commit, pull and push, follow the graph of the branches, review any commit, and compare commits, branches and your files. Nothing is on the Marketplace yet.
+> **Status: under construction.** The tab already lets you review your changes, commit, pull and push, follow the graph of the branches, review any commit, compare commits, branches and your files, search the commits, follow the history of a file, and check out or create a branch. Nothing is on the Marketplace yet.
 
 ## What it will do
 
 - **Before a commit**: review your changes, stage them, commit and push.
 - **After a commit**: follow the graph of the branches, all of them or a single one, and review any commit. Your uncommitted changes are its first row, linked to the current commit.
 - **Between two points**: compare two commits, two branches, or your branch with `main` since they diverged, like a pull request. The `blaisediff.baseBranch` setting chooses another branch than `main`.
+- **Among the commits**: search by message, author or hash, keep the commits of one author, or follow the history of a file, under its old names too: from a file of the tab, or with _Show File History_ on a file of the explorer or on the tab of an editor.
+- **From a commit**: check out its branch, or the commit itself, and create a branch that starts there.
 
-Changes open in the diff editor of VS Code. The tab speaks English and French. No account, no telemetry.
+Changes open in the diff editor of VS Code. The details of a commit are beside the list, or below it with the `blaisediff.detailsPosition` setting. The tab speaks English and French. No account, no telemetry.
+
+| Key                                      | What it does                                               |
+| ---------------------------------------- | ---------------------------------------------------------- |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd>             | Goes to the search field (<kbd>Cmd</kbd> on a Mac)         |
+| <kbd>Enter</kbd> in the search field     | Searches at once                                           |
+| <kbd>Esc</kbd> in the search field       | Clears the words, and goes back to the list                |
+| <kbd>↑</kbd> <kbd>↓</kbd> in the list    | Goes to the next commit; with Shift, compares the two ends |
+| <kbd>Enter</kbd> in the list             | Goes to the files of the commit                            |
+| <kbd>Esc</kbd> in the files              | Goes back to the list                                      |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> in the list | Copies the hash of the commit                              |
 
 ## Development
 

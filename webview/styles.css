@@ -73,7 +73,8 @@ pre {
 
 button,
 select,
-textarea {
+textarea,
+[type='search'] {
   border: 1px solid transparent;
   border-radius: 4px;
   color: inherit;
@@ -140,18 +141,26 @@ select {
   background: var(--vscode-dropdown-background);
 }
 
-textarea {
-  min-block-size: calc(3lh + 12px);
-  max-block-size: 30vh;
+textarea,
+[type='search'] {
   padding: 5px 8px;
   border-color: var(--vscode-input-border);
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
+}
+
+textarea {
+  min-block-size: calc(3lh + 12px);
+  max-block-size: 30vh;
   field-sizing: content;
   resize: none;
 }
 
-textarea::placeholder {
+[type='search'] {
+  padding-block: 3px;
+}
+
+::placeholder {
   color: var(--vscode-input-placeholderForeground);
 }
 
@@ -175,7 +184,7 @@ textarea::placeholder {
     sans-serif;
 }
 
-:is(button, select, textarea, summary, [type='checkbox']):focus-visible {
+:is(button, select, textarea, summary, [type='checkbox'], [type='search']):focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: -1px;
 }
@@ -312,6 +321,17 @@ button:is(.primary, .secondary):focus-visible {
   border-inline-start: 1px solid var(--vscode-panel-border);
 }
 
+/* What is selected goes below the commits when the user wants it there. */
+.panes.stacked {
+  grid-template: minmax(0, 2fr) minmax(0, 3fr) / minmax(0, 1fr);
+}
+
+.panes.stacked > :not(.history) {
+  border-inline-start: none;
+  border-block-start: 1px solid var(--vscode-panel-border);
+}
+
+/* And when the tab is narrow. */
 @media (width < 750px) {
   .panes {
     grid-template: minmax(0, 2fr) minmax(0, 3fr) / minmax(0, 1fr);
@@ -386,14 +406,55 @@ button:is(.primary, .secondary):focus-visible {
   background: var(--vscode-badge-background);
 }
 
-/* The commits */
+/* The commits, below what the user looks for among them */
 
 .history {
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
   container-type: inline-size;
 }
 
-.history > :not([role='listbox']) {
+.search {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 12px;
+  border-block-end: 1px solid var(--vscode-panel-border);
+}
+
+.search [type='search'] {
+  flex: 1 1 12em;
+  min-inline-size: 0;
+}
+
+.criterion {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-inline-size: 100%;
+  padding-inline-start: 6px;
+  border: 1px solid var(--vscode-contrastBorder, transparent);
+  border-radius: 4px;
+  color: var(--vscode-badge-foreground);
+  background: var(--vscode-badge-background);
+}
+
+.criterion bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commits {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.commits > :not([role='listbox']) {
   margin: 8px 12px;
 }
 
@@ -554,6 +615,13 @@ button:is(.primary, .secondary):focus-visible {
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.details .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 12px;
 }
 
 .comparison .sides {

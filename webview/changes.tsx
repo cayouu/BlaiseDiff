@@ -46,10 +46,11 @@ export function Changes({ repository: { id, groups }, post, t }: ChangesProps) {
 }
 
 /** What the user can do to files. */
-interface Command<Name = 'delete' | 'discard' | 'resolve' | 'stage' | 'unstage'> {
+interface Command<Name = 'delete' | 'discard' | 'history' | 'resolve' | 'stage' | 'unstage'> {
   name: Name;
   icon: string;
-  ask: (files: { repository: string; paths: string[] }) => WebviewMessage;
+  /** `paths` are the files to act on, and `path` the one whose button the user pressed. */
+  ask: (files: { repository: string; paths: string[] }, path: string) => WebviewMessage;
 }
 
 interface Commands {
@@ -58,6 +59,19 @@ interface Commands {
   others: readonly Command[];
 }
 
+/** Shows the commits that changed a file, and only them. */
+const history: Command = {
+  name: 'history',
+  icon: 'history',
+  ask: ({ repository }, path) => ({
+    type: 'search',
+    repository,
+    text: '',
+    author: undefined,
+    path,
+  }),
+};
+
 const commands: Readonly<Record<GroupName, Commands>> = {
   conflicts: {
     main: {
@@ -65,11 +79,11 @@ const commands: Readonly<Record<GroupName, Commands>> = {
       icon: 'check',
       ask: (files) => ({ type: 'stage', group: 'conflicts', ...files }),
     },
-    others: [],
+    others: [history],
   },
   staged: {
     main: { name: 'unstage', icon: 'remove', ask: (files) => ({ type: 'unstage', ...files }) },
-    others: [],
+    others: [history],
   },
   unstaged: {
     main: {
@@ -78,6 +92,7 @@ const commands: Readonly<Record<GroupName, Commands>> = {
       ask: (files) => ({ type: 'stage', group: 'unstaged', ...files }),
     },
     others: [
+      history,
       {
         name: 'discard',
         icon: 'discard',
@@ -121,7 +136,7 @@ function ChangedFiles(props: ChangedFilesProps) {
   const run = (name: string, path: string) => {
     const command = [main, ...others].find((candidate) => candidate.name === name);
     const paths = selection?.paths.has(path) ? [...selection.paths] : [path];
-    if (command) post(command.ask({ repository, paths }));
+    if (command) post(command.ask({ repository, paths }, path));
   };
 
   const renderEnd = useCallback(
@@ -138,7 +153,7 @@ function ChangedFiles(props: ChangedFilesProps) {
           class="icon"
           title={all}
           label={all}
-          onPress={() => post(main.ask({ repository, paths: pathsOf(files) }))}
+          onPress={() => post(main.ask({ repository, paths: pathsOf(files) }, ''))}
         >
           <Icon name={main.icon} />
         </Button>
@@ -173,7 +188,8 @@ function FileActions({ file, group, row: { count, tabIndex }, t }: FileActionsPr
       )}
       <span role="gridcell" class="actions">
         {[...others, main].map(({ name, icon }) => {
-          const title = t(`action.${name}`, { count });
+          const title =
+            name === 'history' ? t('fileHistory.title') : t(`action.${name}`, { count });
           return (
             <button
               key={name}

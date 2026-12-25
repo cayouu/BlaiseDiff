@@ -25,6 +25,11 @@ describe('parseWebviewMessage', () => {
     { type: 'more', repository: 'shop', from: 500 },
     { type: 'filter', repository: 'shop', branch: 'refs/heads/main' },
     { type: 'filter', repository: 'shop' },
+    { type: 'search', repository: 'shop', text: 'total' },
+    { type: 'search', repository: 'shop', text: '', author: 'Ana', path: 'src/cart.ts' },
+    { type: 'checkout', repository: 'shop', commit: after },
+    { type: 'createBranch', repository: 'shop', commit: after },
+    { type: 'copy', repository: 'shop', commit: after },
     { type: 'inspect', repository: 'shop', commit: after },
     { type: 'compare', repository: 'shop', after },
     { type: 'compare', repository: 'shop', before, after: 'workingTree' },
@@ -61,6 +66,15 @@ describe('parseWebviewMessage', () => {
     { type: 'commit', repository: 'shop', draft, all: 'yes' },
     { type: 'more', repository: 'shop', from: -1 },
     { type: 'filter', repository: 'shop', branch: 1 },
+    { type: 'search', repository: 'shop' },
+    { type: 'search', repository: 'shop', text: 'total', author: 1 },
+    { type: 'search', repository: 'shop', text: 'total', path: ['src/cart.ts'] },
+    // The extension asks for the name of a new branch itself: the page only says where.
+    { type: 'checkout', repository: 'shop', commit: 'main' },
+    { type: 'checkout', repository: 'shop' },
+    { type: 'createBranch', repository: 'shop', commit: '--force' },
+    { type: 'createBranch', repository: 'shop' },
+    { type: 'copy', repository: 'shop', commit: 'a secret' },
     // Only full hashes: Git would take something else for a branch or for an option.
     { type: 'inspect', repository: 'shop', commit: 'main' },
     { type: 'inspect', repository: 'shop', commit: '--output=a.txt' },
@@ -86,9 +100,16 @@ describe('parseHostMessage', () => {
       ...answer({ type: 'compare', repository: 'shop', before, after }),
       ...answer({ type: 'filter', repository: 'shop', branch: 'refs/heads/feature/export' }),
       ...answer({ type: 'more', repository: 'shop', from: 500 }),
+      ...answer({
+        type: 'search',
+        repository: 'shop',
+        text: 'total',
+        author: undefined,
+        path: 'src',
+      }),
     ];
     expect(answers.map(({ type }) => type)).toEqual([
-      ...['details', 'files', 'branches', 'history', 'history'],
+      ...['details', 'files', 'branches', 'reading', 'history', 'history', 'reading', 'history'],
     ]);
     for (const message of answers) expect(parseHostMessage(send(message))).toEqual(message);
   });
@@ -96,6 +117,15 @@ describe('parseHostMessage', () => {
   it('accepts that nothing is running and that there is no problem', () => {
     expect(parseHostMessage({ type: 'activity' })).toEqual({ type: 'activity' });
     expect(parseHostMessage({ type: 'problem' })).toEqual({ type: 'problem' });
+  });
+
+  it('accepts the actions on the branches, and where the user wants the details', () => {
+    const activity = { type: 'activity', action: 'checkout' };
+    expect(parseHostMessage(activity)).toEqual(activity);
+    const problem = { repository: 'shop', action: 'createBranch', details: 'fatal: bad name' };
+    expect(parseHostMessage({ type: 'problem', problem })).toEqual({ type: 'problem', problem });
+    const settings = { type: 'settings', settings: { details: 'below' } };
+    expect(parseHostMessage(settings)).toEqual(settings);
   });
 
   const valid = { status: 'ready', all: [{ id: 'shop', name: 'shop' }], shown: shop };
@@ -129,6 +159,9 @@ describe('parseHostMessage', () => {
       problem: { repository: 'shop', action: 'push', reason: 'unknown', details: '' },
     },
     { type: 'history', repository: 'shop', from: 0, commits: [{ hash: after }], isComplete: true },
+    { type: 'history', repository: 'shop', from: 0, commits: [], isComplete: true, search: {} },
+    { type: 'settings', settings: { details: 'above' } },
+    { type: 'reading' },
     { type: 'files', repository: 'shop', after, files: [{ path: 'a.txt' }] },
   ])('refuses %j', (data) => {
     expect(parseHostMessage(data)).toBeUndefined();
