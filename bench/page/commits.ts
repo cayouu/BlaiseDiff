@@ -1,11 +1,13 @@
 /** The simulated commits of the bench. */
-import type {
-  Commit,
-  ComparedFile,
-  FileStatus,
-  HostMessage,
-  Label,
-  WebviewMessage,
+import {
+  WORKING_TREE,
+  type Branch,
+  type Commit,
+  type ComparedFile,
+  type FileStatus,
+  type HostMessage,
+  type Label,
+  type WebviewMessage,
 } from '../../src/protocol.ts';
 
 const HOUR = 3600;
@@ -157,10 +159,27 @@ export function readHistory(count: number, from = 0): HostMessage {
 /** How many commits the usual history has. */
 export const FEW = descriptions.length;
 
+/** The branches that the labels of the commits show. */
+export const branches: Branch[] = descriptions.flatMap(({ labels = [] }, index) =>
+  labels
+    .filter(({ kind }) => kind !== 'tag')
+    .map(({ kind, name }) => {
+      const isRemote = kind === 'remoteBranch';
+      const ref = `refs/${isRemote ? 'remotes' : 'heads'}/${name}`;
+      return { ref, name, isRemote, commit: hashOf(index) };
+    }),
+);
+
 /** Answers what the tab asks about the commits, like the extension. */
 export function answer(message: WebviewMessage): HostMessage | undefined {
   if (message.type === 'more') return readHistory(100_000, message.from);
   if (message.type === 'inspect') return readDetails(message.commit);
+  if (message.type === 'findFork') {
+    const { repository, one, other } = message;
+    // As if the second commit came from the first one, unless it is the last of the list.
+    const fork = one === hashOf(FEW - 1) ? undefined : one;
+    return { type: 'fork', repository, one, other, fork };
+  }
   if (message.type === 'compare') return readFiles(message.before, message.after);
   return undefined;
 }
@@ -182,6 +201,10 @@ function readDetails(hash: string): HostMessage {
 }
 
 function readFiles(before: string | undefined, after: string): HostMessage {
+  if (after === WORKING_TREE) {
+    const files = [file('modified', 'README.md', [4, 2]), file('untracked', 'notes.txt')];
+    return { type: 'files', repository: 'shop', before, after, files };
+  }
   const index = parseInt(after.slice(-8), 16);
   const { files = [] } = describe(index);
   return { type: 'files', repository: 'shop', before, after, files };

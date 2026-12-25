@@ -13,6 +13,9 @@ export interface State {
   history: Omit<Content<'history'>, 'from'> | undefined;
   /** Why there is no other commit. */
   historyFailure: Content<'unreadable'> | undefined;
+  branches: Content<'branches'> | undefined;
+  /** The last fork that the extension looked for. */
+  fork: Content<'fork'> | undefined;
   /** The last commit that the extension read. */
   details: Content<'details'> | undefined;
   /** The last commits that the extension compared. */
@@ -28,6 +31,8 @@ export const initialState: State = {
   problem: undefined,
   history: undefined,
   historyFailure: undefined,
+  branches: undefined,
+  fork: undefined,
   details: undefined,
   files: undefined,
   commitFailure: undefined,
@@ -55,6 +60,10 @@ export function receive(state: State, message: HostMessage): State {
       };
       return { ...state, history, historyFailure: undefined };
     }
+    case 'branches':
+      return { ...state, branches: message };
+    case 'fork':
+      return { ...state, fork: message };
     case 'details':
       return { ...state, details: message };
     case 'files':

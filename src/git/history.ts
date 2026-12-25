@@ -2,6 +2,7 @@ import {
   COMMIT_FORMAT,
   groupLabels,
   parseCommits,
+  parseDefaultBranch,
   parseRefs,
   REF_FORMAT,
   type Ref,
@@ -26,6 +27,7 @@ export class History {
   readonly #git: Git;
   /** Where the branches and the tags were at the last reading: every page starts from there. */
   #refs: readonly Ref[] = [];
+  #defaultBranch: string | undefined;
   /** Whether the last reading succeeded, and the page still has it. */
   #isRead = false;
   /** How many commits were read. */
@@ -35,6 +37,16 @@ export class History {
 
   constructor(git: Git) {
     this.#git = git;
+  }
+
+  /** The branches and the tags, at the last reading. */
+  get refs(): readonly Ref[] {
+    return this.#refs;
+  }
+
+  /** The full name of the default branch of the remote, at the last reading. */
+  get defaultBranch(): string | undefined {
+    return this.#defaultBranch;
   }
 
   /** The next `refresh` will read the commits, even if no branch moves. */
@@ -71,11 +83,12 @@ export class History {
     const refs = parseRefs(String(output));
     const isDetached = !refs.some(({ label }) => label.kind === 'currentBranch');
     if (isDetached && head !== undefined) {
-      refs.push({ commit: head, label: { kind: 'head', name: 'HEAD' } });
+      refs.push({ ref: 'HEAD', commit: head, label: { kind: 'head', name: 'HEAD' } });
     }
     if (this.#isRead && JSON.stringify(refs) === JSON.stringify(this.#refs)) return undefined;
 
     this.#refs = refs;
+    this.#defaultBranch = parseDefaultBranch(String(output));
     return this.#read(0, Math.max(this.#count, SMALLEST_PAGE));
   }
 

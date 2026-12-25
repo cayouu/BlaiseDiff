@@ -1,6 +1,7 @@
 {
   "extension.description": "See your Git changes before and after each commit, with the branch graph, in a single tab.",
   "command.open.title": "Open",
+  "configuration.baseBranch.description": "The branch to compare yours with, such as `main` or `origin/develop`. When it is empty or missing from the repository, BlaiseDiff takes the default branch of the remote, or else `main` or `master`.",
   "capabilities.untrustedWorkspaces.description": "BlaiseDiff runs Git in your repositories, so it stays off until you trust the workspace.",
   "capabilities.virtualWorkspaces.description": "BlaiseDiff needs a repository on disk and the Git command line."
 }

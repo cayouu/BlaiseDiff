@@ -8,7 +8,12 @@ const recent = '26d39c43fe474f0708a1a121989bf8387857c88d';
 /** Writes fields the way Git does with `-z`. */
 const write = (...fields: string[]) => fields.map((field) => `${field}\0`).join('');
 
-const version = (path: string, hash: string) => ({ path, hash, isSubmodule: false });
+const version = (path: string, hash: string, mode = '100644') => ({
+  path,
+  hash,
+  isSubmodule: false,
+  mode,
+});
 
 describe('parseDifferences', () => {
   it('reads new, changed and deleted files', () => {
@@ -26,7 +31,7 @@ describe('parseDifferences', () => {
       {
         file: { path: 'src/total.ts', status: 'modified', lines: { added: 3, removed: 1 } },
         before: version('src/total.ts', old),
-        after: version('src/total.ts', recent),
+        after: version('src/total.ts', recent, '100755'),
       },
       {
         file: { path: 'src/old.ts', status: 'deleted', lines: { added: 0, removed: 40 } },

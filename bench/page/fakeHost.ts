@@ -1,7 +1,7 @@
 /** Stands in for VS Code: applies the settings of the bench, then answers with simulated data. */
 import { parseWebviewMessage, type HostMessage } from '../../src/protocol.ts';
 import { answer } from './commits.ts';
-import { scenarios, selections, settings } from './scenarios.ts';
+import { comparisons, scenarios, selections, settings } from './scenarios.ts';
 
 const address = new URLSearchParams(location.search);
 const setting = (name: keyof typeof settings) => address.get(name) ?? settings[name][0] ?? '';
@@ -13,8 +13,14 @@ document.documentElement.dataset['theme'] = setting('theme');
 const messages: Record<string, HostMessage[]> = scenarios;
 const selected: Record<string, string | undefined> = selections;
 
+const compared: Record<string, unknown> = comparisons;
+
 /** What VS Code keeps for the page. */
-let state: unknown = { repository: 'shop', selected: selected[setting('scenario')] };
+let state: unknown = {
+  repository: 'shop',
+  selected: selected[setting('scenario')],
+  comparison: compared[setting('scenario')],
+};
 
 /** About as long as Git takes to read a commit, in milliseconds. */
 const DELAY = 80;

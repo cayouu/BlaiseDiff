@@ -493,6 +493,24 @@ button:is(.primary, .secondary):focus-visible {
   overflow-wrap: anywhere;
 }
 
+.comparison .sides {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-block: 12px;
+}
+
+.comparison .sides label {
+  flex: 1 1 10em;
+  min-inline-size: 0;
+}
+
+.comparison select {
+  display: block;
+  inline-size: 100%;
+}
+
 /* The commit being written, above the files */
 
 .uncommitted:not([hidden]) {
@@ -507,15 +525,15 @@ button:is(.primary, .secondary):focus-visible {
   padding: 12px;
 }
 
-.commit label {
+:is(.commit label, .comparison .option) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   inline-size: fit-content;
 }
 
-.commit .hint {
-  margin: 0;
+:is(.commit, .comparison) .hint {
+  margin-block: 0;
   color: var(--vscode-descriptionForeground);
 }
 

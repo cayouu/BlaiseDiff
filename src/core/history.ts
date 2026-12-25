@@ -3,6 +3,8 @@ import type { Commit, CommitDetails, Label } from '../protocol.ts';
 
 /** A branch or a tag, and the commit it is on. */
 export interface Ref {
+  /** Its full name, such as `refs/heads/main`. */
+  ref: string;
   commit: string;
   label: Label;
 }
@@ -25,12 +27,23 @@ export function parseRefs(output: string): Ref[] {
     if (!folder || target !== '') continue;
     const [start, kind] = folder;
     refs.push({
+      ref,
       // An annotated tag is an object of its own, which leads to the commit.
       commit: tagged || object,
       label: { kind: head === '*' ? 'currentBranch' : kind, name: ref.slice(start.length) },
     });
   }
   return refs;
+}
+
+/** The branch that a clone starts on, from what `parseRefs` reads. The one of `origin` first. */
+export function parseDefaultBranch(output: string): string | undefined {
+  const targets = new Map<string, string>();
+  for (const line of output.split('\n')) {
+    const [ref = '', , , , target = ''] = line.split('\0');
+    if (/^refs\/remotes\/.+\/HEAD$/.test(ref) && target !== '') targets.set(ref, target);
+  }
+  return targets.get('refs/remotes/origin/HEAD') ?? targets.values().next().value;
 }
 
 const labelOrder: readonly Label['kind'][] = [

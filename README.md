@@ -4,13 +4,13 @@
 
 A VS Code extension that shows your Git changes before and after each commit, with the branch graph, in a single tab. Inspired by the _Git Changes_ and _Git Repository_ windows of Visual Studio.
 
-> **Status: under construction.** The tab already lets you review your changes, commit, pull and push, and review any commit. Comparisons and the graph of the branches come next. Nothing is on the Marketplace.
+> **Status: under construction.** The tab already lets you review your changes, commit, pull and push, review any commit, and compare commits, branches and your files. The graph of the branches comes next. Nothing is on the Marketplace.
 
 ## What it will do
 
 - **Before a commit**: review your changes, stage them, commit and push.
 - **After a commit**: follow the graph of the branches and review any commit.
-- **Between two points**: compare two commits, two branches, or your branch with `main`.
+- **Between two points**: compare two commits, two branches, or your branch with `main` since they diverged, like a pull request. The `blaisediff.baseBranch` setting chooses another branch than `main`.
 
 Changes open in the diff editor of VS Code. The tab speaks English and French. No account, no telemetry.
 

@@ -40,12 +40,12 @@ export class CommittedFiles implements vscode.FileSystemProvider {
     this.#repositories = repositories;
   }
 
+  /** Where VS Code finds this version of a file: on the disk when it is there. */
   addressOf(repository: GitRepository, { path, hash, isSubmodule }: Version): vscode.Uri {
+    const file = vscode.Uri.joinPath(repository.rootUri, path);
+    if (hash === undefined) return file;
     const query = { hash, repository: isSubmodule ? undefined : idOf(repository) };
-    return vscode.Uri.joinPath(repository.rootUri, path).with({
-      scheme: CommittedFiles.scheme,
-      query: JSON.stringify(query),
-    });
+    return file.with({ scheme: CommittedFiles.scheme, query: JSON.stringify(query) });
   }
 
   async stat(uri: vscode.Uri): Promise<vscode.FileStat> {

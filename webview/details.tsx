@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { Translate } from '../src/core/i18n.ts';
 import type {
   Commit,
@@ -8,11 +8,10 @@ import type {
   Signature,
   WebviewMessage,
 } from '../src/protocol.ts';
-import { Button, Icon } from './controls.tsx';
+import { ComparedFiles, Waiting } from './comparedFiles.tsx';
+import { Button } from './controls.tsx';
 import type { Dates } from './dates.ts';
-import { FileList } from './files.tsx';
 import { Labels } from './labels.tsx';
-import type { Selection } from './selection.ts';
 
 interface DetailsProps {
   repository: string;
@@ -32,7 +31,7 @@ interface DetailsProps {
   dates: Dates;
 }
 
-const shorten = (hash: string) => hash.slice(0, 7);
+export const shorten = (hash: string) => hash.slice(0, 7);
 
 /** What a commit changed, and why. */
 export function Details(props: DetailsProps) {
@@ -51,6 +50,7 @@ export function Details(props: DetailsProps) {
 
   const isCompared = comparison?.after === hash && comparison.before === before;
   const comparedTo = { repository, before, after: hash };
+  const names = { before: undefined, after: shorten(hash) };
 
   return (
     <article class="details">
@@ -98,24 +98,14 @@ export function Details(props: DetailsProps) {
         <ComparedFiles
           key={before}
           files={comparison.files}
-          onOpen={(path, pin) => post({ type: 'openDiff', ...comparedTo, path, pin })}
+          onOpen={(path, pin) => post({ type: 'openDiff', ...comparedTo, path, names, pin })}
           onOpenAll={() =>
             post({ type: 'openAll', ...comparedTo, title: `${shorten(hash)} ${subject}` })
           }
           t={t}
         />
       )}
-      {(!details || !isCompared) &&
-        (failure === undefined ? (
-          <p role="status" class="late">
-            {t('details.loading')}
-          </p>
-        ) : (
-          <div role="alert">
-            <p>{t('details.unreadable')}</p>
-            <pre dir="ltr">{failure}</pre>
-          </div>
-        ))}
+      {(!details || !isCompared) && <Waiting failure={failure} t={t} />}
     </article>
   );
 }
@@ -152,74 +142,3 @@ function Authors({ commit, details, t, dates }: AuthorsProps) {
 
 const isSame = (one: Signature, other: Signature) =>
   one.name === other.name && one.email === other.email && one.date === other.date;
-
-interface ComparedFilesProps {
-  files: readonly ComparedFile[];
-  onOpen: (path: string, pin: boolean) => void;
-  onOpenAll: () => void;
-  t: Translate;
-}
-
-/** The files that a commit changed. */
-function ComparedFiles({ files, onOpen, onOpenAll, t }: ComparedFilesProps) {
-  const [selection, select] = useState<Selection>();
-  const renderEnd = useCallback(
-    ({ lines }: ComparedFile) => (
-      <span role="gridcell">{lines ? <Lines {...lines} t={t} /> : t('files.binary')}</span>
-    ),
-    [t],
-  );
-  if (files.length === 0) return <p>{t('files.none')}</p>;
-
-  const total = { added: 0, removed: 0 };
-  for (const { lines } of files) {
-    total.added += lines?.added ?? 0;
-    total.removed += lines?.removed ?? 0;
-  }
-  const openAll = t('openAll.name');
-
-  return (
-    <FileList
-      name="compared"
-      title={t('files.title', { count: files.length })}
-      buttons={
-        <>
-          <Lines {...total} t={t} />
-          <Button class="icon" title={openAll} label={openAll} onPress={onOpenAll}>
-            <Icon name="diff-multiple" />
-          </Button>
-        </>
-      }
-      files={files}
-      selection={selection}
-      onSelect={select}
-      onOpen={onOpen}
-      renderEnd={renderEnd}
-      t={t}
-    />
-  );
-}
-
-interface LinesProps {
-  added: number;
-  removed: number;
-  t: Translate;
-}
-
-/** How many lines changed. */
-function Lines({ added, removed, t }: LinesProps) {
-  return (
-    <span class="lines" dir="ltr">
-      {added > 0 && (
-        <span class="added" title={t('files.added', { count: added })}>
-          +{added}
-        </span>
-      )}
-      {removed > 0 && (
-        <span class="removed" title={t('files.removed', { count: removed })}>
-          −{removed}
-        </span>
-      )}
-    </span>
-  );
-}

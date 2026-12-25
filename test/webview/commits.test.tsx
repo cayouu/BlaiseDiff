@@ -188,16 +188,18 @@ describe('a commit', () => {
     const { answerAll } = openAnswered(scenarios.commit, {
       repository,
       selected: hashOf(1),
+      comparison: undefined,
       top: undefined,
     });
     const compared = { repository, before: hashOf(2), after: hashOf(1) };
+    const names = { before: undefined, after: '3c6ef36' };
     const file = find('[data-path="src/cart/cart.ts"]');
     void click(file, { detail: 1 });
     void doubleClick(file);
     void click(button('Open all changes'));
     expect(answerAll()).toEqual([
-      { type: 'openDiff', ...compared, path: 'src/cart/cart.ts', pin: false },
-      { type: 'openDiff', ...compared, path: 'src/cart/cart.ts', pin: true },
+      { type: 'openDiff', ...compared, path: 'src/cart/cart.ts', names, pin: false },
+      { type: 'openDiff', ...compared, path: 'src/cart/cart.ts', names, pin: true },
       { type: 'openAll', ...compared, title: '3c6ef36 Show the discount in the cart' },
     ]);
   });
@@ -306,7 +308,12 @@ describe('the place of the user', () => {
 
   it('can be a commit that is not loaded yet', () => {
     const commit = hashOf(9000);
-    const { receive, takeAsked } = open(many, { repository, selected: commit, top: undefined });
+    const { receive, takeAsked } = open(many, {
+      repository,
+      selected: commit,
+      comparison: undefined,
+      top: undefined,
+    });
     const inspect = { type: 'inspect', repository, commit } as const;
     expect(takeAsked()).toEqual([{ type: 'ready' }, inspect]);
 
@@ -322,6 +329,7 @@ describe('the place of the user', () => {
     open([...scenarios.changes, state({ id: 'api' })], {
       repository,
       selected: hashOf(3),
+      comparison: undefined,
       top: undefined,
     });
     expect(find('.uncommitted').hidden).toBe(false);

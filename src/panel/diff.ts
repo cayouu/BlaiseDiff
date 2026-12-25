@@ -5,7 +5,7 @@ import type { Translate } from '../core/i18n.ts';
 import { ask } from '../git/actions.ts';
 import { pathIn } from '../git/changes.ts';
 import { GitStatus, type GitChange, type GitRepository } from '../git/gitExtension.ts';
-import type { GroupName } from '../protocol.ts';
+import { WORKING_TREE, type GroupName, type WebviewMessage } from '../protocol.ts';
 
 export interface ChangedFile {
   repository: GitRepository;
@@ -15,6 +15,7 @@ export interface ChangedFile {
 }
 
 type ToGitUri = (uri: vscode.Uri, ref: string) => vscode.Uri;
+type OpenDiff = Extract<WebviewMessage, { type: 'openDiff' }>;
 type AddressOf = (version: Version) => vscode.Uri;
 
 interface Versions {
@@ -44,25 +45,26 @@ export async function openChange(
   }
 }
 
-/** Opens what a commit changed in a file, next to the tab. */
+/** Opens what differs in a file between two sides, next to the tab. */
 export async function openDifference(
   { file, before, after }: Difference,
-  commit: string,
+  { after: side, names }: Pick<OpenDiff, 'after' | 'names'>,
   addressOf: AddressOf,
   options: vscode.TextDocumentShowOptions,
   t: Translate,
 ): Promise<void> {
-  const place = commit.slice(0, 7);
   const name = basename(file.path);
   if (before && after) {
-    const title = `${name} (${place})`;
+    const title = `${name} (${names.before === undefined ? '' : `${names.before} ↔ `}${names.after})`;
     const [left, right] = [addressOf(before), addressOf(after)];
     await vscode.commands.executeCommand('vscode.diff', left, right, title, options);
     return;
   }
   const only = after ?? before;
   if (!only) return;
-  const title = `${name} (${after ? place : t('diff.deletedIn', { commit: place })})`;
+  const deleted =
+    side === WORKING_TREE ? t('diff.deleted') : t('diff.deletedIn', { commit: names.after });
+  const title = `${name} (${after ? names.after : deleted})`;
   await vscode.commands.executeCommand('vscode.open', addressOf(only), options, title);
 }
 
