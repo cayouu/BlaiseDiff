@@ -19,17 +19,21 @@ export function CommitForm({ repository, draft: received, action, post, t }: Com
   useLayoutEffect(() => setDraft(received), [received]);
 
   const { id, commit: head, groups, operation } = repository;
+  // Git cannot amend a commit while it waits for the user to finish something else.
+  const canAmend = head !== undefined && operation === undefined;
+  const amend = draft.amend && canAmend;
   const write = (changed: Partial<Draft>) => {
     const next = { ...draft, ...changed };
     setDraft(next);
     post({ type: 'draft', repository: id, draft: next });
   };
 
-  const choices = findChoices(repository, draft.amend);
+  const choices = findChoices(repository, amend);
   const isBlocked = groups.conflicts.length > 0 || operation === 'rebase';
   const isReady = !isBlocked && action === undefined && draft.text.trim() !== '';
-  const commit = (all: boolean) => post({ type: 'commit', repository: id, draft, all });
-  const warning = findWarning(repository, draft.amend, t);
+  const commit = (all: boolean) =>
+    post({ type: 'commit', repository: id, draft: { ...draft, amend }, all });
+  const warning = findWarning(repository, amend, t);
 
   return (
     <section class="commit" aria-label={t('commit.message')}>
@@ -45,12 +49,11 @@ export function CommitForm({ repository, draft: received, action, post, t }: Com
           if (isReady && choices[0]) commit(choices[0].all);
         }}
       />
-      {/* Git cannot amend a commit while it waits for the user to finish something else. */}
-      {head !== undefined && operation === undefined && (
+      {canAmend && (
         <label>
           <input
             type="checkbox"
-            checked={draft.amend}
+            checked={amend}
             onChange={({ currentTarget }) => write({ amend: currentTarget.checked })}
           />{' '}
           {t('commit.amend')}

@@ -246,6 +246,15 @@ describe('the commit', () => {
     expect(takeAsked()).toMatchObject([{ type: 'draft', draft: { amend: false } }]);
   });
 
+  it('ends a merge that starts while the user wants to amend', () => {
+    const { takeAsked } = open([...scenarios['commit to amend'], state({ operation: 'merge' })]);
+    takeAsked();
+    expect(document.querySelector('[type="checkbox"]')).toBeNull();
+    messageBox().focus();
+    void press('Enter', { ctrlKey: true });
+    expect(takeAsked()).toMatchObject([{ type: 'commit', draft: { amend: false }, all: false }]);
+  });
+
   it.each<[string, HostMessage[]]>([
     ['without a message', [{ type: 'draft', ...draft(' \n') }]],
     ['while another action runs', [{ type: 'activity', action: 'stage' }]],
