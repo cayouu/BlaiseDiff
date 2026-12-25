@@ -1,11 +1,12 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import * as vscode from 'vscode';
+import { findBase, listBranches } from '../core/branches.ts';
 import type { Difference, Version } from '../core/comparison.ts';
 import type { Translate } from '../core/i18n.ts';
 import type { ActionQueue } from '../git/actionQueue.ts';
 import * as actions from '../git/actions.ts';
 import { groupChanges, idOf, pathIn } from '../git/changes.ts';
-import { compare, readDetails } from '../git/commits.ts';
+import { compare, findFork, readDetails } from '../git/commits.ts';
 import type { CommittedFiles } from '../git/committedFiles.ts';
 import type { Drafts } from '../git/drafts.ts';
 import type { GitChange, GitRepository } from '../git/gitExtension.ts';
@@ -14,6 +15,7 @@ import { explain } from '../git/problems.ts';
 import type { GitRepositories } from '../git/repositories.ts';
 import {
   parseWebviewMessage,
+  WORKING_TREE,
   type Draft,
   type GroupName,
   type HostMessage,
@@ -66,6 +68,9 @@ export class Conversation implements vscode.Disposable {
       panel.webview.onDidReceiveMessage((data: unknown) => this.#receive(data)),
       dependencies.repositories.onDidChange(() => void this.#update()),
       dependencies.queue.onDidChange(() => this.#sendActivity()),
+      vscode.workspace.onDidChangeConfiguration((change) => {
+        if (change.affectsConfiguration('blaisediff.baseBranch')) this.#sendBranches();
+      }),
     );
   }
 
@@ -175,9 +180,20 @@ export class Conversation implements vscode.Disposable {
           this.#send({ type: 'details', repository: id, details });
         });
         break;
+      case 'findFork': {
+        const { one, other } = message;
+        await this.#answerLast(message.type, id, other, async (signal) => {
+          const fork = await findFork(repositories.gitIn(repository), one, other, signal);
+          this.#send({ type: 'fork', repository: id, one, other, fork });
+        });
+        break;
+      }
       case 'compare': {
         const { before, after } = message;
-        await this.#answerLast(message.type, id, after, async (signal) => {
+        const isOnDisk = after === WORKING_TREE;
+        await this.#answerLast(message.type, id, isOnDisk ? before : after, async (signal) => {
+          // The files on the disk may have changed since the last time.
+          if (isOnDisk) this.#comparison = undefined;
           const differences = await this.#compare(repository, before, after, signal);
           const files = differences.map(({ file }) => file);
           this.#send({ type: 'files', repository: id, before, after, files });
@@ -190,7 +206,7 @@ export class Conversation implements vscode.Disposable {
         const difference = differences.find(({ file }) => file.path === path);
         if (!difference) break;
         const addressOf = (version: Version) => files.addressOf(repository, version);
-        await openDifference(difference, after, addressOf, this.#placeOf(pin), t);
+        await openDifference(difference, message, addressOf, this.#placeOf(pin), t);
         break;
       }
       case 'openAll': {
@@ -217,7 +233,7 @@ export class Conversation implements vscode.Disposable {
   async #answerLast(
     type: string,
     repository: string,
-    commit: string,
+    commit: string | undefined,
     answer: (signal: AbortSignal) => Promise<void>,
   ): Promise<void> {
     this.#questions.get(type)?.abort();
@@ -273,10 +289,22 @@ export class Conversation implements vscode.Disposable {
       const page = await reading;
       // The user may have chosen another repository in the meantime.
       if (!page || this.#history !== history) return;
+      if (page.from === 0) this.#sendBranches();
       this.#send({ type: 'history', repository: id, ...page });
     } catch (error) {
       if (this.#history === history) this.#sendFailure(id, undefined, error);
     }
+  }
+
+  #sendBranches(): void {
+    if (!this.#history) return;
+    const { id, commits } = this.#history;
+    const repository = this.#dependencies.repositories.find(id);
+    if (!repository) return;
+    const all = listBranches(commits.refs);
+    const settings = vscode.workspace.getConfiguration('blaisediff', repository.rootUri);
+    const base = findBase(all, settings.get('baseBranch', ''), commits.defaultBranch);
+    this.#send({ type: 'branches', repository: id, all, base });
   }
 
   #sendFailure(repository: string, commit: string | undefined, error: unknown): void {

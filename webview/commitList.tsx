@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Translate } from '../src/core/i18n.ts';
-import type { Commit } from '../src/protocol.ts';
+import { WORKING_TREE, type Commit } from '../src/protocol.ts';
 import { Icon } from './controls.tsx';
 import type { Dates } from './dates.ts';
 import { Labels } from './labels.tsx';
+import type { Gesture } from './selection.ts';
 
 /** In pixels, as in the style sheet. */
 const ROW_HEIGHT = 24;
@@ -23,15 +24,18 @@ interface CommitListProps {
   isComplete: boolean;
   /** What Git said if it could not read the commits. */
   failure: string | undefined;
-  /** The selected commit. Missing for the uncommitted changes. */
-  selected: string | undefined;
+  /** The selected commit, or `WORKING_TREE` for the uncommitted changes. */
+  selected: string;
   /** The row of the selected commit, 0 for the uncommitted changes. Missing if it is not loaded. */
   active: number | undefined;
+  /** The row that it is compared with, if any. */
+  compared: number | undefined;
   /** Whether to load commits until the selected one is there. */
   isSought: boolean;
   /** The commit at the top of the list when it opens. Missing for the uncommitted changes. */
   top: string | undefined;
-  onSelect: (commit: string | undefined) => void;
+  /** When the user goes to a commit, or to `WORKING_TREE`. */
+  onSelect: (row: string, gesture: Gesture) => void;
   /** When the user stops scrolling, with this commit at the top. */
   onScroll: (top: string | undefined) => void;
   /** Asks for the commits that follow the first `from` ones. */
@@ -42,8 +46,8 @@ interface CommitListProps {
 
 /** The uncommitted changes, then the commits. Only the rows in sight are drawn. */
 export function CommitList(props: CommitListProps) {
-  const { uncommitted, commits = [], isComplete, failure, selected, active, isSought } = props;
-  const { onSelect, onScroll, onMore, t, dates } = props;
+  const { uncommitted, commits = [], isComplete, failure, selected, active, compared } = props;
+  const { isSought, onSelect, onScroll, onMore, t, dates } = props;
   const pane = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const windowHeight = useWindowHeight();
@@ -81,8 +85,10 @@ export function CommitList(props: CommitListProps) {
   const first = Math.max(0, start - MARGIN);
   const last = Math.min(count, start + STEP + Math.ceil(windowHeight / ROW_HEIGHT) + MARGIN);
   const rows = Array.from({ length: Math.max(0, last - first) }, (_, index) => first + index);
-  // Screen readers need the selected row, even out of sight.
-  if (active !== undefined && !rows.includes(active)) rows.push(active);
+  // Screen readers need the selected rows, even out of sight.
+  for (const row of [active, compared]) {
+    if (row !== undefined && !rows.includes(row)) rows.push(row);
+  }
 
   const isNearEnd = last + ANTICIPATION > count;
   const isMissing = isSought && active === undefined;
@@ -111,7 +117,7 @@ export function CommitList(props: CommitListProps) {
     if (target === undefined) return;
     event.preventDefault();
     const row = Math.min(Math.max(target, 0), count - 1);
-    onSelect(commits[row - 1]?.hash);
+    onSelect(nameOf(commits[row - 1]), event.shiftKey ? 'extend' : 'only');
   };
 
   return (
@@ -125,6 +131,7 @@ export function CommitList(props: CommitListProps) {
         role="listbox"
         aria-label={t('history.title')}
         aria-activedescendant={active === undefined ? undefined : idOf(active)}
+        aria-multiselectable="true"
         tabIndex={0}
         ref={list}
         style={{ blockSize: `${count * ROW_HEIGHT}px` }}
@@ -138,11 +145,11 @@ export function CommitList(props: CommitListProps) {
               id={idOf(row)}
               role="option"
               class="row"
-              aria-selected={row === active}
+              aria-selected={row === active || row === compared}
               aria-posinset={row + 1}
               aria-setsize={isComplete ? count : -1}
               style={{ insetBlockStart: `${row * ROW_HEIGHT}px` }}
-              onClick={() => onSelect(commit?.hash)}
+              onClick={(event) => onSelect(nameOf(commit), gestureOf(event))}
             >
               {commit ? (
                 <CommitRow commit={commit} t={t} dates={dates} />
@@ -172,6 +179,14 @@ export function CommitList(props: CommitListProps) {
 }
 
 const idOf = (row: number) => `commit-${row}`;
+
+const nameOf = (commit: Commit | undefined) => commit?.hash ?? WORKING_TREE;
+
+/** Only two rows can be selected: Shift goes from one to the other, without those between them. */
+function gestureOf({ shiftKey, ctrlKey, metaKey }: MouseEvent): Gesture {
+  if (shiftKey) return 'extend';
+  return ctrlKey || metaKey ? 'toggle' : 'only';
+}
 
 interface CommitRowProps {
   commit: Commit;

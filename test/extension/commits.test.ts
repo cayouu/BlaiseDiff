@@ -107,6 +107,23 @@ suite('Commits', () => {
     assert.equal(page.state.commitFailure, undefined);
   });
 
+  test('tell where two branches diverged, and which one is the base', async () => {
+    const base = () => page.state.branches?.base;
+    await eventually(() => assert.equal(base(), 'refs/remotes/origin/main'));
+    const settings = vscode.workspace.getConfiguration('blaisediff');
+    await settings.update('baseBranch', 'feature/search', vscode.ConfigurationTarget.Global);
+    try {
+      await eventually(() => assert.equal(base(), 'refs/heads/feature/search'));
+    } finally {
+      await settings.update('baseBranch', undefined, vscode.ConfigurationTarget.Global);
+    }
+
+    const [one, other] = [await hashOf('main'), await hashOf('feature/search')];
+    page.ask({ type: 'findFork', repository, one, other });
+    const fork = await hashOf('v1.0');
+    await eventually(() => assert.equal(page.state.fork?.fork, fork));
+  });
+
   test('tell why Git cannot read them', async () => {
     const commit = '1'.repeat(40);
     page.ask({ type: 'inspect', repository, commit });
@@ -139,8 +156,9 @@ suite('Commits', () => {
 
     async function ask(path: string, { pin = false } = {}): Promise<string> {
       const [before, after] = [await hashOf('main~1'), await hashOf('main')];
-      page.ask({ type: 'openDiff', repository, before, after, path, pin });
-      return after.slice(0, 7);
+      const names = { before: undefined, after: after.slice(0, 7) };
+      page.ask({ type: 'openDiff', repository, before, after, path, names, pin });
+      return names.after;
     }
 
     const cart = 'export const cart = [];\n';
@@ -180,6 +198,19 @@ suite('Commits', () => {
       await opens(`total.js (${commit})`, after, after);
       await ask('lib');
       await opens(`lib (${commit})`, `Subproject commit ${library}\n`);
+    });
+
+    test('show the files on the disk, that the user can change', async () => {
+      await project.write('cart.js', 'export const cart = [1];\n');
+      const before = await hashOf('main');
+      const names = { before: 'main', after: 'Working tree' };
+      const compared = { repository, before, after: 'workingTree' };
+      page.ask({ type: 'compare', ...compared });
+      await eventually(() => assert.equal(page.state.files?.files[0]?.path, 'cart.js'));
+      page.ask({ type: 'openDiff', ...compared, path: 'cart.js', names, pin: false });
+      await opens('cart.js (main ↔ Working tree)', after, 'export const cart = [1];\n');
+      const { modified } = neighbour()?.input as vscode.TabInputTextDiff;
+      assert.equal(modified.scheme, 'file');
     });
 
     test('show all that they changed at once', async () => {

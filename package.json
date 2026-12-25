@@ -46,7 +46,18 @@
         "title": "%command.open.title%",
         "category": "BlaiseDiff"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "BlaiseDiff",
+      "properties": {
+        "blaisediff.baseBranch": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "%configuration.baseBranch.description%"
+        }
+      }
+    }
   },
   "scripts": {
     "build": "node scripts/build.ts",

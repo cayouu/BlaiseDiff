@@ -6,7 +6,8 @@ import type {
   HostMessage,
   Repository,
 } from '../../src/protocol.ts';
-import { FEW, hashOf, readHistory } from './commits.ts';
+import type { Comparison } from '../../webview/comparison.ts';
+import { branches, FEW, hashOf, readHistory } from './commits.ts';
 
 const file = (status: FileStatus, path: string, from?: string): FileChange => ({
   path,
@@ -83,6 +84,7 @@ const show = (
     },
   },
   { type: 'draft', repository: 'shop', draft: { text, amend } },
+  { type: 'branches', repository: 'shop', all: branches, base: 'refs/remotes/origin/main' },
   history,
 ];
 
@@ -169,6 +171,10 @@ export const scenarios = {
   'commit of 10,000 files': show(),
   'merge commit': show(),
   'root commit': show(),
+  'two commits': show(),
+  'two branches': show(),
+  'branches with nothing in common': show(),
+  'commit and working tree': show(),
   '100,000 commits': show({}, {}, readHistory(100_000)),
   'commits on their way': show().slice(0, -1),
   'unreadable commits': [
@@ -196,6 +202,22 @@ export const selections: Partial<Record<keyof typeof scenarios, string>> = {
   'commit without changes': hashOf(7),
   'commit of 10,000 files': hashOf(8),
   'root commit': hashOf(9),
+};
+
+/** What is compared when the tab opens, in some of the scenarios. */
+export const comparisons: Partial<Record<keyof typeof scenarios, Comparison>> = {
+  'two commits': { before: hashOf(5), after: hashOf(1), sinceFork: false },
+  'two branches': {
+    before: 'refs/remotes/origin/main',
+    after: 'refs/heads/main',
+    sinceFork: true,
+  },
+  'branches with nothing in common': {
+    before: hashOf(FEW - 1),
+    after: 'refs/heads/feature/export',
+    sinceFork: true,
+  },
+  'commit and working tree': { before: hashOf(3), after: 'workingTree', sinceFork: false },
 };
 
 /** The settings of the bench, in the order of its lists. The first value is the default one. */

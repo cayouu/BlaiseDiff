@@ -7,12 +7,14 @@ interface ToolbarProps {
   all: readonly { id: string; name: string }[];
   repository: Repository;
   isBusy: boolean;
+  /** Compares the current branch. Missing when there is nothing to compare. */
+  onCompare: (() => void) | undefined;
   post: (message: WebviewMessage) => void;
   t: Translate;
 }
 
 /** The repository, its branch, and what goes to the remote or comes from it. */
-export function Toolbar({ all, repository, isBusy, post, t }: ToolbarProps) {
+export function Toolbar({ all, repository, isBusy, onCompare, post, t }: ToolbarProps) {
   const { id, branch, commit, hasRemote, operation, upstream } = repository;
   // Until the user finishes what Git started, there is nothing to push or to pull.
   const isStuck = isBusy || operation !== undefined;
@@ -21,6 +23,9 @@ export function Toolbar({ all, repository, isBusy, post, t }: ToolbarProps) {
     <header class="toolbar">
       <RepositoryName all={all} id={id} onChoose={(chosen) => post(chosen)} t={t} />
       <Head repository={repository} t={t} />
+      <Button title={t('compare.title')} disabled={!onCompare} onPress={() => onCompare?.()}>
+        <Icon name="git-compare" /> {t('compare.name')}
+      </Button>
       <div class="sync">
         <Button
           title={t('fetch.title')}

@@ -25,7 +25,13 @@ describe('parseWebviewMessage', () => {
     { type: 'more', repository: 'shop', from: 500 },
     { type: 'inspect', repository: 'shop', commit: after },
     { type: 'compare', repository: 'shop', after },
-    { type: 'openDiff', repository: 'shop', before, after, path: 'a.txt', pin: true },
+    { type: 'compare', repository: 'shop', before, after: 'workingTree' },
+    { type: 'findFork', repository: 'shop', one: before, other: after },
+    {
+      type: 'openDiff',
+      ...{ repository: 'shop', before, after, path: 'a.txt', pin: true },
+      names: { before: 'main', after: 'feature' },
+    },
     { type: 'openAll', repository: 'shop', before, after, title: 'Fix the total' },
     { type: 'closeProblem' },
   ])('accepts $type', (message) => {
@@ -57,6 +63,8 @@ describe('parseWebviewMessage', () => {
     { type: 'inspect', repository: 'shop', commit: '--output=a.txt' },
     { type: 'inspect', repository: 'shop', commit: `${after}\n--all` },
     { type: 'compare', repository: 'shop', before: 'HEAD~1', after },
+    { type: 'compare', repository: 'shop', before: 'workingTree', after },
+    { type: 'findFork', repository: 'shop', one: 'main', other: after },
     { type: 'openAll', repository: 'shop', before, title: 'Fix the total' },
   ])('refuses %j', (data) => {
     expect(parseWebviewMessage(data)).toBeUndefined();

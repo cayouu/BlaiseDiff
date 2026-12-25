@@ -122,15 +122,28 @@ const isCommitDetails = isShape({
 });
 export type CommitDetails = Checked<typeof isCommitDetails>;
 
-/** A file that differs between two commits. */
+/** A file that differs between two commits, or between a commit and the disk. */
 const isComparedFile = isShape({
   path: isString,
   from: isOptional(isString),
   status: isFileStatus,
-  /** How many lines were added and removed. Missing for a binary file. */
+  /** How many lines were added and removed. Missing for a binary or untracked file. */
   lines: isOptional(isShape({ added: isCount, removed: isCount })),
 });
 export type ComparedFile = Checked<typeof isComparedFile>;
+
+const isBranch = isShape({
+  /** Its full name, such as `refs/heads/main`: a remote branch can have the name of a local one. */
+  ref: isString,
+  name: isString,
+  isRemote: isBoolean,
+  /** The last commit of the branch. */
+  commit: isHash,
+});
+export type Branch = Checked<typeof isBranch>;
+
+/** What stands for the files on the disk, committed or not, instead of a commit. */
+export const WORKING_TREE = 'workingTree';
 
 const isAction = isOneOf(
   'commit',
@@ -178,8 +191,10 @@ export type Draft = Checked<typeof isDraft>;
 
 const repository = isString;
 const paths = isListOf(isString);
-/** Two commits to compare. Without `before`, every file of `after` is new. */
-const comparison = { before: isOptional(isHash), after: isHash };
+/** What to compare. Without `before`, every file of `after` is new. */
+const comparison = { before: isOptional(isHash), after: isEither(isHash, isOneOf(WORKING_TREE)) };
+/** Two commits, to find the one from which they diverged. */
+const forked = { one: isHash, other: isHash };
 
 /** From the extension host to the webview. */
 const hostMessages = {
@@ -198,10 +213,19 @@ const hostMessages = {
     /** Whether the history ends with them. */
     isComplete: isBoolean,
   }),
+  /** Every branch, each time that one of them moves. */
+  branches: isShape({
+    repository,
+    all: isListOf(isBranch),
+    /** The `ref` of the branch that the others are merged into, if there is one. */
+    base: isOptional(isString),
+  }),
   /** Answers `inspect`. */
   details: isShape({ repository, details: isCommitDetails }),
   /** Answers `compare`. */
   files: isShape({ repository, ...comparison, files: isListOf(isComparedFile) }),
+  /** Answers `findFork`. Without `fork`, the two commits have no ancestor in common. */
+  fork: isShape({ repository, ...forked, fork: isOptional(isHash) }),
   /** What Git said when it could not read this commit, or else the history. */
   unreadable: isShape({ repository, commit: isOptional(isHash), reason: isString }),
 };
@@ -232,11 +256,20 @@ const webviewMessages = {
   more: isShape({ repository, from: isCount }),
   /** Asks for what the list does not show of a commit. */
   inspect: isShape({ repository, commit: isHash }),
+  /** Asks for the last ancestor that two commits have in common. */
+  findFork: isShape({ repository, ...forked }),
   /** Asks which files differ. */
   compare: isShape({ repository, ...comparison }),
-  /** Opens the diff of a file between two commits. */
-  openDiff: isShape({ repository, ...comparison, path: isString, pin: isBoolean }),
-  /** Opens the diffs of all the files between two commits, in a single editor. */
+  /** Opens the diff of a file. */
+  openDiff: isShape({
+    repository,
+    ...comparison,
+    path: isString,
+    /** What the user calls the two sides. Without `before`, the title only gives the other one. */
+    names: isShape({ before: isOptional(isString), after: isString }),
+    pin: isBoolean,
+  }),
+  /** Opens the diffs of all the files that differ, in a single editor. */
   openAll: isShape({ repository, ...comparison, title: isString }),
   closeProblem: isShape({}),
   openSourceControl: isShape({}),

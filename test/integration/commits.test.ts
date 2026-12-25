@@ -1,7 +1,21 @@
+import { mkdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { describe, it } from 'vitest';
-import { compare, readDetails } from '../../src/git/commits.ts';
+import { compare, findFork, readDetails } from '../../src/git/commits.ts';
+import type { Difference } from '../../src/core/comparison.ts';
 import { GitObjects } from '../../src/git/objects.ts';
 import { makeRepository, showSignatures } from './temporary.ts';
+
+/** Describes the files on a line each, for instance `modified src/add.js +1 -1`. */
+const describeAll = (differences: readonly Difference[]) =>
+  differences.map(({ file: { status, path, from, lines } }) =>
+    [
+      status,
+      path,
+      ...(from ? ['from', from] : []),
+      ...(lines ? [`+${lines.added}`, `-${lines.removed}`] : []),
+    ].join(' '),
+  );
 
 const never = new AbortController().signal;
 
@@ -64,15 +78,94 @@ describe.concurrent('compare', () => {
     const hash = async (revision: string) => run('rev-parse', revision);
     const differences = await compare(git, before && (await hash(before)), await hash(after));
 
-    const files = differences.map(({ file: { status, path, from, lines } }) =>
-      [
-        status,
-        path,
-        ...(from ? ['from', from] : []),
-        ...(lines ? [`+${lines.added}`, `-${lines.removed}`] : []),
-      ].join(' '),
-    );
-    context.expect(files).toEqual(expected);
+    context.expect(describeAll(differences)).toEqual(expected);
+  });
+});
+
+describe.concurrent('compare with the disk', () => {
+  it('finds what is staged, what is not, and the untracked files', async (context) => {
+    const { directory, git, run } = await makeRepository('linear', context);
+    // Settings of the user that would change what Git says.
+    await run('config', 'diff.external', 'false');
+    await run('config', 'diff.autoRefreshIndex', 'false');
+    await writeFile(join(directory, '.gitignore'), '*.log\n');
+    await writeFile(join(directory, 'debug.log'), 'Ignored\n');
+    await writeFile(join(directory, 'README.md'), '# Calculator\n\nIt adds.\n');
+    await run('add', '.gitignore');
+    await rm(join(directory, 'src/multiply.js'));
+    await run('rm', '--quiet', '--cached', 'src/add.js');
+    await mkdir(join(directory, 'other'));
+    await run('init', '--quiet', 'other');
+
+    const before = await run('rev-parse', 'main~3');
+    const differences = await compare(git, before, 'workingTree');
+    context
+      .expect(describeAll(differences).sort())
+      .toEqual(['added .gitignore +1 -0', 'modified README.md +2 -0', 'untracked src/add.js']);
+    const added = differences.find(({ file }) => file.path === 'src/add.js');
+    context.expect(added?.before?.hash).toBe(await run('rev-parse', 'main~3:src/add.js'));
+    for (const { after } of differences) context.expect(after?.hash).toBeUndefined();
+  });
+
+  it('ignores new dates, and never writes in the index', async (context) => {
+    const { directory, git, run } = await makeRepository('binary', context);
+    await utimes(join(directory, 'README.md'), 1, 1);
+    await utimes(join(directory, 'logo.png'), 1, 1);
+    const index = join(directory, '.git', 'index');
+    await utimes(index, 1000, 1000);
+    const { mtimeMs } = await stat(index);
+    const head = await run('rev-parse', 'HEAD');
+    context.expect(await compare(git, head, 'workingTree')).toEqual([]);
+    context.expect((await stat(index)).mtimeMs).toBe(mtimeMs);
+
+    await writeFile(join(directory, 'logo.png'), 'Another logo\0');
+    const [logo] = await compare(git, head, 'workingTree');
+    context.expect(logo?.file).toMatchObject({ path: 'logo.png', status: 'modified' });
+  });
+
+  it('lists once the files in conflict', async (context) => {
+    const { git, run } = await makeRepository('conflict', context);
+    const head = await run('rev-parse', 'HEAD');
+    await run('merge', 'feature/discount').catch(() => undefined);
+    const differences = await compare(git, head, 'workingTree');
+    context
+      .expect(describeAll(differences).sort())
+      .toEqual(['added notes.txt +1 -0', 'modified price.js +4 -0']);
+    for (const { after } of differences) context.expect(after).toBeDefined();
+  });
+
+  it('knows the commit that a submodule is at', async (context) => {
+    const { git, run } = await makeRepository('linear', context);
+    await run('clone', '--quiet', '.', 'lib');
+    const [old, recent] = [await run('rev-parse', 'main~1'), await run('rev-parse', 'main')];
+    await run('update-index', '--add', '--cacheinfo', `160000,${old},lib`);
+    await run('commit', '--quiet', '--message=Add a library');
+    const head = await run('rev-parse', 'HEAD');
+    const [difference] = await compare(git, head, 'workingTree');
+    context
+      .expect(difference?.before)
+      .toEqual({ path: 'lib', hash: old, isSubmodule: true, mode: '160000' });
+    context
+      .expect(difference?.after)
+      .toEqual({ path: 'lib', hash: recent, isSubmodule: true, mode: '160000' });
+  });
+});
+
+describe.concurrent('findFork', () => {
+  it('finds where two branches diverged', async (context) => {
+    const { git, run } = await makeRepository('merge', context);
+    const hash = async (revision: string) => run('rev-parse', `${revision}^{commit}`);
+    const [main, search] = [await hash('main'), await hash('feature/search')];
+    context.expect(await findFork(git, main, search)).toBe(await hash('v1.0'));
+    context.expect(await findFork(git, main, main)).toBe(main);
+  });
+
+  it('finds nothing between two histories, but tells when Git fails', async (context) => {
+    const { git, run } = await makeRepository('linear', context);
+    const main = await run('rev-parse', 'main');
+    const alone = await run('commit-tree', '-m', 'Alone', 'main^{tree}');
+    context.expect(await findFork(git, main, alone)).toBeUndefined();
+    await context.expect(findFork(git, main, '1'.repeat(40))).rejects.toThrow();
   });
 });
 

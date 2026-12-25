@@ -1,15 +1,17 @@
-/** Reads what `git diff-tree --raw --numstat -z` says of the files that differ. */
+/** Reads what Git says with `--raw --numstat -z` of the files that differ. */
 import type { ComparedFile, FileStatus } from '../protocol.ts';
 
-/** A file as it is in a commit. */
+/** A file as it is in a commit, or on the disk. */
 export interface Version {
   path: string;
-  /** Of its content or, for a submodule, of the commit it is at. */
-  hash: string;
+  /** Of its content or, for a submodule, of the commit it is at. Missing for a file on the disk. */
+  hash: string | undefined;
   isSubmodule: boolean;
+  /** What Git calls its mode: `100755` for a program, for instance. */
+  mode: string;
 }
 
-/** A file that differs between two commits. */
+/** A file that differs between two sides. */
 export interface Difference {
   file: ComparedFile;
   /** Missing when the file is new. */
@@ -64,5 +66,5 @@ export function parseDifferences(output: string): Difference[] {
 }
 
 function readVersion(path: string, mode: string, hash: string): Version | undefined {
-  return mode === NO_FILE ? undefined : { path, hash, isSubmodule: mode === SUBMODULE };
+  return mode === NO_FILE ? undefined : { path, hash, isSubmodule: mode === SUBMODULE, mode };
 }

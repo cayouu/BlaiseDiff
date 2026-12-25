@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { groupLabels, parseCommits, parseDetails, parseRefs } from '../../src/core/history.ts';
+import {
+  groupLabels,
+  parseCommits,
+  parseDefaultBranch,
+  parseDetails,
+  parseRefs,
+} from '../../src/core/history.ts';
 
 const main = '51484941f952d4e37e587852712e5edd61144299';
 const merge = 'd24ab69ef2abb4d0779cd08773cb2d7adc43b018';
@@ -21,11 +27,19 @@ describe('parseRefs', () => {
       ['refs/tags/v1.0', tag, merge, ' ', ''],
     );
     expect(parseRefs(output)).toEqual([
-      { commit: exported, label: { kind: 'branch', name: 'feature/export' } },
-      { commit: main, label: { kind: 'currentBranch', name: 'main' } },
-      { commit: merge, label: { kind: 'remoteBranch', name: 'origin/main' } },
-      { commit: main, label: { kind: 'tag', name: 'light' } },
-      { commit: merge, label: { kind: 'tag', name: 'v1.0' } },
+      {
+        ref: 'refs/heads/feature/export',
+        commit: exported,
+        label: { kind: 'branch', name: 'feature/export' },
+      },
+      { ref: 'refs/heads/main', commit: main, label: { kind: 'currentBranch', name: 'main' } },
+      {
+        ref: 'refs/remotes/origin/main',
+        commit: merge,
+        label: { kind: 'remoteBranch', name: 'origin/main' },
+      },
+      { ref: 'refs/tags/light', commit: main, label: { kind: 'tag', name: 'light' } },
+      { ref: 'refs/tags/v1.0', commit: merge, label: { kind: 'tag', name: 'v1.0' } },
     ]);
   });
 
@@ -34,13 +48,26 @@ describe('parseRefs', () => {
   });
 });
 
+it('finds the default branch of the remote, the one of origin first', () => {
+  const head = (remote: string, branch: string) => [
+    ...[`refs/remotes/${remote}/HEAD`, main, '', ' '],
+    `refs/remotes/${remote}/${branch}`,
+  ];
+  const [fork, origin] = [head('fork', 'main'), head('origin', 'develop')];
+  expect(parseDefaultBranch(lines(fork, origin))).toBe('refs/remotes/origin/develop');
+  expect(parseDefaultBranch(lines(fork))).toBe('refs/remotes/fork/main');
+  expect(
+    parseDefaultBranch(lines(['refs/remotes/origin/main', main, '', ' ', ''])),
+  ).toBeUndefined();
+});
+
 it('puts the labels that matter most first', () => {
   const labels = (['tag', 'remoteBranch', 'branch', 'currentBranch', 'head'] as const).map(
     (kind) => ({ kind, name: kind }),
   );
   const groups = groupLabels([
-    ...labels.map((label) => ({ commit: main, label })),
-    { commit: merge, label: { kind: 'tag', name: 'v1.0' } },
+    ...labels.map((label) => ({ ref: '', commit: main, label })),
+    { ref: '', commit: merge, label: { kind: 'tag', name: 'v1.0' } },
   ]);
   expect(groups.get(main)).toEqual(labels.toReversed());
   expect(groups.get(merge)).toHaveLength(1);
