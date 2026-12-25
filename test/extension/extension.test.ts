@@ -46,6 +46,15 @@ suite('BlaiseDiff', () => {
     page.close();
   });
 
+  test('says nothing more once the user closes the tab', async () => {
+    const page = await Page.open();
+    await eventually(() => assert.ok(page.shown));
+    page.ask({ type: 'ready' });
+    page.close(); // The extension is still reading the repository again.
+    await delay(500);
+    assert.deepEqual(page.late, []);
+  });
+
   test('prefers the repository of the workspace to the first one that VS Code finds', () => {
     const { event } = new vscode.EventEmitter<never>();
     const [submodule, project] = ['/shop/vendor', '/shop'].map((path) => ({

@@ -35,6 +35,7 @@ export class Conversation implements vscode.Disposable {
   #readings = 0;
   /** The draft that the page shows. */
   #draft: Draft | undefined;
+  #isOver = false;
 
   constructor(panel: vscode.WebviewPanel, dependencies: ConversationDependencies) {
     this.#panel = panel;
@@ -47,6 +48,7 @@ export class Conversation implements vscode.Disposable {
   }
 
   dispose(): void {
+    this.#isOver = true;
     this.#subscriptions.dispose();
   }
 
@@ -175,7 +177,8 @@ export class Conversation implements vscode.Disposable {
   }
 
   #send(message: HostMessage): void {
-    void this.#panel.webview.postMessage(message);
+    // The user can close the tab while the extension reads the repository.
+    if (!this.#isOver) void this.#panel.webview.postMessage(message);
   }
 }
 

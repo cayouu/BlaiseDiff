@@ -64,6 +64,9 @@ export class Page {
   readonly #received: Received = {};
   readonly #asked = new vscode.EventEmitter<WebviewMessage>();
   readonly #closed = new vscode.EventEmitter<void>();
+  #isClosed = false;
+  /** What the extension said after the tab closed: VS Code refuses it. */
+  readonly late: unknown[] = [];
 
   static async open(): Promise<Page> {
     const page = new Page();
@@ -77,6 +80,7 @@ export class Page {
         asWebviewUri: (uri: vscode.Uri) => uri,
         onDidReceiveMessage: page.#asked.event,
         postMessage(data: unknown) {
+          if (page.#isClosed) page.late.push(data);
           const message = parseHostMessage(JSON.parse(JSON.stringify(data)));
           if (!message) throw new Error(`Invalid message: ${JSON.stringify(data)}`);
           Object.assign(page.#received, { [message.type]: message });
@@ -95,6 +99,7 @@ export class Page {
   }
 
   close(): void {
+    this.#isClosed = true;
     this.#closed.fire();
   }
 
