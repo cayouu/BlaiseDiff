@@ -19,6 +19,7 @@ import {
   type Draft,
   type GroupName,
   type HostMessage,
+  type Search,
   type WebviewMessage,
 } from '../protocol.ts';
 import { findNeighbour, openChange, openDifference, openDifferences } from './diff.ts';
@@ -55,6 +56,8 @@ export class Conversation implements vscode.Disposable {
   #draft: Draft | undefined;
   /** The one that the page shows. */
   #history: ShownHistory | undefined;
+  /** What to look for in a repository, once the page shows it. */
+  #sought: { id: string; search: Search } | undefined;
   /** The last question of each type about a commit. */
   readonly #questions = new Map<string, AbortController>();
   /** The last files that the page received: the user then opens them. */
@@ -70,6 +73,7 @@ export class Conversation implements vscode.Disposable {
       dependencies.queue.onDidChange(() => this.#sendActivity()),
       vscode.workspace.onDidChangeConfiguration((change) => {
         if (change.affectsConfiguration('blaisediff.baseBranch')) this.#sendBranches();
+        if (change.affectsConfiguration('blaisediff.detailsPosition')) this.#sendSettings();
       }),
     );
   }
@@ -78,6 +82,20 @@ export class Conversation implements vscode.Disposable {
     this.#isOver = true;
     this.#subscriptions.dispose();
     for (const question of this.#questions.values()) question.abort();
+  }
+
+  /** Shows the commits that changed a file or a folder of a repository, and only them. */
+  showHistoryOf(repository: GitRepository, path: string): void {
+    const id = idOf(repository);
+    const search = { text: '', author: undefined, path };
+    if (this.#history?.id === id) {
+      this.#history.commits.search(search);
+      this.#send({ type: 'reading', repository: id });
+      this.#refreshHistory(repository);
+    } else {
+      this.#sought = { id, search };
+      this.#dependencies.repositories.show(id);
+    }
   }
 
   #receive(data: unknown): void {
@@ -103,6 +121,7 @@ export class Conversation implements vscode.Disposable {
         // The page is new: VS Code discards it while the tab is hidden.
         this.#draft = undefined;
         this.#history?.commits.forget();
+        this.#sendSettings();
         void this.#update();
         this.#sendActivity();
         break;
@@ -178,7 +197,33 @@ export class Conversation implements vscode.Disposable {
         this.#history.commits.show(message.branch);
         // At once, for the page not to show the previous choice while Git reads the commits.
         this.#sendBranches();
+        this.#send({ type: 'reading', repository: id });
         this.#refreshHistory(repository);
+        break;
+      case 'search':
+        if (this.#history?.id !== id) break;
+        this.#history.commits.search(message);
+        this.#send({ type: 'reading', repository: id });
+        this.#refreshHistory(repository);
+        break;
+      case 'checkout': {
+        const git = repositories.gitIn(repository);
+        await queue.add(id, 'checkout', () => actions.checkout(repository, git, message.commit, t));
+        break;
+      }
+      case 'createBranch': {
+        const git = repositories.gitIn(repository);
+        await queue.add(id, 'createBranch', () =>
+          actions.createBranch(repository, git, message.commit, t),
+        );
+        break;
+      }
+      case 'copy':
+        await vscode.env.clipboard.writeText(message.commit);
+        vscode.window.setStatusBarMessage(
+          t('copy.done', { commit: message.commit.slice(0, 7) }),
+          3000,
+        );
         break;
       case 'inspect':
         await this.#answerLast(message.type, id, message.commit, async (signal) => {
@@ -285,6 +330,8 @@ export class Conversation implements vscode.Disposable {
     if (this.#history?.id !== id) {
       const git = this.#dependencies.repositories.gitIn(repository);
       this.#history = { id, commits: new History(git) };
+      if (this.#sought?.id === id) this.#history.commits.search(this.#sought.search);
+      this.#sought = undefined;
     }
     const head = repository.state.HEAD?.commit;
     void this.#sendHistory(this.#history, this.#history.commits.refresh(head));
@@ -312,6 +359,12 @@ export class Conversation implements vscode.Disposable {
     const settings = vscode.workspace.getConfiguration('blaisediff', repository.rootUri);
     const base = findBase(all, settings.get('baseBranch', ''), commits.defaultBranch);
     this.#send({ type: 'branches', repository: id, all, base, shown: commits.shown });
+  }
+
+  #sendSettings(): void {
+    const settings = vscode.workspace.getConfiguration('blaisediff');
+    const details = settings.get('detailsPosition') === 'below' ? 'below' : 'beside';
+    this.#send({ type: 'settings', settings: { details } });
   }
 
   #sendFailure(repository: string, commit: string | undefined, error: unknown): void {

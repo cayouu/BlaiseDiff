@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import type { Locale } from '../core/i18n.ts';
+import { pathIn } from '../git/changes.ts';
 import type { Problem } from '../protocol.ts';
 import { Conversation, type ConversationDependencies } from './conversation.ts';
 import { renderHtml } from './html.ts';
@@ -20,6 +21,7 @@ export class MainPanel implements vscode.Disposable, vscode.WebviewPanelSerializ
   readonly #assets: vscode.Uri;
   readonly #failures: vscode.Disposable;
   #panel: vscode.WebviewPanel | undefined;
+  #conversation: Conversation | undefined;
 
   constructor(dependencies: Dependencies) {
     this.#dependencies = dependencies;
@@ -36,6 +38,18 @@ export class MainPanel implements vscode.Disposable, vscode.WebviewPanelSerializ
     this.#attach(
       vscode.window.createWebviewPanel(MainPanel.viewType, TITLE, vscode.ViewColumn.Active),
     );
+  }
+
+  /** Opens the tab on the commits that changed a file or a folder, and only on them. */
+  showFileHistory(file: vscode.Uri | undefined): void {
+    const { repositories, t } = this.#dependencies;
+    const repository = file && repositories.findFor(file);
+    if (!repository) {
+      void vscode.window.showInformationMessage(t('fileHistory.none'));
+      return;
+    }
+    this.open();
+    this.#conversation?.showHistoryOf(repository, pathIn(repository, file));
   }
 
   /** Called by VS Code to bring the tab back after the window reloads. */
@@ -61,9 +75,11 @@ export class MainPanel implements vscode.Disposable, vscode.WebviewPanelSerializ
 
     this.#panel = panel;
     const conversation = new Conversation(panel, this.#dependencies);
+    this.#conversation = conversation;
     panel.onDidDispose(() => {
       conversation.dispose();
       this.#panel = undefined;
+      this.#conversation = undefined;
     });
 
     panel.iconPath = new vscode.ThemeIcon('git-commit');

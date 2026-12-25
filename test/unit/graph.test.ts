@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extendGraph, startGraph, type Graph } from '../../src/core/graph.ts';
+import { extendGraph, scatter, startGraph, type Graph } from '../../src/core/graph.ts';
 import type { Commit } from '../../src/protocol.ts';
 
 /** A commit and its parents, by their names. */
@@ -151,5 +151,14 @@ describe('the commits of the next page', () => {
     const { rows } = place(undefined, 'd:c', 'c:b', 'b:a', 'a');
     expect(rows[3]?.above).toBe(rows[2]?.above);
     expect(rows[3]?.to).toBe(rows[2]?.to);
+  });
+
+  it('has no line between commits that do not follow each other', () => {
+    const graph = scatter(3);
+    // The uncommitted changes, then each commit alone in the first lane.
+    expect(graph.rows).toHaveLength(4);
+    expect(draw(graph)).toEqual(['0|||', '0|||', '0|||']);
+    expect(graph).toMatchObject({ width: 1, lanes: [], head: undefined });
+    expect(graph.rows[0]).toMatchObject({ lane: 0, to: [], isUncommitted: false });
   });
 });

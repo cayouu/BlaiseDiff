@@ -1,5 +1,5 @@
-import { extendGraph, startGraph, type Graph } from '../src/core/graph.ts';
-import type { Action, HostMessage, Problem, Repositories } from '../src/protocol.ts';
+import { extendGraph, scatter, startGraph, type Graph } from '../src/core/graph.ts';
+import type { Action, HostMessage, Problem, Repositories, Settings } from '../src/protocol.ts';
 
 /** What a message says, without its type. */
 type Content<Type extends HostMessage['type']> = Omit<Extract<HostMessage, { type: Type }>, 'type'>;
@@ -7,11 +7,14 @@ type Content<Type extends HostMessage['type']> = Omit<Extract<HostMessage, { typ
 /** What the extension sent. */
 export interface State {
   repositories: Repositories;
+  settings: Settings;
   draft: Content<'draft'>;
   action: Action | undefined;
   problem: Problem | undefined;
   /** All the commits received so far, and where the graph draws them. */
   history: (Omit<Content<'history'>, 'from' | 'head'> & { graph: Graph }) | undefined;
+  /** The repository whose history Git reads again, for other commits than those of `history`. */
+  reading: Content<'reading'> | undefined;
   /** Why there is no other commit. */
   historyFailure: Content<'unreadable'> | undefined;
   branches: Content<'branches'> | undefined;
@@ -27,10 +30,12 @@ export interface State {
 
 export const initialState: State = {
   repositories: { status: 'loading' },
+  settings: { details: 'beside' },
   draft: { repository: '', draft: { text: '', amend: false } },
   action: undefined,
   problem: undefined,
   history: undefined,
+  reading: undefined,
   historyFailure: undefined,
   branches: undefined,
   fork: undefined,
@@ -43,6 +48,10 @@ export function receive(state: State, message: HostMessage): State {
   switch (message.type) {
     case 'repositories':
       return { ...state, repositories: message.repositories };
+    case 'settings':
+      return { ...state, settings: message.settings };
+    case 'reading':
+      return { ...state, reading: message };
     case 'draft':
       return { ...state, draft: message };
     case 'activity':
@@ -50,18 +59,23 @@ export function receive(state: State, message: HostMessage): State {
     case 'problem':
       return { ...state, problem: message.problem };
     case 'history': {
-      const { repository, from, commits, isComplete, head } = message;
+      const { repository, from, commits, isComplete, head, search } = message;
       const known = from > 0 ? about(repository, state.history) : undefined;
       // These commits follow others that are no longer there.
       if (from !== (known?.commits.length ?? 0)) return state;
+      const all = known ? [...known.commits, ...commits] : commits;
       const history = {
         repository,
-        commits: known ? [...known.commits, ...commits] : commits,
+        commits: all,
         isComplete,
-        // The graph goes on from where the previous commits left it.
-        graph: extendGraph(known?.graph ?? startGraph(head), commits),
+        search,
+        graph: search
+          ? scatter(all.length)
+          : // The graph goes on from where the previous commits left it.
+            extendGraph(known?.graph ?? startGraph(head), commits),
       };
-      return { ...state, history, historyFailure: undefined };
+      const reading = from === 0 ? undefined : state.reading;
+      return { ...state, history, reading, historyFailure: undefined };
     }
     case 'branches':
       return { ...state, branches: message };
@@ -73,7 +87,7 @@ export function receive(state: State, message: HostMessage): State {
       return { ...state, files: message };
     case 'unreadable':
       return message.commit === undefined
-        ? { ...state, historyFailure: message }
+        ? { ...state, reading: undefined, historyFailure: message }
         : { ...state, commitFailure: message };
   }
 }

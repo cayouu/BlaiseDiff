@@ -4,6 +4,7 @@ import type { Translate } from '../src/core/i18n.ts';
 import { WORKING_TREE, type Commit } from '../src/protocol.ts';
 import type { Dates } from './dates.ts';
 import { GraphCell } from './graph.tsx';
+import { isCopy } from './keyboard.ts';
 import { Labels } from './labels.tsx';
 import type { Gesture } from './selection.ts';
 
@@ -28,6 +29,8 @@ interface CommitListProps {
   graph: Graph | undefined;
   /** Whether no other commit follows. */
   isComplete: boolean;
+  /** Whether the list only has the commits that the user looks for. */
+  isFiltered: boolean;
   /** What Git said if it could not read the commits. */
   failure: string | undefined;
   /** The selected commit, or `WORKING_TREE` for the uncommitted changes. */
@@ -44,6 +47,8 @@ interface CommitListProps {
   onSelect: (row: string, gesture: Gesture) => void;
   /** When the user presses Enter, to go on with what the selected row shows beside the list. */
   onOpen: () => void;
+  /** When the user copies the selected commit. */
+  onCopy: (commit: string) => void;
   /** When the user stops scrolling, with this commit at the top. */
   onScroll: (top: string | undefined) => void;
   /** Asks for the commits that follow the first `from` ones. */
@@ -54,8 +59,9 @@ interface CommitListProps {
 
 /** The uncommitted changes, then the commits. Only the rows in sight are drawn. */
 export function CommitList(props: CommitListProps) {
-  const { uncommitted, commits = [], isComplete, failure, selected, active, compared } = props;
-  const { graph = noGraph, isSought, onSelect, onOpen, onScroll, onMore, t, dates } = props;
+  const { uncommitted, commits = [], isComplete, isFiltered, failure } = props;
+  const { selected, active, compared } = props;
+  const { graph = noGraph, isSought, onSelect, onOpen, onCopy, onScroll, onMore, t, dates } = props;
   const pane = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const windowHeight = useWindowHeight();
@@ -110,6 +116,11 @@ export function CommitList(props: CommitListProps) {
   });
 
   const onKeyDown = (event: KeyboardEvent) => {
+    const current = active === undefined ? undefined : commits[active - 1];
+    if (isCopy(event) && current) {
+      event.preventDefault();
+      onCopy(current.hash);
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -135,7 +146,7 @@ export function CommitList(props: CommitListProps) {
 
   return (
     <div
-      class="history"
+      class="commits"
       ref={pane}
       onScroll={followScroll}
       onScrollEnd={() => onScroll(top.current)}
@@ -159,7 +170,10 @@ export function CommitList(props: CommitListProps) {
               id={idOf(row)}
               role="option"
               class="row"
-              aria-description={commit && drawn && describe(commit, drawn, t)}
+              // What the user looks for has no graph.
+              aria-description={
+                commit && drawn && !isFiltered ? describe(commit, drawn, t) : undefined
+              }
               aria-selected={row === active || row === compared}
               aria-posinset={row + 1}
               aria-setsize={isComplete ? count : -1}
@@ -183,6 +197,7 @@ export function CommitList(props: CommitListProps) {
           {t('history.loading')}
         </p>
       )}
+      {isFiltered && isComplete && commits.length === 0 && <p role="status">{t('search.none')}</p>}
       {failure !== undefined && (
         <div role="alert">
           <p>{t('history.unreadable')}</p>

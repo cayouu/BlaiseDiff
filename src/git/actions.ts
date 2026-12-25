@@ -1,10 +1,12 @@
 /** What the user can do to a repository from the tab, with the questions that it raises. */
 import { basename } from 'node:path';
 import * as vscode from 'vscode';
+import { parseRefs, REF_FORMAT, type Ref } from '../core/history.ts';
 import type { Translate } from '../core/i18n.ts';
 import type { Draft } from '../protocol.ts';
 import { GitStatus, type GitChange, type GitRepository } from './gitExtension.ts';
 import { areDivergent, hasConflicts } from './problems.ts';
+import type { Git } from './run.ts';
 
 type Changes = readonly GitChange[];
 
@@ -95,6 +97,109 @@ export async function publish(repository: GitRepository, t: Translate): Promise<
           )
           .then((picked) => picked?.label);
   if (remote !== undefined) await repository.push(remote, HEAD.name, true);
+}
+
+/** What a checkout can move HEAD to. */
+interface Target extends vscode.QuickPickItem {
+  go: () => Promise<void>;
+}
+
+/**
+ * Moves HEAD to a branch that is on a commit, or else to the commit itself, which detaches HEAD.
+ * A remote branch gets a local one that follows it. Asks when there are several choices.
+ */
+export async function checkout(
+  repository: GitRepository,
+  git: Git,
+  commit: string,
+  t: Translate,
+): Promise<void> {
+  const refs = await readBranches(git);
+  const local = new Set(refs.filter(isLocal).map(({ label }) => label.name));
+  const remotes = repository.state.remotes.map(({ name }) => `${name}/`);
+  const branches: Target[] = [];
+  for (const { label, commit: last } of refs) {
+    const { kind, name } = label;
+    if (last !== commit) continue;
+    if (kind === 'branch') {
+      branches.push({
+        label: name,
+        description: t('checkout.branch'),
+        go: () => repository.checkout(name),
+      });
+    }
+    const remote = remotes.find((start) => name.startsWith(start));
+    const short = name.slice(remote?.length);
+    // A local branch of this name is somewhere else: the user can go to it from its own commit.
+    if (kind !== 'remoteBranch' || remote === undefined || local.has(short)) continue;
+    branches.push({
+      label: short,
+      description: t('checkout.tracking', { upstream: name }),
+      async go() {
+        await repository.createBranch(short, true, commit);
+        await repository.setBranchUpstream(short, name);
+      },
+    });
+  }
+
+  const { HEAD } = repository.state;
+  const isThere = HEAD?.commit === commit;
+  const detached: Target = {
+    label: t('checkout.commit', { commit: shorten(commit) }),
+    description: t('checkout.detached'),
+    go: () => repository.checkout(commit),
+  };
+  const [only] = branches;
+  if (only && branches.length === 1) {
+    await only.go();
+  } else if (only) {
+    const targets = isThere ? branches : [...branches, detached];
+    const chosen = await vscode.window.showQuickPick(targets, {
+      placeHolder: t('checkout.question'),
+    });
+    await chosen?.go();
+  } else if (!isThere) {
+    const question = t('checkout.detachedQuestion', { commit: shorten(commit) });
+    const answer = await ask(question, t('checkout.detachedDetail'), t('checkout.confirm'));
+    if (answer !== undefined) await detached.go();
+  } else {
+    // The branches that are there are the current one, or follow a local one that is elsewhere.
+    void vscode.window.showInformationMessage(t('checkout.current'));
+  }
+}
+
+/** Creates a branch on a commit, with the name that the user gives, and moves HEAD to it. */
+export async function createBranch(
+  repository: GitRepository,
+  git: Git,
+  commit: string,
+  t: Translate,
+): Promise<void> {
+  const taken = new Set((await readBranches(git)).filter(isLocal).map(({ label }) => label.name));
+  // Like VS Code: Git refuses the spaces.
+  const clean = (typed: string) => typed.trim().replace(/\s+/g, '-');
+  const typed = await vscode.window.showInputBox({
+    prompt: t('branch.prompt', { commit: shorten(commit) }),
+    placeHolder: t('branch.placeholder'),
+    validateInput(value) {
+      const name = clean(value);
+      if (taken.has(name)) return t('branch.taken', { name });
+      if (name === value) return undefined;
+      const severity = vscode.InputBoxValidationSeverity.Info;
+      return { message: t('branch.cleaned', { name }), severity };
+    },
+  });
+  const name = clean(typed ?? '');
+  if (name !== '') await repository.createBranch(name, true, commit);
+}
+
+const shorten = (hash: string) => hash.slice(0, 7);
+
+const isLocal = ({ label: { kind } }: Ref) => kind === 'branch' || kind === 'currentBranch';
+
+async function readBranches(git: Git): Promise<Ref[]> {
+  const folders = ['refs/heads', 'refs/remotes'];
+  return parseRefs(String(await git(['for-each-ref', `--format=${REF_FORMAT}`, ...folders])));
 }
 
 const pathsOf = (changes: Changes) => changes.map(({ uri }) => uri.fsPath);

@@ -26,6 +26,7 @@
   --vscode-checkbox-border: #707070;
   --vscode-checkbox-foreground: #8c8c8c;
   --vscode-contrastActiveBorder: initial;
+  --vscode-contrastBorder: initial;
   --vscode-descriptionForeground: #8c8c8c;
   --vscode-dropdown-background: #191a1b;
   --vscode-dropdown-border: #333536;
@@ -84,6 +85,7 @@
   --vscode-checkbox-border: #868686;
   --vscode-checkbox-foreground: #606060;
   --vscode-contrastActiveBorder: initial;
+  --vscode-contrastBorder: initial;
   --vscode-descriptionForeground: #606060;
   --vscode-dropdown-background: #ffffff;
   --vscode-dropdown-border: #d8d8d8;
@@ -142,6 +144,7 @@
   --vscode-checkbox-border: #6fc3df;
   --vscode-checkbox-foreground: #ffffff;
   --vscode-contrastActiveBorder: #f38518;
+  --vscode-contrastBorder: #6fc3df;
   --vscode-descriptionForeground: rgba(255, 255, 255, 0.7);
   --vscode-dropdown-background: #000000;
   --vscode-dropdown-border: #6fc3df;
@@ -200,6 +203,7 @@
   --vscode-checkbox-border: #0f4a85;
   --vscode-checkbox-foreground: #292929;
   --vscode-contrastActiveBorder: #006bbd;
+  --vscode-contrastBorder: #0f4a85;
   --vscode-descriptionForeground: rgba(41, 41, 41, 0.7);
   --vscode-dropdown-background: #ffffff;
   --vscode-dropdown-border: #0f4a85;

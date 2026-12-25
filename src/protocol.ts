@@ -145,8 +145,29 @@ export type Branch = Checked<typeof isBranch>;
 /** What stands for the files on the disk, committed or not, instead of a commit. */
 export const WORKING_TREE = 'workingTree';
 
+/** What the user looks for among the commits. Each part leaves out those that do not match it. */
+const search = {
+  /** Words of the message or of the name of the author, or the start of the hash. */
+  text: isString,
+  /** The name of the only author. */
+  author: isOptional(isString),
+  /** The only file or folder that the commits changed, relative to the repository, with `/`. */
+  path: isOptional(isString),
+};
+const isSearch = isShape(search);
+export type Search = Checked<typeof isSearch>;
+
+/** How the user wants the tab. */
+const isSettings = isShape({
+  /** Where the tab shows what the selected row is about: beside the commits, or below them. */
+  details: isOneOf('beside', 'below'),
+});
+export type Settings = Checked<typeof isSettings>;
+
 const isAction = isOneOf(
+  'checkout',
   'commit',
+  'createBranch',
   'discard',
   'fetch',
   'publish',
@@ -199,12 +220,15 @@ const forked = { one: isHash, other: isHash };
 /** From the extension host to the webview. */
 const hostMessages = {
   repositories: isShape({ repositories: isRepositories }),
+  settings: isShape({ settings: isSettings }),
   /** Sent when something else than the tab changed it. */
   draft: isShape({ repository, draft: isDraft }),
   /** The action being done, if any. */
   activity: isShape({ action: isOptional(isAction) }),
   /** Why the last action failed, if it did. */
   problem: isShape({ problem: isOptional(isProblem) }),
+  /** Git reads the history again, for other commits than those that the page has. */
+  reading: isShape({ repository }),
   /** Commits that follow the first `from` ones: with 0, the history starts over. */
   history: isShape({
     repository,
@@ -214,6 +238,8 @@ const hostMessages = {
     isComplete: isBoolean,
     /** The current commit, if the history has it: the uncommitted changes lead to it. */
     head: isOptional(isHash),
+    /** What the user looked for. Missing when the history has every commit of its branches. */
+    search: isOptional(isSearch),
   }),
   /** Every branch, each time that one of them moves. */
   branches: isShape({
@@ -260,6 +286,14 @@ const webviewMessages = {
   more: isShape({ repository, from: isCount }),
   /** Asks for the commits of a single branch, by its `ref`, or for those of all of them. */
   filter: isShape({ repository, branch: isOptional(isString) }),
+  /** Asks for the only commits that the user looks for. */
+  search: isShape({ repository, ...search }),
+  /** Moves HEAD to a commit, or to a branch that is on it. */
+  checkout: isShape({ repository, commit: isHash }),
+  /** Creates a branch on a commit: the extension asks for its name. */
+  createBranch: isShape({ repository, commit: isHash }),
+  /** Copies the hash of a commit to the clipboard. */
+  copy: isShape({ repository, commit: isHash }),
   /** Asks for what the list does not show of a commit. */
   inspect: isShape({ repository, commit: isHash }),
   /** Asks for the last ancestor that two commits have in common. */

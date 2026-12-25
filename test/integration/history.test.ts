@@ -1,5 +1,6 @@
 import { describe, it } from 'vitest';
 import { History } from '../../src/git/history.ts';
+import type { Search } from '../../src/protocol.ts';
 import { git } from '../fixtures/repositories.ts';
 import { makeRepository, showSignatures } from './temporary.ts';
 
@@ -107,6 +108,160 @@ describe.concurrent('the history', () => {
     context.expect(page?.commits).toHaveLength(6);
     context.expect(page?.commits[0]?.subject).toBe('Fix the total');
     context.expect(history.shown).toBeUndefined();
+  });
+
+  it('only has the commits that the user looks for, without their order in the graph', async (context) => {
+    const { git: read } = await makeRepository('merge', context);
+    const history = new History(read);
+    const find = async (search: Partial<Search>) => {
+      history.search({ text: '', author: undefined, path: undefined, ...search });
+      const page = await history.refresh(main);
+      return page?.commits.map(({ subject }) => subject);
+    };
+
+    // In the subject, with any case.
+    context.expect(await find({ text: 'TOTAL' })).toEqual(['Fix the total', 'Compute the total']);
+    // In the name of the author, and every word.
+    context.expect(await find({ text: 'luc' })).toEqual(['Add the search', 'Add the export']);
+    context.expect(await find({ text: 'luc export' })).toEqual(['Add the export']);
+    // The start of a hash.
+    context.expect(await find({ text: main.slice(0, 7) })).toEqual(['Fix the total']);
+    context.expect(await find({ text: 'nothing like this' })).toEqual([]);
+    // The commits of an author.
+    context.expect(await find({ author: 'Luc' })).toEqual(['Add the search', 'Add the export']);
+    context.expect(await find({ author: 'Luc', text: 'search' })).toEqual(['Add the search']);
+    // Those that changed a file: the merge brings nothing of its own.
+    context
+      .expect(await find({ path: 'cart.js' }))
+      .toEqual(['Fix the total', 'Compute the total', 'Add the cart']);
+    context.expect(await find({ path: 'cart.js', text: 'fix' })).toEqual(['Fix the total']);
+    context.expect(await find({ path: 'unknown.js' })).toEqual([]);
+
+    // The page knows what it has the commits of.
+    history.search({ text: 'total', author: undefined, path: undefined });
+    context.expect(await history.refresh(main)).toMatchObject({
+      isComplete: true,
+      search: { text: 'total', author: undefined, path: undefined },
+    });
+    history.search(undefined);
+    const all = await history.refresh(main);
+    context.expect(all?.commits).toHaveLength(7);
+    context.expect(all?.search).toBeUndefined();
+  });
+
+  it('looks for words in the whole message of the commits', async (context) => {
+    const { git: read, run } = await makeRepository('linear', context);
+    const history = new History(read);
+    history.search({ text: 'subtraction first user', author: undefined, path: undefined });
+    const page = await history.refresh(await run('rev-parse', 'main'));
+    context.expect(page?.commits.map(({ subject }) => subject)).toEqual(['Fix the addition']);
+  });
+
+  it('follows a file under its old names', async (context) => {
+    const { git: read, run } = await makeRepository('rename', context);
+    const history = new History(read);
+    const head = await run('rev-parse', 'main');
+    const find = async (path: string) => {
+      history.search({ text: '', author: undefined, path });
+      return (await history.refresh(head))?.commits.map(({ subject }) => subject);
+    };
+    const all = ['Rename and change the notes', 'Move the notes', 'Start the project'];
+    context.expect(await find('docs/été 2026.txt')).toEqual(all);
+    // A name that the file no longer has only gives the commits where it had it.
+    context.expect(await find('notes.txt')).toEqual(all.slice(1));
+    // A folder, and names that Git would read as something else.
+    context.expect(await find('docs')).toEqual(all.slice(0, 2));
+    context.expect(await find('*.txt')).toEqual([]);
+    context.expect(await find(':(glob)**')).toEqual([]);
+    context.expect(await find('--all')).toEqual([]);
+
+    // A file of the index whose name would make the path a revision, if Git had to guess.
+    const blob = await run('rev-parse', 'main~2:notes.txt');
+    await run('update-index', '--add', '--cacheinfo', `100644,${blob},(literal)notes.txt`);
+    context.expect(await find('notes.txt')).toEqual(all.slice(1));
+  });
+
+  it('gives the commits that the user looks for page after page', async (context) => {
+    const { git: read, run } = await makeRepository('large', context);
+    const history = new History(read);
+    const head = await run('rev-parse', 'main');
+    // One commit out of ten: Git has to list many to find a page of them.
+    history.search({ text: '', author: undefined, path: 'src/file7.txt' });
+    const first = await history.refresh(head);
+    context.expect(first?.commits).toHaveLength(200);
+    context.expect(first?.isComplete).toBe(true);
+
+    // Every commit whose number has a 1: 3,439 of them, the most recent ones first.
+    history.search({ text: 'commit 1', author: undefined, path: undefined });
+    const subjects: string[] = [];
+    let page = await history.refresh(head);
+    const sizes: number[] = [];
+    while (page) {
+      sizes.push(page.commits.length);
+      subjects.push(...page.commits.map(({ subject }) => subject));
+      if (page.isComplete) break;
+      page = await history.readMore(page.from + page.commits.length);
+    }
+    context.expect(sizes).toEqual([500, 500, 1000, 1439]);
+    context.expect(new Set(subjects).size).toBe(3439);
+    context.expect(subjects.slice(0, 2)).toEqual(['Commit 9991', 'Commit 9981']);
+    context.expect(subjects.slice(-2)).toEqual(['Commit 10', 'Commit 1']);
+
+    // When a branch moves, as many commits come again, with the new one that matches.
+    const next = await run('commit-tree', 'main^{tree}', '-p', 'main', '-m', 'Undo the commit 1');
+    await run('update-ref', 'refs/heads/next', next);
+    const again = await history.refresh(head);
+    context.expect(again).toMatchObject({ from: 0, commits: { length: 3439 }, isComplete: false });
+    context.expect(again?.commits.map(({ hash }) => hash)).toContain(next);
+    context
+      .expect(await history.readMore(3439))
+      .toMatchObject({ commits: [{ subject: 'Commit 1' }], isComplete: true });
+  });
+
+  it('stops looking for what the user no longer wants', async (context) => {
+    const { git: read, run } = await makeRepository('large', context);
+    const signals: (AbortSignal | undefined)[] = [];
+    /** What happens while Git lists the commits. */
+    let meanwhile: (() => void) | undefined;
+    const history = new History((args, options) => {
+      if (args.includes('log')) {
+        signals.push(options?.signal);
+        meanwhile?.();
+        meanwhile = undefined;
+      }
+      return read(args, options);
+    });
+    const head = await run('rev-parse', 'main');
+    const look = (text: string) => history.search({ text, author: undefined, path: undefined });
+    const subjectsOf = (page: Awaited<ReturnType<History['refresh']>>) =>
+      page?.commits.map(({ subject }) => subject);
+    await history.refresh(head);
+
+    // The user types again while Git reads: Git stops, and only the last answer comes.
+    let wanted: ReturnType<History['refresh']> | undefined;
+    look('commit 4321');
+    meanwhile = () => {
+      look('commit 1234');
+      wanted = history.refresh(head);
+    };
+    context.expect(await history.refresh(head)).toBeUndefined();
+    context.expect(subjectsOf(await wanted)).toEqual(['Commit 1234']);
+    // Git lists the commits once before the search, once for what is no longer wanted, then
+    // more and more of them at a time, since a single one matches.
+    const [before, stale, ...others] = signals.map((signal) => signal?.aborted);
+    context.expect([before, stale]).toEqual([false, true]);
+    context.expect(others).toEqual([false, false, false, false, false]);
+
+    // The user types again before Git starts: a single answer too.
+    look('commit 4321');
+    const first = history.refresh(head);
+    look('commit 2345');
+    const second = history.refresh(head);
+    context.expect(subjectsOf(await first)).toEqual(['Commit 2345']);
+    context.expect(await second).toBeUndefined();
+    // The next commits follow those that the user now has.
+    context.expect(await history.readMore(500)).toBeUndefined();
+    context.expect(await history.readMore(1)).toMatchObject({ commits: [], isComplete: true });
   });
 
   it('comes page after page', async (context) => {

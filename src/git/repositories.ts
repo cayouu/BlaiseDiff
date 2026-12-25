@@ -42,6 +42,11 @@ export class GitRepositories implements vscode.Disposable {
     return this.#api?.repositories.find((repository) => idOf(repository) === id);
   }
 
+  /** The repository that a file or a folder is in, if it is open. */
+  findFor(file: vscode.Uri): GitRepository | undefined {
+    return this.#api?.getRepository(file) ?? undefined;
+  }
+
   /** Waits for VS Code to open this repository, if it is still looking for them. */
   async whenFound(id: string): Promise<GitRepository | undefined> {
     while (!this.find(id) && this.#api?.state === 'uninitialized') {

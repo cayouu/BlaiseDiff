@@ -37,7 +37,7 @@ export async function eventually(check: () => void | Promise<void>): Promise<voi
   }
 }
 
-const { showWarningMessage } = vscode.window;
+const { showWarningMessage, showInformationMessage, showQuickPick, showInputBox } = vscode.window;
 
 /** Answers the questions of the extension in place of the user. Returns those that it asks. */
 export function answerWith(...answers: (string | undefined)[]): string[] {
@@ -51,8 +51,58 @@ export function answerWith(...answers: (string | undefined)[]): string[] {
   return questions;
 }
 
+/**
+ * Chooses in the lists of the extension in place of the user, by the name of a choice. Returns
+ * what each list offers, as `name: description`.
+ */
+export function chooseWith(...names: (string | undefined)[]): string[][] {
+  const lists: string[][] = [];
+  Object.assign(vscode.window, {
+    showQuickPick(choices: readonly vscode.QuickPickItem[]) {
+      lists.push(choices.map(({ label, description = '' }) => `${label}: ${description}`));
+      const name = names.shift();
+      return Promise.resolve(choices.find(({ label }) => label === name));
+    },
+  });
+  return lists;
+}
+
+/**
+ * Types in the input boxes of the extension in place of the user. Returns what each box says of
+ * the text that it receives: nothing when it accepts it as it is.
+ */
+export function typeWith(...texts: (string | undefined)[]): string[] {
+  const remarks: string[] = [];
+  Object.assign(vscode.window, {
+    async showInputBox(options: vscode.InputBoxOptions = {}) {
+      const text = texts.shift();
+      const remark = text === undefined ? undefined : await options.validateInput?.(text);
+      remarks.push(typeof remark === 'object' && remark ? remark.message : (remark ?? ''));
+      return text;
+    },
+  });
+  return remarks;
+}
+
+/** Keeps what the extension tells the user, instead of showing it. */
+export function readNotices(): string[] {
+  const notices: string[] = [];
+  Object.assign(vscode.window, {
+    showInformationMessage(notice: string) {
+      notices.push(notice);
+      return Promise.resolve(undefined);
+    },
+  });
+  return notices;
+}
+
 export function letUserAnswer(): void {
-  Object.assign(vscode.window, { showWarningMessage });
+  Object.assign(vscode.window, {
+    showWarningMessage,
+    showInformationMessage,
+    showQuickPick,
+    showInputBox,
+  });
 }
 
 /** Stands in for the page of the tab: asks what a user would ask, and keeps what it receives. */
@@ -72,6 +122,7 @@ export class Page {
     const panel = {
       viewColumn: vscode.ViewColumn.One,
       visible: true,
+      reveal: () => undefined,
       onDidDispose: page.#closed.event,
       dispose: () => page.close(),
       webview: {

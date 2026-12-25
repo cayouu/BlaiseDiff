@@ -24,7 +24,7 @@ const many = scenarios['100,000 commits'];
 const answer = simulate();
 
 const list = () => find('[role="listbox"]');
-const pane = () => find('.history');
+const pane = () => find('.commits');
 /** The row of a commit, by its number in the bench. */
 const row = (index: number) => find(`#commit-${index + 1}`);
 const selected = () => find('[role="option"][aria-selected="true"]').id;

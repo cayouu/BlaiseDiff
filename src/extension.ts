@@ -38,6 +38,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     repositories,
     mainPanel,
     vscode.commands.registerCommand('blaisediff.open', () => mainPanel.open()),
+    vscode.commands.registerCommand('blaisediff.showFileHistory', (file?: vscode.Uri) =>
+      mainPanel.showFileHistory(file ?? vscode.window.activeTextEditor?.document.uri),
+    ),
     vscode.window.registerWebviewPanelSerializer(MainPanel.viewType, mainPanel),
     vscode.workspace.registerFileSystemProvider(CommittedFiles.scheme, files, {
       isCaseSensitive: true,

@@ -1,7 +1,7 @@
 /** Stands in for VS Code: applies the settings of the bench, then answers with simulated data. */
-import { parseWebviewMessage, type HostMessage } from '../../src/protocol.ts';
+import { parseWebviewMessage, type HostMessage, type Search } from '../../src/protocol.ts';
 import { simulate, usual, type Story } from './commits.ts';
-import { comparisons, scenarios, selections, settings, stories } from './scenarios.ts';
+import { comparisons, scenarios, searches, selections, settings, stories } from './scenarios.ts';
 
 const address = new URLSearchParams(location.search);
 const setting = (name: keyof typeof settings) => address.get(name) ?? settings[name][0] ?? '';
@@ -15,7 +15,8 @@ const selected: Record<string, string | undefined> = selections;
 
 const compared: Record<string, unknown> = comparisons;
 const told: Record<string, Story | undefined> = stories;
-const answer = simulate(told[setting('scenario')] ?? usual);
+const sought: Record<string, Search | undefined> = searches;
+const answer = simulate(told[setting('scenario')] ?? usual, sought[setting('scenario')]);
 
 /** What VS Code keeps for the page. */
 let state: unknown = {

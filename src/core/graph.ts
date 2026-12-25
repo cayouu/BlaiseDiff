@@ -55,6 +55,20 @@ export function startGraph(head: string | undefined): Graph {
   };
 }
 
+/**
+ * The graph of commits that do not follow each other, as when the list only has those that the
+ * user looks for: no line, and each commit alone in the first lane.
+ */
+export function scatter(count: number): Graph {
+  const alone: GraphRow = { lane: 0, above: none, from: none, to: none, isUncommitted: false };
+  return {
+    rows: Array.from({ length: count + 1 }, () => alone),
+    width: 1,
+    lanes: [],
+    head: undefined,
+  };
+}
+
 /** Adds the commits that follow those of the graph. Each one must come after all its children. */
 export function extendGraph(graph: Graph, commits: readonly Commit[]): Graph {
   const lanes = [...graph.lanes];

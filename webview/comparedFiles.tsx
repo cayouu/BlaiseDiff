@@ -2,30 +2,53 @@ import { useCallback, useState } from 'preact/hooks';
 import type { Translate } from '../src/core/i18n.ts';
 import type { ComparedFile } from '../src/protocol.ts';
 import { Button, Icon } from './controls.tsx';
-import { FileList, pathsOf } from './files.tsx';
-import { follow, type Selection } from './selection.ts';
+import { FileList, pathsOf, type RowState } from './files.tsx';
+import { follow, goTo, type Selection } from './selection.ts';
 
 interface ComparedFilesProps {
   files: readonly ComparedFile[];
+  /** The file where the user starts, if the list has it. Otherwise, the first one. */
+  first?: string | undefined;
+  /** When the user asks for the commits that changed a file. */
+  onHistory: (path: string) => void;
   onOpen: (path: string, pin: boolean) => void;
   onOpenAll: () => void;
   t: Translate;
 }
 
 /** The files that differ between two sides. */
-export function ComparedFiles({ files, onOpen, onOpenAll, t }: ComparedFilesProps) {
-  const [chosen, select] = useState<Selection>();
+export function ComparedFiles(props: ComparedFilesProps) {
+  const { files, first, onHistory, onOpen, onOpenAll, t } = props;
+  const [chosen, select] = useState<Selection | undefined>(() => {
+    const paths = pathsOf(files);
+    return first !== undefined && paths.includes(first)
+      ? goTo(first, 'only', paths, undefined)
+      : undefined;
+  });
   // Those on the disk can change while the user reads them.
   const selection = chosen && follow(chosen, pathsOf(files));
   const renderEnd = useCallback(
-    ({ lines, status }: ComparedFile) => {
-      if (lines)
-        return (
-          <span role="gridcell">
-            <Lines {...lines} t={t} />
+    ({ lines, status }: ComparedFile, { tabIndex }: RowState) => {
+      // Git knows nothing of a file that it does not track.
+      if (status === 'untracked') return false;
+      const history = t('fileHistory.title');
+      return (
+        <>
+          <span role="gridcell" class="actions">
+            <button
+              type="button"
+              class="icon"
+              title={history}
+              aria-label={history}
+              tabIndex={tabIndex}
+              data-command="history"
+            >
+              <Icon name="history" />
+            </button>
           </span>
-        );
-      return status !== 'untracked' && <span role="gridcell">{t('files.binary')}</span>;
+          <span role="gridcell">{lines ? <Lines {...lines} t={t} /> : t('files.binary')}</span>
+        </>
+      );
     },
     [t],
   );
@@ -54,6 +77,7 @@ export function ComparedFiles({ files, onOpen, onOpenAll, t }: ComparedFilesProp
       selection={selection}
       onSelect={select}
       onOpen={onOpen}
+      onCommand={(_, path) => onHistory(path)}
       renderEnd={renderEnd}
       t={t}
     />
