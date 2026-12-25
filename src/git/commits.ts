@@ -30,10 +30,24 @@ export async function findFork(
     return String(await git(['merge-base', one, other], { signal })).trim();
   } catch (error) {
     // Git fails without a word when there is none.
-    if (error instanceof Error && 'code' in error && error.code === 1) return undefined;
+    if (isNo(error)) return undefined;
     throw error;
   }
 }
+
+/** Tells whether the history of `descendant` has `commit`. */
+export async function isAncestor(git: Git, commit: string, descendant: string): Promise<boolean> {
+  try {
+    await git(['merge-base', '--is-ancestor', commit, descendant]);
+    return true;
+  } catch (error) {
+    if (isNo(error)) return false;
+    throw error;
+  }
+}
+
+/** Whether Git ended with the code that answers no to a question, and not with a failure. */
+const isNo = (error: unknown) => error instanceof Error && 'code' in error && error.code === 1;
 
 /**
  * Finds the files that differ between two commits. Without `before`, all those of `after`, which

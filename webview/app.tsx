@@ -54,6 +54,8 @@ export function App({ host, locale }: AppProps) {
         all={all}
         repository={shown}
         isBusy={action !== undefined}
+        branches={branches?.all}
+        shown={branches?.shown}
         onCompare={comparison && (() => move({ comparison }))}
         post={post}
         t={t}

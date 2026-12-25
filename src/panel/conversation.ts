@@ -173,6 +173,13 @@ export class Conversation implements vscode.Disposable {
         if (this.#history?.id !== id) break;
         await this.#sendHistory(this.#history, this.#history.commits.readMore(message.from));
         break;
+      case 'filter':
+        if (this.#history?.id !== id) break;
+        this.#history.commits.show(message.branch);
+        // At once, for the page not to show the previous choice while Git reads the commits.
+        this.#sendBranches();
+        this.#refreshHistory(repository);
+        break;
       case 'inspect':
         await this.#answerLast(message.type, id, message.commit, async (signal) => {
           const git = repositories.gitIn(repository);
@@ -304,7 +311,7 @@ export class Conversation implements vscode.Disposable {
     const all = listBranches(commits.refs);
     const settings = vscode.workspace.getConfiguration('blaisediff', repository.rootUri);
     const base = findBase(all, settings.get('baseBranch', ''), commits.defaultBranch);
-    this.#send({ type: 'branches', repository: id, all, base });
+    this.#send({ type: 'branches', repository: id, all, base, shown: commits.shown });
   }
 
   #sendFailure(repository: string, commit: string | undefined, error: unknown): void {

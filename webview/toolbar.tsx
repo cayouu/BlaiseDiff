@@ -1,5 +1,6 @@
 import type { Translate } from '../src/core/i18n.ts';
-import type { Repository, WebviewMessage } from '../src/protocol.ts';
+import type { Branch, Repository, WebviewMessage } from '../src/protocol.ts';
+import { BranchOptions } from './branches.tsx';
 import { Button, Icon } from './controls.tsx';
 
 interface ToolbarProps {
@@ -7,6 +8,10 @@ interface ToolbarProps {
   all: readonly { id: string; name: string }[];
   repository: Repository;
   isBusy: boolean;
+  /** Missing until the extension reads them. */
+  branches: readonly Branch[] | undefined;
+  /** The `ref` of the only branch whose commits the list shows. Missing when it shows them all. */
+  shown: string | undefined;
   /** Compares the current branch. Missing when there is nothing to compare. */
   onCompare: (() => void) | undefined;
   post: (message: WebviewMessage) => void;
@@ -14,7 +19,8 @@ interface ToolbarProps {
 }
 
 /** The repository, its branch, and what goes to the remote or comes from it. */
-export function Toolbar({ all, repository, isBusy, onCompare, post, t }: ToolbarProps) {
+export function Toolbar(props: ToolbarProps) {
+  const { all, repository, isBusy, branches = [], shown, onCompare, post, t } = props;
   const { id, branch, commit, hasRemote, operation, upstream } = repository;
   // Until the user finishes what Git started, there is nothing to push or to pull.
   const isStuck = isBusy || operation !== undefined;
@@ -26,6 +32,18 @@ export function Toolbar({ all, repository, isBusy, onCompare, post, t }: Toolbar
       <Button title={t('compare.title')} disabled={!onCompare} onPress={() => onCompare?.()}>
         <Icon name="git-compare" /> {t('compare.name')}
       </Button>
+      <select
+        class="filter"
+        aria-label={t('filter.name')}
+        title={t('filter.title')}
+        value={shown ?? ''}
+        onChange={({ currentTarget: { value } }) =>
+          post({ type: 'filter', repository: id, branch: value === '' ? undefined : value })
+        }
+      >
+        <option value="">{t('filter.all')}</option>
+        <BranchOptions branches={branches} t={t} />
+      </select>
       <div class="sync">
         <Button
           title={t('fetch.title')}

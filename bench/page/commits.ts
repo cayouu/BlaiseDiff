@@ -36,7 +36,10 @@ const file = (
 
 const label = (kind: Label['kind'], name: string): Label => ({ kind, name });
 
-/** A commit is the parent of the one before it, unless `parents` gives other numbers. */
+/**
+ * A commit is the parent of the one before it, unless `parents` gives other numbers, counted from
+ * the first commit of its story.
+ */
 interface Description {
   subject: string;
   body?: string;
@@ -129,65 +132,201 @@ const descriptions: Description[] = [
   },
 ];
 
-const describe = (index: number): Description =>
-  descriptions[index] ?? { subject: `Commit number ${index}`, age: index * HOUR };
+/** A history where every case of the graph shows: branches that are merged or not, two roots. */
+const tangledDescriptions: Description[] = [
+  {
+    subject: 'Add the payment form',
+    author: 'Grace Hopper',
+    age: 2 * HOUR,
+    labels: [label('branch', 'feature/payment')],
+    parents: [2],
+  },
+  {
+    subject: 'Round the total to the nearest cent',
+    age: 5 * HOUR,
+    labels: [label('currentBranch', 'main')],
+    parents: [3],
+    files: [file('modified', 'src/cart/total.ts', [2, 1])],
+  },
+  { subject: 'Start the payment page', author: 'Grace Hopper', age: DAY, parents: [3] },
+  {
+    subject: "Merge branches 'feature/export' and 'feature/search'",
+    age: 2 * DAY,
+    labels: [label('remoteBranch', 'origin/main'), label('tag', 'v1.1')],
+    parents: [4, 5, 6],
+  },
+  { subject: 'Compute the total', age: 3 * DAY, parents: [7] },
+  {
+    subject: 'Export the cart as a spreadsheet',
+    author: 'Grace Hopper',
+    age: 4 * DAY,
+    labels: [label('remoteBranch', 'origin/feature/export')],
+    parents: [7],
+  },
+  {
+    subject: 'Search the products by name',
+    author: 'Alan Turing',
+    age: 5 * DAY,
+    labels: [label('branch', 'feature/search')],
+    parents: [8],
+  },
+  { subject: 'Add the cart', age: 6 * DAY, parents: [9] },
+  { subject: 'Index the products', author: 'Alan Turing', age: 7 * DAY, parents: [9] },
+  {
+    subject: 'Merge the user guide, which had its own repository',
+    age: 8 * DAY,
+    labels: [label('tag', 'v1.0')],
+    parents: [10, 11],
+  },
+  { subject: 'Start the project', age: 30 * DAY, parents: [] },
+  { subject: 'Write the user guide', author: 'Grace Hopper', age: 31 * DAY, parents: [12] },
+  { subject: 'Start the user guide', author: 'Grace Hopper', age: 40 * DAY, parents: [] },
+];
 
-function commitAt(index: number): Commit {
-  const { subject, author = 'Ada Lovelace', age, labels = [], parents } = describe(index);
-  return {
-    hash: hashOf(index),
-    parents: (parents ?? [index + 1]).map(hashOf),
-    subject,
-    author,
-    date: now - age,
-    labels,
-  };
-}
-
-/** The commits that follow the first `from` ones, in a history that has this many. */
-export function readHistory(count: number, from = 0): HostMessage {
-  const size = Math.min(Math.max(from, 500), 10_000, count - from);
-  return {
-    type: 'history',
-    repository: 'shop',
-    from,
-    commits: Array.from({ length: size }, (_, index) => commitAt(from + index)),
-    isComplete: from + size === count,
-  };
+/** The commits of a simulated repository. */
+export interface Story {
+  /** The number of its most recent commit. */
+  first: number;
+  /** How many commits it has. */
+  count: number;
+  /** The number of its current commit. */
+  head: number;
+  descriptions: readonly Description[];
 }
 
 /** How many commits the usual history has. */
 export const FEW = descriptions.length;
 
-/** The branches that the labels of the commits show. */
-export const branches: Branch[] = descriptions.flatMap(({ labels = [] }, index) =>
-  labels
-    .filter(({ kind }) => kind !== 'tag')
-    .map(({ kind, name }) => {
-      const isRemote = kind === 'remoteBranch';
-      const ref = `refs/${isRemote ? 'remotes' : 'heads'}/${name}`;
-      return { ref, name, isRemote, commit: hashOf(index) };
-    }),
-);
+export const usual: Story = { first: 0, count: FEW, head: 0, descriptions };
+/** The same, then the commits of another history, which have no description. */
+export const huge: Story = { ...usual, count: 100_000 };
+export const tangled: Story = {
+  first: 1_000_000,
+  count: tangledDescriptions.length,
+  head: 1_000_001,
+  descriptions: tangledDescriptions,
+};
 
-/** Answers what the tab asks about the commits, like the extension. */
-export function answer(message: WebviewMessage): HostMessage | undefined {
-  if (message.type === 'more') return readHistory(100_000, message.from);
-  if (message.type === 'inspect') return readDetails(message.commit);
-  if (message.type === 'findFork') {
-    const { repository, one, other } = message;
-    // As if the second commit came from the first one, unless it is the last of the list.
-    const fork = one === hashOf(FEW - 1) ? undefined : one;
-    return { type: 'fork', repository, one, other, fork };
-  }
-  if (message.type === 'compare') return readFiles(message.before, message.after);
-  return undefined;
+/**
+ * The parents of 16 commits in a row, counted from the first of them, where the commits have no
+ * description: `main` and three branches that leave it, of which one is merged into another.
+ */
+const pattern = [
+  ...[[1, 2], [3], [4, 5], [6], [7], [8], [9], [9]],
+  ...[[9], [10], [11], [12, 13], [14], [14], [15], [16]],
+];
+
+const storyOf = (index: number) => (index >= tangled.first ? tangled : huge);
+
+/** What the commit of this number in a story is, when nothing describes it. */
+function repeat(number: number, described: number): Description {
+  const position = (number - described) % pattern.length;
+  const parents = (pattern[position] ?? []).map((parent) => number - position + parent);
+  return { subject: `Commit number ${number}`, age: number * HOUR, parents };
 }
+
+function commitAt(index: number, story = storyOf(index)): Commit {
+  const { first, count, descriptions: described } = story;
+  const number = index - first;
+  const { subject, author, age, labels, parents } =
+    described[number] ?? repeat(number, described.length);
+  return {
+    hash: hashOf(index),
+    parents: (parents ?? [number + 1])
+      // The last commits have no parent among those of the story.
+      .filter((parent) => parent < count)
+      .map((parent) => hashOf(first + parent)),
+    subject,
+    author: author ?? 'Ada Lovelace',
+    date: now - age,
+    labels: labels ?? [],
+  };
+}
+
+/** The branches that the labels of the commits show. */
+export const branchesOf = ({ first, descriptions: described }: Story): Branch[] =>
+  described.flatMap(({ labels = [] }, number) =>
+    labels
+      .filter(({ kind }) => kind !== 'tag')
+      .map(({ kind, name }) => {
+        const isRemote = kind === 'remoteBranch';
+        const ref = `refs/${isRemote ? 'remotes' : 'heads'}/${name}`;
+        return { ref, name, isRemote, commit: hashOf(first + number) };
+      }),
+  );
+
+export const branches = branchesOf(usual);
+
+/** The numbers of the commits of a branch, the most recent ones first. All of them without it. */
+function findCommits(story: Story, branch: string | undefined): number[] | undefined {
+  const last = branchesOf(story).find(({ ref }) => ref === branch);
+  if (!last) return undefined;
+  const numberOf = (hash: string) => parseInt(hash.slice(-8), 16);
+  const found = new Set([numberOf(last.commit)]);
+  // A set gives what it holds in the order of the additions, even those made on the way.
+  for (const index of found) {
+    for (const parent of commitAt(index, story).parents) found.add(numberOf(parent));
+  }
+  return [...found].sort((one, other) => one - other);
+}
+
+/**
+ * The commits that follow the first `from` ones in a story, or among those of one of its branches.
+ */
+export function readHistory(story: Story, from = 0, branch?: string): HostMessage {
+  const { first, count, head } = story;
+  const shown = findCommits(story, branch);
+  const total = shown?.length ?? count;
+  const size = Math.min(Math.max(from, 500), 10_000, total - from);
+  const isHeadShown = count > 0 && (shown?.includes(head) ?? true);
+  return {
+    type: 'history',
+    repository: 'shop',
+    from,
+    commits: Array.from({ length: size }, (_, index) =>
+      commitAt(shown?.[from + index] ?? first + from + index, story),
+    ),
+    isComplete: from + size === total,
+    head: isHeadShown ? hashOf(head) : undefined,
+  };
+}
+
+/** Makes what answers the questions of the tab about the commits of a story, like the extension. */
+export function simulate(story = huge) {
+  /** The branch that the tab asked for. */
+  let shown: string | undefined;
+  return (message: WebviewMessage): HostMessage[] => {
+    if (message.type === 'more') return [readHistory(story, message.from, shown)];
+    if (message.type === 'filter') {
+      const all = branchesOf(story);
+      shown = all.find(({ ref }) => ref === message.branch)?.ref;
+      const base = 'refs/remotes/origin/main';
+      return [
+        { type: 'branches', repository: message.repository, all, base, shown },
+        readHistory(story, 0, shown),
+      ];
+    }
+    if (message.type === 'inspect') return [readDetails(message.commit)];
+    if (message.type === 'findFork') {
+      const { repository, one, other } = message;
+      // As if the second commit came from the first one, unless it is the last of the list.
+      const fork = one === hashOf(FEW - 1) ? undefined : one;
+      return [{ type: 'fork', repository, one, other, fork }];
+    }
+    if (message.type === 'compare') return [readFiles(message.before, message.after)];
+    return [];
+  };
+}
+
+const describe = (index: number): Description | undefined => {
+  const { first, descriptions: described } = storyOf(index);
+  return described[index - first];
+};
 
 function readDetails(hash: string): HostMessage {
   const index = parseInt(hash.slice(-8), 16);
   const { parents, subject, author: name, date } = commitAt(index);
-  const { body = '', committer = name } = describe(index);
+  const { body = '', committer = name } = describe(index) ?? {};
   const sign = (person: string) => ({ name: person, email: 'someone@example.com', date });
   const details = {
     hash,
@@ -206,6 +345,6 @@ function readFiles(before: string | undefined, after: string): HostMessage {
     return { type: 'files', repository: 'shop', before, after, files };
   }
   const index = parseInt(after.slice(-8), 16);
-  const { files = [] } = describe(index);
+  const { files = [] } = describe(index) ?? {};
   return { type: 'files', repository: 'shop', before, after, files };
 }

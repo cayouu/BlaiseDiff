@@ -218,6 +218,12 @@ button:is(.primary, .secondary):focus-visible {
   white-space: nowrap;
 }
 
+.toolbar .filter {
+  min-inline-size: 0;
+  max-inline-size: 16em;
+  text-overflow: ellipsis;
+}
+
 .sync {
   display: flex;
   margin-inline-start: auto;
@@ -434,6 +440,63 @@ button:is(.primary, .secondary):focus-visible {
 .history .date {
   flex: none;
   inline-size: 7em;
+}
+
+/* The graph of the branches: each row draws its own part of the lines */
+
+.graph {
+  flex: none;
+  /* In a repository with many branches, the lanes that do not fit are cut. */
+  max-inline-size: 40cqi;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2px;
+}
+
+/* The graph starts where the row does. */
+.graph:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+.graph circle {
+  fill: currentcolor;
+  stroke: none;
+}
+
+.graph .hollow {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5px;
+}
+
+.graph .dashed {
+  /* A row is a whole number of dashes tall: they go on from a row to the next. */
+  stroke-dasharray: 3;
+}
+
+/* The first lane is the one of the current branch, with its colour in the graph of VS Code. */
+.graph .lane0 {
+  color: var(--vscode-scmGraph-historyItemRefColor);
+}
+
+.graph .lane1 {
+  color: var(--vscode-scmGraph-foreground1);
+}
+
+.graph .lane2 {
+  color: var(--vscode-scmGraph-foreground2);
+}
+
+.graph .lane3 {
+  color: var(--vscode-scmGraph-foreground3);
+}
+
+.graph .lane4 {
+  color: var(--vscode-scmGraph-foreground4);
+}
+
+.graph .lane5 {
+  color: var(--vscode-scmGraph-foreground5);
 }
 
 @container (inline-size < 560px) {

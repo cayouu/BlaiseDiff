@@ -75,6 +75,25 @@ suite('Commits', () => {
     await shows(607, true);
   });
 
+  test('are only those of a branch when the user chooses one', async () => {
+    const shows = (count: number, shown: string | undefined, isLinked: boolean) =>
+      eventually(() => {
+        const { history, branches } = page.state;
+        assert.equal(history?.commits.length, count);
+        assert.equal(branches?.shown, shown);
+        // The graph links the uncommitted changes to the current commit, if it is there.
+        assert.equal(history.graph.rows[0]?.isUncommitted, isLinked);
+      });
+    await shows(7, undefined, true);
+    assert.equal(page.state.history?.graph.width, 2);
+
+    const branch = 'refs/heads/feature/export';
+    page.ask({ type: 'filter', repository, branch });
+    await shows(3, branch, false);
+    page.ask({ type: 'filter', repository, branch: 'refs/heads/unknown' });
+    await shows(7, undefined, true);
+  });
+
   test('tell what they changed, and why', async () => {
     const merge = await hashOf('v1.0');
     page.ask({ type: 'inspect', repository, commit: await hashOf('main') });

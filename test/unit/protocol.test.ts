@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answer, hashOf } from '../../bench/page/commits.ts';
+import { hashOf, simulate } from '../../bench/page/commits.ts';
 import { scenarios, shop } from '../../bench/page/scenarios.ts';
 import { parseHostMessage, parseWebviewMessage } from '../../src/protocol.ts';
 
@@ -23,6 +23,8 @@ describe('parseWebviewMessage', () => {
     { type: 'commit', repository: 'shop', draft, all: true },
     { type: 'push', repository: 'shop' },
     { type: 'more', repository: 'shop', from: 500 },
+    { type: 'filter', repository: 'shop', branch: 'refs/heads/main' },
+    { type: 'filter', repository: 'shop' },
     { type: 'inspect', repository: 'shop', commit: after },
     { type: 'compare', repository: 'shop', after },
     { type: 'compare', repository: 'shop', before, after: 'workingTree' },
@@ -58,6 +60,7 @@ describe('parseWebviewMessage', () => {
     { type: 'draft', repository: 'shop', draft: { text: 'Fix the total' } },
     { type: 'commit', repository: 'shop', draft, all: 'yes' },
     { type: 'more', repository: 'shop', from: -1 },
+    { type: 'filter', repository: 'shop', branch: 1 },
     // Only full hashes: Git would take something else for a branch or for an option.
     { type: 'inspect', repository: 'shop', commit: 'main' },
     { type: 'inspect', repository: 'shop', commit: '--output=a.txt' },
@@ -77,10 +80,17 @@ describe('parseHostMessage', () => {
   });
 
   it('accepts what the bench answers about a commit', () => {
-    const details = answer({ type: 'inspect', repository: 'shop', commit: after });
-    const files = answer({ type: 'compare', repository: 'shop', before, after });
-    for (const message of [details, files])
-      expect(parseHostMessage(send(message))).toEqual(message);
+    const answer = simulate();
+    const answers = [
+      ...answer({ type: 'inspect', repository: 'shop', commit: after }),
+      ...answer({ type: 'compare', repository: 'shop', before, after }),
+      ...answer({ type: 'filter', repository: 'shop', branch: 'refs/heads/feature/export' }),
+      ...answer({ type: 'more', repository: 'shop', from: 500 }),
+    ];
+    expect(answers.map(({ type }) => type)).toEqual([
+      ...['details', 'files', 'branches', 'history', 'history'],
+    ]);
+    for (const message of answers) expect(parseHostMessage(send(message))).toEqual(message);
   });
 
   it('accepts that nothing is running and that there is no problem', () => {
