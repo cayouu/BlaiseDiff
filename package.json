@@ -36,6 +36,7 @@
     }
   },
   "activationEvents": [
+    "onFileSystem:blaisediff",
     "onWebviewPanel:blaisediff.main"
   ],
   "contributes": {

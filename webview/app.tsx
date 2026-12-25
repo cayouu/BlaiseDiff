@@ -1,49 +1,24 @@
-import { useEffect, useReducer } from 'preact/hooks';
-import type { Translate } from '../src/core/i18n.ts';
-import type { Action, Draft, HostMessage, Problem, Repositories } from '../src/protocol.ts';
+import { useEffect, useMemo, useReducer } from 'preact/hooks';
+import { createTranslator, type Locale } from '../src/core/i18n.ts';
 import { OperationBanner, ProblemBanner } from './banners.tsx';
 import { Changes } from './changes.tsx';
 import { CommitForm } from './commitForm.tsx';
+import { createDates } from './dates.ts';
 import type { Host } from './host.ts';
+import { Panes } from './panes.tsx';
+import { initialState, receive } from './state.ts';
 import { Toolbar } from './toolbar.tsx';
 
 interface AppProps {
   host: Host;
-  t: Translate;
+  locale: Locale;
 }
 
-/** The last message of each type. */
-interface State {
-  repositories: Repositories;
-  draft: { repository: string; draft: Draft };
-  action: Action | undefined;
-  problem: Problem | undefined;
-}
-
-const noDraft: Draft = { text: '', amend: false };
-
-const initialState: State = {
-  repositories: { status: 'loading' },
-  draft: { repository: '', draft: noDraft },
-  action: undefined,
-  problem: undefined,
-};
-
-function receive(state: State, message: HostMessage): State {
-  switch (message.type) {
-    case 'repositories':
-      return { ...state, repositories: message.repositories };
-    case 'draft':
-      return { ...state, draft: message };
-    case 'activity':
-      return { ...state, action: message.action };
-    case 'problem':
-      return { ...state, problem: message.problem };
-  }
-}
-
-export function App({ host, t }: AppProps) {
-  const [{ repositories, draft, action, problem }, dispatch] = useReducer(receive, initialState);
+export function App({ host, locale }: AppProps) {
+  const [state, dispatch] = useReducer(receive, initialState);
+  const { repositories, draft, action, problem } = state;
+  const t = useMemo(() => createTranslator(locale), [locale]);
+  const dates = useMemo(() => createDates(locale), [locale]);
 
   useEffect(() => {
     const unsubscribe = host.subscribe(dispatch);
@@ -66,15 +41,16 @@ export function App({ host, t }: AppProps) {
       )}
       {problem?.repository === shown.id && <ProblemBanner problem={problem} post={post} t={t} />}
       {shown.operation && <OperationBanner operation={shown.operation} post={post} t={t} />}
-      <CommitForm
-        key={`commit ${shown.id}`}
-        repository={shown}
-        draft={draft.repository === shown.id ? draft.draft : noDraft}
-        action={action}
-        post={post}
-        t={t}
-      />
-      <Changes key={`changes ${shown.id}`} repository={shown} post={post} t={t} />
+      <Panes key={shown.id} repository={shown} state={state} host={host} t={t} dates={dates}>
+        <CommitForm
+          repository={shown}
+          draft={draft.repository === shown.id ? draft.draft : initialState.draft.draft}
+          action={action}
+          post={post}
+          t={t}
+        />
+        <Changes repository={shown} post={post} t={t} />
+      </Panes>
     </>
   );
 }

@@ -15,6 +15,8 @@ export interface GitExtension {
 type GitApiState = 'uninitialized' | 'initialized';
 
 export interface GitApi {
+  /** The Git that VS Code found. */
+  readonly git: { readonly path: string };
   /** `uninitialized` while VS Code still looks for repositories. */
   readonly state: GitApiState;
   readonly onDidChangeState: Event<GitApiState>;

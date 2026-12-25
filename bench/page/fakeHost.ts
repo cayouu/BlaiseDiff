@@ -1,6 +1,7 @@
 /** Stands in for VS Code: applies the settings of the bench, then answers with simulated data. */
 import { parseWebviewMessage, type HostMessage } from '../../src/protocol.ts';
-import { scenarios, settings } from './scenarios.ts';
+import { answer } from './commits.ts';
+import { scenarios, selections, settings } from './scenarios.ts';
 
 const address = new URLSearchParams(location.search);
 const setting = (name: keyof typeof settings) => address.get(name) ?? settings[name][0] ?? '';
@@ -9,20 +10,30 @@ document.documentElement.lang = setting('locale');
 document.documentElement.dir = setting('direction');
 document.documentElement.dataset['theme'] = setting('theme');
 
-const answers: Record<string, HostMessage[]> = scenarios;
+const messages: Record<string, HostMessage[]> = scenarios;
+const selected: Record<string, string | undefined> = selections;
+
+/** What VS Code keeps for the page. */
+let state: unknown = { repository: 'shop', selected: selected[setting('scenario')] };
+
+/** About as long as Git takes to read a commit, in milliseconds. */
+const DELAY = 80;
 
 function acquireVsCodeApi() {
   return {
     postMessage(data: unknown) {
       const message = parseWebviewMessage(data);
       if (!message) throw new Error(`Invalid message from the tab: ${JSON.stringify(data)}`);
-      if (message.type !== 'ready') {
-        console.log('The tab asks:', message);
-        return;
-      }
-      for (const answer of answers[setting('scenario')] ?? []) {
-        window.postMessage(answer, location.origin);
-      }
+      const reply = answer(message);
+      const replies = message.type === 'ready' ? messages[setting('scenario')] : reply && [reply];
+      if (!replies) console.log('The tab asks:', message);
+      setTimeout(() => {
+        for (const each of replies ?? []) window.postMessage(each, location.origin);
+      }, DELAY);
+    },
+    getState: () => state,
+    setState(next: unknown) {
+      state = next;
     },
   };
 }

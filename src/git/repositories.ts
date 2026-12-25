@@ -3,6 +3,7 @@ import type { Repositories } from '../protocol.ts';
 import { describeRepository, idOf, nameRepositories } from './changes.ts';
 import type { GitApi, GitExtension, GitRepository } from './gitExtension.ts';
 import { findOperation } from './operation.ts';
+import { createGit, type Git } from './run.ts';
 
 const CHOSEN = 'repository';
 
@@ -41,6 +42,19 @@ export class GitRepositories implements vscode.Disposable {
     return this.#api?.repositories.find((repository) => idOf(repository) === id);
   }
 
+  /** Waits for VS Code to open this repository, if it is still looking for them. */
+  async whenFound(id: string): Promise<GitRepository | undefined> {
+    while (!this.find(id) && this.#api?.state === 'uninitialized') {
+      await new Promise<void>((resolve) => {
+        const subscription = this.onDidChange(() => {
+          subscription.dispose();
+          resolve();
+        });
+      });
+    }
+    return this.find(id);
+  }
+
   show(id: string): void {
     void this.#memory.update(CHOSEN, id);
     this.#follow();
@@ -64,8 +78,17 @@ export class GitRepositories implements vscode.Disposable {
 
   /** The address of a file as it is in a commit or in the index. */
   toGitUri(file: vscode.Uri, ref: string): vscode.Uri {
+    return this.#connected.toGitUri(file, ref);
+  }
+
+  /** Runs Git in this repository. */
+  gitIn(repository: GitRepository): Git {
+    return createGit(this.#connected.git.path, repository.rootUri.fsPath);
+  }
+
+  get #connected(): GitApi {
     if (!this.#api) throw new Error('Git is not available.');
-    return this.#api.toGitUri(file, ref);
+    return this.#api;
   }
 
   dispose(): void {

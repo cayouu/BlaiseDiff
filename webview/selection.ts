@@ -1,8 +1,5 @@
-import type { GroupName } from '../src/protocol.ts';
-
-/** The files selected in the tab: all in the same list. */
+/** The files selected in a list. */
 export interface Selection {
-  readonly group: GroupName;
   readonly paths: ReadonlySet<string>;
   /** The file from which the user extends the selection. */
   readonly anchor: string;
@@ -15,17 +12,16 @@ export interface Selection {
 /** A plain click, with Ctrl or with Shift. */
 export type Gesture = 'only' | 'toggle' | 'extend';
 
-/** The new selection after the user goes to a file. `files` are the paths of its list. */
+/** The new selection after the user goes to a file. `files` are the paths of the list. */
 export function goTo(
   path: string,
   gesture: Gesture,
-  group: GroupName,
   files: readonly string[],
   selection: Selection | undefined,
 ): Selection {
   const index = files.indexOf(path);
-  const only = { group, paths: new Set([path]), anchor: path, active: path, index };
-  if (selection?.group !== group || gesture === 'only') return only;
+  const only = { paths: new Set([path]), anchor: path, active: path, index };
+  if (!selection || gesture === 'only') return only;
 
   if (gesture === 'toggle') {
     const paths = new Set(selection.paths);
@@ -39,9 +35,8 @@ export function goTo(
   return { ...only, paths: new Set(range), anchor: selection.anchor };
 }
 
-export function selectAll(group: GroupName, files: readonly string[], active: string): Selection {
+export function selectAll(files: readonly string[], active: string): Selection {
   return {
-    group,
     paths: new Set(files),
     anchor: files[0] ?? active,
     active,
@@ -58,5 +53,5 @@ export function follow(selection: Selection, files: readonly string[]): Selectio
   const active = files[Math.min(selection.index, files.length - 1)];
   return active === undefined
     ? undefined
-    : { ...selection, paths, anchor: active, active, index: files.indexOf(active) };
+    : { paths, anchor: active, active, index: files.indexOf(active) };
 }

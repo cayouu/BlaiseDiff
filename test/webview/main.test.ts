@@ -6,7 +6,7 @@ it('starts, and only keeps from VS Code the shortcut that it would obey a second
   root.id = 'root';
   document.body.append(root);
   const postMessage = vi.fn();
-  vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage }));
+  vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage, getState: () => 'something else' }));
 
   await import('../../webview/main.tsx');
   await vi.waitFor(() => expect(postMessage).toHaveBeenCalledWith({ type: 'ready' }));

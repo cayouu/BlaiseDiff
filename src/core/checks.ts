@@ -16,6 +16,10 @@ export const isBoolean: Check<boolean> = (value) => typeof value === 'boolean';
 export const isCount: Check<number> = (value): value is number =>
   Number.isSafeInteger(value) && Number(value) >= 0;
 
+/** The full hash of a Git object: BlaiseDiff never gives Git another name for a commit. */
+export const isHash: Check<string> = (value): value is string =>
+  typeof value === 'string' && /^([0-9a-f]{40}|[0-9a-f]{64})$/.test(value);
+
 export function isOneOf<const T extends string>(...allowed: T[]): Check<T> {
   return (value): value is T => allowed.includes(value as T);
 }

@@ -1,10 +1,16 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import * as vscode from 'vscode';
+import type { Difference, Version } from '../core/comparison.ts';
 import type { Translate } from '../core/i18n.ts';
 import type { ActionQueue } from '../git/actionQueue.ts';
 import * as actions from '../git/actions.ts';
 import { groupChanges, idOf, pathIn } from '../git/changes.ts';
+import { compare, readDetails } from '../git/commits.ts';
+import type { CommittedFiles } from '../git/committedFiles.ts';
 import type { Drafts } from '../git/drafts.ts';
 import type { GitChange, GitRepository } from '../git/gitExtension.ts';
+import { History, type Page } from '../git/history.ts';
+import { explain } from '../git/problems.ts';
 import type { GitRepositories } from '../git/repositories.ts';
 import {
   parseWebviewMessage,
@@ -13,10 +19,11 @@ import {
   type HostMessage,
   type WebviewMessage,
 } from '../protocol.ts';
-import { findNeighbour, openDiff, type ChangedFile } from './diff.ts';
+import { findNeighbour, openChange, openDifference, openDifferences } from './diff.ts';
 
 export interface ConversationDependencies {
   drafts: Drafts;
+  files: CommittedFiles;
   log: vscode.LogOutputChannel;
   queue: ActionQueue;
   repositories: GitRepositories;
@@ -25,6 +32,15 @@ export interface ConversationDependencies {
 
 /** The messages about a repository. */
 type RepositoryMessage = Extract<WebviewMessage, { repository: string }>;
+
+/** The history of a repository. */
+interface ShownHistory {
+  id: string;
+  commits: History;
+}
+
+/** How long the user must stay on a commit before the extension reads it, in milliseconds. */
+const PAUSE = 50;
 
 /** What the extension and an open tab say to each other. */
 export class Conversation implements vscode.Disposable {
@@ -35,6 +51,12 @@ export class Conversation implements vscode.Disposable {
   #readings = 0;
   /** The draft that the page shows. */
   #draft: Draft | undefined;
+  /** The one that the page shows. */
+  #history: ShownHistory | undefined;
+  /** The last question of each type about a commit. */
+  readonly #questions = new Map<string, AbortController>();
+  /** The last files that the page received: the user then opens them. */
+  #comparison: { key: string; differences: Difference[] } | undefined;
   #isOver = false;
 
   constructor(panel: vscode.WebviewPanel, dependencies: ConversationDependencies) {
@@ -50,6 +72,7 @@ export class Conversation implements vscode.Disposable {
   dispose(): void {
     this.#isOver = true;
     this.#subscriptions.dispose();
+    for (const question of this.#questions.values()) question.abort();
   }
 
   #receive(data: unknown): void {
@@ -74,6 +97,7 @@ export class Conversation implements vscode.Disposable {
       case 'ready':
         // The page is new: VS Code discards it while the tab is hidden.
         this.#draft = undefined;
+        this.#history?.commits.forget();
         void this.#update();
         this.#sendActivity();
         break;
@@ -87,7 +111,7 @@ export class Conversation implements vscode.Disposable {
   }
 
   async #act(repository: GitRepository, message: RepositoryMessage): Promise<void> {
-    const { drafts, queue, repositories, t } = this.#dependencies;
+    const { drafts, files, queue, repositories, t } = this.#dependencies;
     const id = message.repository;
 
     switch (message.type) {
@@ -96,8 +120,11 @@ export class Conversation implements vscode.Disposable {
         repositories.show(id);
         break;
       case 'open': {
-        const [change] = findChanges(repository, message.group, [message.path]);
-        if (change) await this.#open({ repository, change, group: message.group }, message.pin);
+        const { group, path, pin } = message;
+        const [change] = findChanges(repository, group, [path]);
+        if (!change) break;
+        const toGitUri = (uri: vscode.Uri, ref: string) => repositories.toGitUri(uri, ref);
+        await openChange({ repository, change, group }, toGitUri, this.#placeOf(pin), t);
         break;
       }
       case 'draft':
@@ -137,17 +164,86 @@ export class Conversation implements vscode.Disposable {
       case 'publish':
         await queue.add(id, 'publish', () => actions.publish(repository, t));
         break;
+      case 'more':
+        if (this.#history?.id !== id) break;
+        await this.#sendHistory(this.#history, this.#history.commits.readMore(message.from));
+        break;
+      case 'inspect':
+        await this.#answerLast(message.type, id, message.commit, async (signal) => {
+          const git = repositories.gitIn(repository);
+          const details = await readDetails(git, message.commit, signal);
+          this.#send({ type: 'details', repository: id, details });
+        });
+        break;
+      case 'compare': {
+        const { before, after } = message;
+        await this.#answerLast(message.type, id, after, async (signal) => {
+          const differences = await this.#compare(repository, before, after, signal);
+          const files = differences.map(({ file }) => file);
+          this.#send({ type: 'files', repository: id, before, after, files });
+        });
+        break;
+      }
+      case 'openDiff': {
+        const { before, after, path, pin } = message;
+        const differences = await this.#compare(repository, before, after);
+        const difference = differences.find(({ file }) => file.path === path);
+        if (!difference) break;
+        const addressOf = (version: Version) => files.addressOf(repository, version);
+        await openDifference(difference, after, addressOf, this.#placeOf(pin), t);
+        break;
+      }
+      case 'openAll': {
+        const { before, after, title } = message;
+        const differences = await this.#compare(repository, before, after);
+        const addressOf = (version: Version) => files.addressOf(repository, version);
+        const { viewColumn } = this.#panel;
+        await openDifferences(differences, title, repository.rootUri, addressOf, viewColumn, t);
+        break;
+      }
     }
   }
 
-  #open(file: ChangedFile, pin: boolean): Promise<void> {
-    const { repositories, t } = this.#dependencies;
-    const options = {
-      viewColumn: findNeighbour(this.#panel.viewColumn),
-      preview: !pin,
-      preserveFocus: !pin,
-    };
-    return openDiff(file, (uri, ref) => repositories.toGitUri(uri, ref), options, t);
+  /** Where an editor opens. Without `pin`, the next one takes its place. */
+  #placeOf(pin: boolean): vscode.TextDocumentShowOptions {
+    const viewColumn = findNeighbour(this.#panel.viewColumn);
+    return { viewColumn, preview: !pin, preserveFocus: !pin };
+  }
+
+  /**
+   * Answers a question about a commit, unless the page asks the same about another one: with the
+   * arrow keys, the user goes through many commits every second.
+   */
+  async #answerLast(
+    type: string,
+    repository: string,
+    commit: string,
+    answer: (signal: AbortSignal) => Promise<void>,
+  ): Promise<void> {
+    this.#questions.get(type)?.abort();
+    const question = new AbortController();
+    this.#questions.set(type, question);
+    const { signal } = question;
+    try {
+      await delay(PAUSE, undefined, { signal });
+      await answer(signal);
+    } catch (error) {
+      if (!signal.aborted) this.#sendFailure(repository, commit, error);
+    }
+  }
+
+  async #compare(
+    repository: GitRepository,
+    before: string | undefined,
+    after: string,
+    signal?: AbortSignal,
+  ): Promise<Difference[]> {
+    const key = [idOf(repository), before, after].join(' ');
+    if (this.#comparison?.key === key) return this.#comparison.differences;
+    const git = this.#dependencies.repositories.gitIn(repository);
+    const differences = await compare(git, before, after, signal);
+    this.#comparison = { key, differences };
+    return differences;
   }
 
   async #update(): Promise<void> {
@@ -158,6 +254,34 @@ export class Conversation implements vscode.Disposable {
     if (reading !== this.#readings) return;
     this.#send({ type: 'repositories', repositories: state });
     this.#sendDraft();
+    if (state.status === 'ready' && repositories.shown) this.#refreshHistory(repositories.shown);
+  }
+
+  #refreshHistory(repository: GitRepository): void {
+    const id = idOf(repository);
+    if (this.#history?.id !== id) {
+      const git = this.#dependencies.repositories.gitIn(repository);
+      this.#history = { id, commits: new History(git) };
+    }
+    const head = repository.state.HEAD?.commit;
+    void this.#sendHistory(this.#history, this.#history.commits.refresh(head));
+  }
+
+  async #sendHistory(history: ShownHistory, reading: Promise<Page | undefined>): Promise<void> {
+    const { id } = history;
+    try {
+      const page = await reading;
+      // The user may have chosen another repository in the meantime.
+      if (!page || this.#history !== history) return;
+      this.#send({ type: 'history', repository: id, ...page });
+    } catch (error) {
+      if (this.#history === history) this.#sendFailure(id, undefined, error);
+    }
+  }
+
+  #sendFailure(repository: string, commit: string | undefined, error: unknown): void {
+    this.#dependencies.log.error(commit ?? 'history', error);
+    this.#send({ type: 'unreadable', repository, commit, reason: explain(error).details });
   }
 
   /** Never sends back to the page what the user is typing in it. */

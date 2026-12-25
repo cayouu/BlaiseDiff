@@ -27,6 +27,52 @@
   "publish.title": "Crée cette branche sur le dépôt distant et y envoie vos commits",
   "publish.question": "Où voulez-vous publier « {branch} » ?",
 
+  "history.title": "Commits",
+  "history.uncommitted": "Modifications non commitées ({count})",
+  "history.loading": "Lecture des commits…",
+  "history.unreadable": "Git n’a pas pu lire les commits.",
+
+  "label.head": "HEAD détachée",
+  "label.currentBranch": "Branche courante",
+  "label.branch": "Branche",
+  "label.remoteBranch": "Branche distante",
+  "label.tag": "Tag",
+
+  "details.author": "Auteur",
+  "details.committer": "Commité par",
+  "details.commit": "Commit",
+  "details.parents": {
+    "one": "Parent",
+    "many": "Parents",
+    "other": "Parents"
+  },
+  "details.goToParent": "Aller à ce commit",
+  "details.loading": "Lecture du commit…",
+  "details.unreadable": "Git n’a pas pu lire ce commit.",
+
+  "files.title": "Fichiers ({count})",
+  "files.none": "Aucun fichier ne diffère.",
+  "files.parent": "Comparé au parent {number} ({commit})",
+  "files.binary": "Binaire",
+  "files.added": {
+    "one": "{count} ligne ajoutée",
+    "many": "{count} de lignes ajoutées",
+    "other": "{count} lignes ajoutées"
+  },
+  "files.removed": {
+    "one": "{count} ligne retirée",
+    "many": "{count} de lignes retirées",
+    "other": "{count} lignes retirées"
+  },
+  "openAll.name": "Ouvrir tous les changements",
+  "openAll.question": {
+    "one": "Ouvrir {count} fichier à la fois ?",
+    "many": "Ouvrir {count} de fichiers à la fois ?",
+    "other": "Ouvrir {count} fichiers à la fois ?"
+  },
+  "openAll.detail": "VS Code risque de ne plus répondre pendant un moment.",
+  "openAll.confirm": "Ouvrir",
+
   "group.conflicts": "En conflit ({count})",
   "group.staged": "Indexés ({count})",
   "group.unstaged": "Modifiés ({count})",
@@ -177,6 +223,7 @@
 
   "diff.conflicts": "En conflit",
   "diff.deleted": "Supprimé",
+  "diff.deletedIn": "Supprimé dans {commit}",
   "diff.staged": "Indexé",
   "diff.unstaged": "Non indexé",
   "diff.untracked": "Non suivi"

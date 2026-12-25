@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Translate } from '../src/core/i18n.ts';
 import {
   groupNames,
@@ -8,8 +8,8 @@ import {
   type WebviewMessage,
 } from '../src/protocol.ts';
 import { Button, Icon } from './controls.tsx';
-import { isSelectAll } from './keyboard.ts';
-import { follow, goTo, selectAll, type Gesture, type Selection } from './selection.ts';
+import { FileList, focusRow, locate, pathsOf, type RowState } from './files.tsx';
+import { follow, type Selection } from './selection.ts';
 
 interface ChangesProps {
   repository: Repository;
@@ -19,32 +19,31 @@ interface ChangesProps {
 
 /** The changed files that are not committed. */
 export function Changes({ repository: { id, groups }, post, t }: ChangesProps) {
-  const [chosen, choose] = useState<Selection>();
-  const selection = chosen && follow(chosen, pathsOf(groups[chosen.group]));
-  const lists = useRef<HTMLElement>(null);
+  /** The selected files are all in the same group. */
+  const [chosen, choose] = useState<{ group: GroupName; selection: Selection }>();
+  const selection = chosen && follow(chosen.selection, pathsOf(groups[chosen.group]));
+  const lists = useRef<HTMLDivElement>(null);
   const rememberFocus = useFocusRescue(lists, groups);
 
   const visible = groupNames.filter((group) => groups[group].length > 0);
   return (
-    <main class="changes" ref={lists} onFocusIn={rememberFocus}>
+    <div class="changes" ref={lists} onFocusIn={rememberFocus}>
       {visible.length === 0 && <p role="status">{t('changes.none')}</p>}
       {visible.map((group) => (
-        <FileList
+        <ChangedFiles
           key={group}
           repository={id}
           group={group}
           files={groups[group]}
-          selection={selection?.group === group ? selection : undefined}
-          onSelect={choose}
+          selection={chosen?.group === group ? selection : undefined}
+          onSelect={(next) => choose({ group, selection: next })}
           post={post}
           t={t}
         />
       ))}
-    </main>
+    </div>
   );
 }
-
-const pathsOf = (files: readonly FileChange[]) => files.map(({ path }) => path);
 
 /** What the user can do to files. */
 interface Command<Name = 'delete' | 'discard' | 'resolve' | 'stage' | 'unstage'> {
@@ -102,7 +101,7 @@ const commands: Readonly<Record<GroupName, Commands>> = {
   },
 };
 
-interface FileListProps {
+interface ChangedFilesProps {
   repository: string;
   group: GroupName;
   files: readonly FileChange[];
@@ -113,224 +112,85 @@ interface FileListProps {
   t: Translate;
 }
 
-function FileList({ repository, group, files, selection, onSelect, post, t }: FileListProps) {
-  const paths = pathsOf(files);
-  const active = selection?.active ?? paths[0];
+function ChangedFiles(props: ChangedFilesProps) {
+  const { repository, group, files, selection, onSelect, post, t } = props;
   const { main, others } = commands[group];
-  const title = `${group}-title`;
   const all = t(`${main.name}.all`);
-
-  const go = (path: string, gesture: Gesture) =>
-    onSelect(goTo(path, gesture, group, paths, selection));
-  const open = (path: string, pin: boolean) => post({ type: 'open', repository, group, path, pin });
 
   /** Acts on the whole selection when the file is part of it. */
   const run = (name: string, path: string) => {
     const command = [main, ...others].find((candidate) => candidate.name === name);
-    const targets = selection?.paths.has(path) ? [...selection.paths] : [path];
-    if (command) post(command.ask({ repository, paths: targets }));
+    const paths = selection?.paths.has(path) ? [...selection.paths] : [path];
+    if (command) post(command.ask({ repository, paths }));
   };
 
-  const onClick = (event: MouseEvent) => {
-    const { path, command } = locate(event.target);
-    if (path === undefined) return;
-    if (command !== undefined) {
-      run(command, path);
-    } else if (event.shiftKey) {
-      go(path, 'extend');
-    } else if (event.ctrlKey || event.metaKey) {
-      go(path, 'toggle');
-    } else if (event.detail <= 1) {
-      // Not the second click of a double click, which opens the file for good.
-      go(path, 'only');
-      open(path, false);
-    }
-  };
-
-  const onDblClick = ({ target }: MouseEvent) => {
-    const { path, command } = locate(target);
-    if (path !== undefined && command === undefined) open(path, true);
-  };
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    const { row, path, command } = locate(event.target);
-    if (!row || path === undefined) return;
-
-    const next = findNext(row, event.key);
-    const nextPath = next?.dataset['path'];
-    if (next && nextPath !== undefined) {
-      go(nextPath, event.shiftKey ? 'extend' : 'only');
-      focusRow(next, command);
-    } else if (isSelectAll(event)) {
-      onSelect(selectAll(group, paths, path));
-    } else if (command !== undefined) {
-      return; // The key is for the button.
-    } else if (event.key === 'Enter') {
-      open(path, true);
-    } else if (event.key === ' ' && event.ctrlKey) {
-      go(path, 'toggle');
-    } else if (event.key === ' ') {
-      open(path, false);
-    } else {
-      return;
-    }
-    event.preventDefault();
-  };
+  const renderEnd = useCallback(
+    (file: FileChange, row: RowState) => <FileActions file={file} group={group} row={row} t={t} />,
+    [group, t],
+  );
 
   return (
-    <section aria-labelledby={title}>
-      <header>
-        <h2 id={title}>{t(`group.${group}`, { count: files.length })}</h2>
+    <FileList
+      name={group}
+      title={t(`group.${group}`, { count: files.length })}
+      buttons={
         <Button
           class="icon"
           title={all}
           label={all}
-          onPress={() => post(main.ask({ repository, paths }))}
+          onPress={() => post(main.ask({ repository, paths: pathsOf(files) }))}
         >
           <Icon name={main.icon} />
         </Button>
-      </header>
-      <div
-        role="grid"
-        aria-labelledby={title}
-        aria-multiselectable="true"
-        data-group={group}
-        onClick={onClick}
-        onDblClick={onDblClick}
-        onKeyDown={onKeyDown}
-      >
-        {files.map((file) => {
-          const isSelected = selection?.paths.has(file.path) ?? false;
-          return (
-            <FileRow
-              key={file.path}
-              file={file}
-              group={group}
-              isActive={file.path === active}
-              isSelected={isSelected}
-              targets={isSelected && selection ? selection.paths.size : 1}
-              t={t}
-            />
-          );
-        })}
-      </div>
-    </section>
+      }
+      files={files}
+      selection={selection}
+      onSelect={onSelect}
+      onOpen={(path, pin) => post({ type: 'open', repository, group, path, pin })}
+      onCommand={run}
+      renderEnd={renderEnd}
+      t={t}
+    />
   );
 }
 
-interface FileRowProps {
+interface FileActionsProps {
   file: FileChange;
   group: GroupName;
-  /** Whether the Tab key goes to this row. */
-  isActive: boolean;
-  isSelected: boolean;
-  /** How many files the buttons act on. */
-  targets: number;
+  row: RowState;
   t: Translate;
 }
 
-function FileRow({ file, group, isActive, isSelected, targets, t }: FileRowProps) {
-  const { path, from = '', status } = file;
-  const name = path.slice(path.lastIndexOf('/') + 1);
-  const folder = path.slice(0, -name.length - 1);
-  const label = t(`status.${status}`, { from });
+/** The buttons of a file and, if it is in conflict, what each side did to it. */
+function FileActions({ file, group, row: { count, tabIndex }, t }: FileActionsProps) {
   const { main, others } = commands[group];
-  const tabIndex = isActive ? 0 : -1;
-
   return (
-    <div
-      role="row"
-      class="file"
-      aria-selected={isSelected}
-      tabIndex={tabIndex}
-      title={`${path}\n${label}`}
-      data-path={path}
-      data-status={status}
-    >
-      <span role="gridcell" class="status" aria-label={label}>
-        {letters[status]}
-      </span>
-      <span role="gridcell" class="path">
-        <bdi dir="ltr" class="name">
-          {name}
-        </bdi>{' '}
-        <bdi dir="ltr" class="folder">
-          {folder}
-        </bdi>
-      </span>
+    <>
       {group === 'conflicts' && (
         <span role="gridcell" class="conflict">
-          {label}
+          {t(`status.${file.status}`, { from: file.from ?? '' })}
         </span>
       )}
       <span role="gridcell" class="actions">
-        {[...others, main].map((command) => {
-          const title = t(`action.${command.name}`, { count: targets });
+        {[...others, main].map(({ name, icon }) => {
+          const title = t(`action.${name}`, { count });
           return (
             <button
-              key={command.name}
+              key={name}
               type="button"
               class="icon"
               title={title}
               aria-label={title}
               tabIndex={tabIndex}
-              data-command={command.name}
+              data-command={name}
             >
-              <Icon name={command.icon} />
+              <Icon name={icon} />
             </button>
           );
         })}
       </span>
-    </div>
+    </>
   );
-}
-
-/** The letters of Git and of VS Code. */
-const letters: Readonly<Record<FileChange['status'], string>> = {
-  added: 'A',
-  copied: 'C',
-  deleted: 'D',
-  modified: 'M',
-  renamed: 'R',
-  typeChanged: 'T',
-  untracked: 'U',
-  addedByThem: '!',
-  addedByUs: '!',
-  bothAdded: '!',
-  bothDeleted: '!',
-  bothModified: '!',
-  deletedByThem: '!',
-  deletedByUs: '!',
-};
-
-/** The row where something happens, and its command if it is on one of its buttons. */
-function locate(target: EventTarget | null) {
-  const element = target instanceof Element ? target : undefined;
-  const row = element?.closest<HTMLElement>('[data-path]');
-  const button = element?.closest<HTMLElement>('[data-command]');
-  return { row, path: row?.dataset['path'], command: button?.dataset['command'] };
-}
-
-/** The row that this key goes to: at the end of the list, the same one. */
-function findNext(row: HTMLElement, key: string): HTMLElement | undefined {
-  const { parentElement: list, nextElementSibling: after, previousElementSibling: before } = row;
-  const targets = new Map([
-    ['ArrowDown', after ?? row],
-    ['ArrowUp', before ?? row],
-    ['Home', list?.firstElementChild],
-    ['End', list?.lastElementChild],
-  ]);
-  const target = targets.get(key);
-  return target instanceof HTMLElement ? target : undefined;
-}
-
-/** Gives the focus to a row, or to its button for this command. */
-function focusRow(row: HTMLElement | null | undefined, command: string | undefined): void {
-  const button =
-    command === undefined
-      ? undefined
-      : row?.querySelector<HTMLElement>(`[data-command="${command}"]`);
-  (button ?? row)?.focus();
 }
 
 /**
@@ -343,20 +203,20 @@ function useFocusRescue(
   groups: Repository['groups'],
 ): (event: FocusEvent) => void {
   const last = useRef<Element>(undefined);
-  const place = useRef<{ group?: string | undefined; command?: string | undefined }>({});
+  const place = useRef<{ list?: string | undefined; command?: string | undefined }>({});
 
   useLayoutEffect(() => {
     const isLost = last.current?.isConnected === false;
     if (!isLost || document.activeElement !== document.body || !document.hasFocus()) return;
-    const { group, command } = place.current;
-    const list = lists.current?.querySelector(`[data-group="${group}"]`) ?? lists.current;
-    focusRow(list?.querySelector<HTMLElement>('[data-path][tabindex="0"]'), command);
+    const { list, command } = place.current;
+    const files = lists.current?.querySelector(`[data-list="${list}"]`) ?? lists.current;
+    focusRow(files?.querySelector<HTMLElement>('[data-path][tabindex="0"]'), command);
   }, [groups, lists]);
 
   return ({ target }) => {
     if (!(target instanceof Element)) return;
     const { row, command } = locate(target);
     last.current = target;
-    place.current = { group: row?.parentElement?.dataset['group'], command };
+    place.current = { list: row?.parentElement?.dataset['list'], command };
   };
 }

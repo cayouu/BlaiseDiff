@@ -1,93 +1,32 @@
 // @vitest-environment happy-dom
-import { render } from 'preact';
-import { act } from 'preact/test-utils';
 import { describe, expect, it } from 'vitest';
-import { noChanges, scenarios, shop } from '../../bench/page/scenarios.ts';
-import { createTranslator } from '../../src/core/i18n.ts';
-import type { FileChange, HostMessage, Repository, WebviewMessage } from '../../src/protocol.ts';
-import { App } from '../../webview/app.tsx';
-
-/** Opens the tab, which receives these messages. */
-function open(messages: readonly HostMessage[]) {
-  const asked: WebviewMessage[] = [];
-  let listener: (message: HostMessage) => void = () => undefined;
-  const host = {
-    post: (message: WebviewMessage) => void asked.push(message),
-    subscribe(newListener: typeof listener) {
-      listener = newListener;
-      return () => undefined;
-    },
-  };
-  const root = document.createElement('div');
-  document.body.replaceChildren(root);
-
-  const receive = (...received: readonly HostMessage[]) =>
-    act(() => {
-      for (const message of received) listener(message);
-    });
-  void act(() => render(<App host={host} t={createTranslator('en')} />, root));
-  void receive(...messages);
-
-  return {
-    root,
-    receive,
-    /** What the tab asked since the last call. */
-    takeAsked: () => asked.splice(0),
-  };
-}
-
-/** The state of the repository when it differs from `shop` by these properties. */
-const state = (differences: Partial<Repository>): HostMessage => ({
-  type: 'repositories',
-  repositories: {
-    status: 'ready',
-    all: [{ id: 'shop', name: 'shop' }],
-    shown: { ...shop, ...differences },
-  },
-});
+import { noChanges, scenarios } from '../../bench/page/scenarios.ts';
+import type { FileChange, HostMessage, Repository } from '../../src/protocol.ts';
+import {
+  button,
+  choose,
+  click,
+  doubleClick,
+  find,
+  messageBox,
+  open,
+  press,
+  state,
+  textsOf,
+  type,
+} from './tools.tsx';
 
 const modified = (...paths: string[]) => ({
   ...noChanges,
   unstaged: paths.map((path): FileChange => ({ path, from: undefined, status: 'modified' })),
 });
 
-function find(selector: string): HTMLElement {
-  const element = document.querySelector<HTMLElement>(selector);
-  if (!element) throw new Error(`Nothing matches ${selector}.`);
-  return element;
-}
-
 const file = (path: string) => find(`[data-path="${path}"]`);
-const messageBox = () => find('textarea') as HTMLTextAreaElement;
-
-function button(name: string): HTMLElement {
-  const all = [...document.querySelectorAll('button')];
-  const found = all.find(
-    (candidate) => (candidate.getAttribute('aria-label') ?? candidate.textContent).trim() === name,
-  );
-  if (!found) throw new Error(`No button is named "${name}".`);
-  return found;
-}
 
 const isDisabled = (name: string) => button(name).getAttribute('aria-disabled') === 'true';
 
-const click = (element: HTMLElement, keys: MouseEventInit = {}) =>
-  act(() => void element.dispatchEvent(new MouseEvent('click', { bubbles: true, ...keys })));
-
-/** Presses a key where the focus is. */
-const press = (key: string, keys: KeyboardEventInit = {}) =>
-  act(() => {
-    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...keys });
-    document.activeElement?.dispatchEvent(event);
-  });
-
-function type(text: string): void {
-  messageBox().value = text;
-  void act(() => void messageBox().dispatchEvent(new InputEvent('input', { bubbles: true })));
-}
-
 const selected = () =>
-  [...document.querySelectorAll<HTMLElement>('[aria-selected="true"]')].map(
+  [...document.querySelectorAll<HTMLElement>('[data-path][aria-selected="true"]')].map(
     ({ dataset }) => dataset['path'],
   );
 
@@ -127,7 +66,7 @@ describe('the files', () => {
     expect(selected()).toEqual(['a']);
 
     void click(file('a'), { detail: 2 });
-    void act(() => void file('a').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+    void doubleClick(file('a'));
     expect(takeAsked()).toEqual([{ type: 'open', ...target, path: 'a', pin: true }]);
   });
 
@@ -293,16 +232,13 @@ describe('the toolbar', () => {
     ['a merge to finish', { operation: 'merge' }, ['Pull', 'Push']],
   ])('disables what makes no sense with %s', (_situation, differences, disabled) => {
     open([state(differences)]);
-    const names = [...document.querySelectorAll('.sync button')].map((it) => it.textContent.trim());
-    expect(names.filter(isDisabled)).toEqual(disabled);
+    expect(textsOf('.sync button').filter(isDisabled)).toEqual(disabled);
   });
 
   it('switches to another repository', () => {
     const { takeAsked } = open(scenarios['several repositories']);
     takeAsked();
-    const list = find('select') as HTMLSelectElement;
-    list.value = 'api';
-    void act(() => void list.dispatchEvent(new Event('change', { bubbles: true })));
+    choose(find('.toolbar select'), 'api');
     expect(takeAsked()).toEqual([{ type: 'show', repository: 'api' }]);
   });
 });
