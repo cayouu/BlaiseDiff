@@ -16,6 +16,10 @@ function acquireVsCodeApi() {
     postMessage(data: unknown) {
       const message = parseWebviewMessage(data);
       if (!message) throw new Error(`Invalid message from the tab: ${JSON.stringify(data)}`);
+      if (message.type !== 'ready') {
+        console.log('The tab asks:', message);
+        return;
+      }
       for (const answer of answers[setting('scenario')] ?? []) {
         window.postMessage(answer, location.origin);
       }

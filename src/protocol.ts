@@ -2,65 +2,192 @@
  * The messages exchanged by the two halves of the extension: the extension host, which reaches Git
  * and VS Code, and the webview, which draws the tab. Each side checks what it receives.
  */
+import {
+  isBoolean,
+  isCount,
+  isEither,
+  isListOf,
+  isOneOf,
+  isOptional,
+  isShape,
+  isString,
+  type Check,
+  type Checked,
+} from './core/checks.ts';
+
+const isFileStatus = isOneOf(
+  'added',
+  'copied',
+  'deleted',
+  'modified',
+  'renamed',
+  'typeChanged',
+  'untracked',
+  // Conflicts: what each side did to the file.
+  'addedByThem',
+  'addedByUs',
+  'bothAdded',
+  'bothDeleted',
+  'bothModified',
+  'deletedByThem',
+  'deletedByUs',
+);
+export type FileStatus = Checked<typeof isFileStatus>;
+
+const isFileChange = isShape({
+  /** Relative to the repository, with `/` on every system. It identifies the file in its group. */
+  path: isString,
+  /** The previous path of a renamed or copied file. */
+  from: isOptional(isString),
+  status: isFileStatus,
+});
+export type FileChange = Checked<typeof isFileChange>;
+
+/** The lists of files of the tab, in their order. */
+export const groupNames = ['conflicts', 'staged', 'unstaged', 'untracked'] as const;
+export type GroupName = (typeof groupNames)[number];
+
+const isFiles = isListOf(isFileChange);
+
+const isRepository = isShape({
+  id: isString,
+  /** Missing when HEAD is detached, which means on a commit and not on a branch. */
+  branch: isOptional(isString),
+  /** The tag of the current commit, only known when HEAD is detached. */
+  tag: isOptional(isString),
+  /** The hash of the current commit. Missing before the first one. */
+  commit: isOptional(isString),
+  hasRemote: isBoolean,
+  /** The remote branch that the current one follows. */
+  upstream: isOptional(isShape({ name: isString, ahead: isCount, behind: isCount })),
+  /** What Git started and that the user has to finish. */
+  operation: isOptional(isOneOf('cherryPick', 'merge', 'rebase', 'revert')),
+  groups: isShape({
+    conflicts: isFiles,
+    staged: isFiles,
+    unstaged: isFiles,
+    untracked: isFiles,
+  }),
+});
+export type Repository = Checked<typeof isRepository>;
 
 /** What is known of the Git repositories open in VS Code. */
-export type RepositoriesState =
-  { status: 'loading' } | { status: 'unavailable' } | { status: 'ready'; count: number };
+const isRepositories = isEither(
+  isShape({ status: isOneOf('loading', 'unavailable') }),
+  isShape({
+    status: isOneOf('ready'),
+    all: isListOf(isShape({ id: isString, name: isString })),
+    /** The one that the tab shows. Missing when no repository is open. */
+    shown: isOptional(isRepository),
+  }),
+);
+export type Repositories = Checked<typeof isRepositories>;
 
-/** From the webview to the extension host. */
-export type WebviewMessage = { type: 'ready' };
+const isAction = isOneOf(
+  'commit',
+  'discard',
+  'fetch',
+  'publish',
+  'pull',
+  'push',
+  'stage',
+  'unstage',
+);
+export type Action = Checked<typeof isAction>;
+
+const isProblem = isShape({
+  repository: isString,
+  /** What failed. */
+  action: isAction,
+  /** Why, when BlaiseDiff recognises it. */
+  reason: isOptional(
+    isOneOf(
+      'authentication',
+      'behind',
+      'identity',
+      'localChanges',
+      'locked',
+      'refused',
+      'remoteBranchMissing',
+      'remoteNotFound',
+      'signature',
+      'unreachable',
+    ),
+  ),
+  /** What Git said, in English. */
+  details: isString,
+});
+export type Problem = Checked<typeof isProblem>;
+
+/** The commit being written. */
+const isDraft = isShape({
+  text: isString,
+  /** Whether it replaces the last commit. */
+  amend: isBoolean,
+});
+export type Draft = Checked<typeof isDraft>;
+
+const repository = isString;
+const paths = isListOf(isString);
 
 /** From the extension host to the webview. */
-export type HostMessage = { type: 'repositories'; state: RepositoriesState };
-
-type Fields = Readonly<Record<string, unknown>>;
-
-/** One check per message type: adding a type without its check does not compile. */
-type Checks<Message extends { type: string }> = Readonly<
-  Record<Message['type'], (fields: Fields) => boolean>
->;
-
-const webviewMessageChecks: Checks<WebviewMessage> = {
-  ready: () => true,
+const hostMessages = {
+  repositories: isShape({ repositories: isRepositories }),
+  /** Sent when something else than the tab changed it. */
+  draft: isShape({ repository, draft: isDraft }),
+  /** The action being done, if any. */
+  activity: isShape({ action: isOptional(isAction) }),
+  /** Why the last action failed, if it did. */
+  problem: isShape({ problem: isOptional(isProblem) }),
 };
+export type HostMessage = MessageOf<typeof hostMessages>;
 
-const hostMessageChecks: Checks<HostMessage> = {
-  repositories: ({ state }) => isRepositoriesState(state),
+/** From the webview to the extension host. `repository` is the one shown when the user acted. */
+const webviewMessages = {
+  /** Sent each time the page loads. */
+  ready: isShape({}),
+  show: isShape({ repository }),
+  /** Opens the diff of a file. `pin` keeps it open when the next one opens. */
+  open: isShape({ repository, group: isOneOf(...groupNames), path: isString, pin: isBoolean }),
+  stage: isShape({
+    repository,
+    group: isOneOf('conflicts', 'unstaged', 'untracked'),
+    paths,
+  }),
+  unstage: isShape({ repository, paths }),
+  discard: isShape({ repository, group: isOneOf('unstaged', 'untracked'), paths }),
+  draft: isShape({ repository, draft: isDraft }),
+  /** `all` stages every file first. */
+  commit: isShape({ repository, draft: isDraft, all: isBoolean }),
+  fetch: isShape({ repository }),
+  pull: isShape({ repository }),
+  push: isShape({ repository }),
+  publish: isShape({ repository }),
+  closeProblem: isShape({}),
+  openSourceControl: isShape({}),
 };
+export type WebviewMessage = MessageOf<typeof webviewMessages>;
 
-/** Returns the message if it is valid, `undefined` otherwise. */
-export function parseWebviewMessage(data: unknown): WebviewMessage | undefined {
-  return parse<WebviewMessage>(data, webviewMessageChecks);
-}
+type MessageOf<Checks> = {
+  [Type in keyof Checks]: { type: Type } & Checked<Checks[Type]>;
+}[keyof Checks];
 
 /** Returns the message if it is valid, `undefined` otherwise. */
 export function parseHostMessage(data: unknown): HostMessage | undefined {
-  return parse<HostMessage>(data, hostMessageChecks);
+  return parse(data, hostMessages);
 }
 
-function parse<Message extends { type: string }>(
+/** Returns the message if it is valid, `undefined` otherwise. */
+export function parseWebviewMessage(data: unknown): WebviewMessage | undefined {
+  return parse(data, webviewMessages);
+}
+
+const hasType = isShape({ type: isString });
+
+function parse<Checks extends Readonly<Record<string, Check<unknown>>>>(
   data: unknown,
-  checks: Checks<Message>,
-): Message | undefined {
-  if (!isFields(data)) return undefined;
-  const type = data['type'];
-  if (typeof type !== 'string' || !Object.hasOwn(checks, type)) return undefined;
-  return checks[type as Message['type']](data) ? (data as unknown as Message) : undefined;
-}
-
-function isRepositoriesState(value: unknown): value is RepositoriesState {
-  if (!isFields(value)) return false;
-  switch (value['status']) {
-    case 'loading':
-    case 'unavailable':
-      return true;
-    case 'ready':
-      return Number.isSafeInteger(value['count']) && Number(value['count']) >= 0;
-    default:
-      return false;
-  }
-}
-
-function isFields(value: unknown): value is Fields {
-  return typeof value === 'object' && value !== null;
+  checks: Checks,
+): MessageOf<Checks> | undefined {
+  if (!hasType(data) || !Object.hasOwn(checks, data.type)) return undefined;
+  return checks[data.type]?.(data) ? (data as MessageOf<Checks>) : undefined;
 }

@@ -2,8 +2,171 @@
   "repositories.loading": "Looking for Git repositories…",
   "repositories.unavailable": "Git is not available in VS Code. Check that it is installed and that the git.enabled setting is on.",
   "repositories.none": "No Git repository is open.",
-  "repositories.count": {
-    "one": "{count} Git repository open",
-    "other": "{count} Git repositories open"
-  }
+  "repositories.choose": "Repository",
+
+  "head.branch": "Current branch",
+  "head.detached": "Detached HEAD at {commit}",
+  "head.ahead": {
+    "one": "{count} commit to push to {upstream}",
+    "other": "{count} commits to push to {upstream}"
+  },
+  "head.behind": {
+    "one": "{count} commit to pull from {upstream}",
+    "other": "{count} commits to pull from {upstream}"
+  },
+
+  "fetch.name": "Fetch",
+  "fetch.title": "Look for new commits on the remote, without changing your files",
+  "pull.name": "Pull",
+  "pull.title": "Bring the new commits of the remote branch into yours",
+  "push.name": "Push",
+  "push.title": "Send your commits to the remote branch",
+  "publish.name": "Publish the branch",
+  "publish.title": "Create this branch on the remote and send your commits to it",
+  "publish.question": "Where do you want to publish “{branch}”?",
+
+  "group.conflicts": "In conflict ({count})",
+  "group.staged": "Staged ({count})",
+  "group.unstaged": "Modified ({count})",
+  "group.untracked": "Untracked ({count})",
+  "changes.none": "No changes: everything is committed.",
+
+  "status.added": "Added",
+  "status.copied": "Copied from {from}",
+  "status.deleted": "Deleted",
+  "status.modified": "Modified",
+  "status.renamed": "Renamed from {from}",
+  "status.typeChanged": "Type changed",
+  "status.untracked": "Untracked",
+  "status.addedByThem": "Added on their side",
+  "status.addedByUs": "Added on our side",
+  "status.bothAdded": "Added on both sides",
+  "status.bothDeleted": "Deleted on both sides",
+  "status.bothModified": "Changed on both sides",
+  "status.deletedByThem": "Deleted on their side",
+  "status.deletedByUs": "Deleted on our side",
+
+  "stage.all": "Stage all",
+  "action.stage": {
+    "one": "Stage this file",
+    "other": "Stage {count} files"
+  },
+  "unstage.all": "Unstage all",
+  "action.unstage": {
+    "one": "Unstage this file",
+    "other": "Unstage {count} files"
+  },
+  "resolve.all": "Mark all as resolved, and stage them",
+  "action.resolve": {
+    "one": "Mark as resolved, and stage",
+    "other": "Mark {count} files as resolved, and stage them"
+  },
+
+  "action.discard": {
+    "one": "Discard the changes",
+    "other": "Discard the changes in {count} files"
+  },
+  "discard.file": "Discard the changes in “{name}”?",
+  "discard.files": {
+    "one": "Discard the changes in {count} file?",
+    "other": "Discard the changes in {count} files?"
+  },
+  "discard.detail": "You cannot undo this.",
+  "discard.confirm": "Discard",
+
+  "action.delete": {
+    "one": "Delete this file",
+    "other": "Delete {count} files"
+  },
+  "delete.file": "Delete “{name}”?",
+  "delete.files": {
+    "one": "Delete {count} file?",
+    "other": "Delete {count} files?"
+  },
+  "delete.trash": "Git has no copy of what it does not track, but you can take it back from the trash.",
+  "delete.forever": "Git has no copy of what it does not track. You cannot undo this.",
+  "delete.confirm": "Delete",
+
+  "markers.file": "“{name}” still has conflict markers. Stage it anyway?",
+  "markers.files": {
+    "one": "{count} file still has conflict markers. Stage it anyway?",
+    "other": "{count} files still have conflict markers. Stage them anyway?"
+  },
+  "markers.confirm": "Stage anyway",
+  "deletion.byThem": "“{name}” was deleted on their side and changed on ours. What do you want to do with it?",
+  "deletion.byUs": "“{name}” was deleted on our side and changed on theirs. What do you want to do with it?",
+  "deletion.keep": "Keep the file",
+  "deletion.delete": "Delete the file",
+
+  "commit.message": "Commit message",
+  "commit.placeholder": "Commit message ({shortcut} to commit)",
+  "commit.shortcut": "Ctrl+Enter",
+  "commit.amend": "Amend the last commit",
+  "commit.staged": "Commit staged ({count})",
+  "commit.all": "Commit all ({count})",
+  "commit.wording": "Change only the message",
+  "commit.conflicts": "Resolve the conflicts and stage the files before you commit.",
+  "commit.rebase": "The rebase makes the commits itself.",
+  "commit.detached": "HEAD is detached: a commit made here is on no branch.",
+  "commit.pushed": "This commit is already on {upstream}. To push it again once amended needs a forced push, which BlaiseDiff does not do.",
+
+  "protected.question": "“{branch}” is a protected branch. Commit to it anyway?",
+  "protected.confirm": "Commit anyway",
+  "unsaved.file": "“{name}” has unsaved changes. Save it before you commit?",
+  "unsaved.files": {
+    "one": "{count} file has unsaved changes. Save it before you commit?",
+    "other": "{count} files have unsaved changes. Save them before you commit?"
+  },
+  "unsaved.detail": "Unsaved changes will not be in the commit.",
+  "unsaved.save": "Save and commit",
+  "unsaved.ignore": "Commit without saving",
+
+  "diverged.question": "Your branch and the remote one both have new commits. How do you want to bring them together?",
+  "diverged.detail": "A merge adds a commit that joins them. A rebase puts your commits after those of the remote branch. Your choice is kept for this repository, in the pull.rebase setting of Git.",
+  "diverged.merge": "Merge",
+  "diverged.rebase": "Rebase",
+
+  "operation.cherryPick": "A cherry-pick is in progress. Resolve its conflicts, then commit to finish it.",
+  "operation.merge": "A merge is in progress. Resolve its conflicts, then commit to finish it.",
+  "operation.rebase": "A rebase is in progress. Resolve its conflicts and stage the files, then continue or abort it in the Source Control view.",
+  "operation.revert": "A revert is in progress. Resolve its conflicts, then commit to finish it.",
+  "operation.openSourceControl": "Open the Source Control view",
+
+  "activity.commit": "Committing…",
+  "activity.discard": "Discarding the changes…",
+  "activity.fetch": "Fetching…",
+  "activity.publish": "Publishing the branch…",
+  "activity.pull": "Pulling…",
+  "activity.push": "Pushing…",
+  "activity.stage": "Staging…",
+  "activity.unstage": "Unstaging…",
+
+  "failure.commit": "The commit failed.",
+  "failure.discard": "The changes could not be discarded.",
+  "failure.fetch": "The fetch failed.",
+  "failure.publish": "The branch could not be published.",
+  "failure.pull": "The pull failed.",
+  "failure.push": "The push failed.",
+  "failure.stage": "The files could not be staged.",
+  "failure.unstage": "The files could not be unstaged.",
+
+  "problem.authentication": "The remote refused your account. Check that you are signed in and allowed to use this repository.",
+  "problem.behind": "The remote branch has commits that you do not have. Pull them, then push again.",
+  "problem.identity": "Git does not know who you are. Set user.name and user.email in Git, then try again.",
+  "problem.localChanges": "Git stopped because it would overwrite changes that you have not committed. Commit or discard them, then try again.",
+  "problem.locked": "Another Git command is running in this repository. Try again when it is done.",
+  "problem.refused": "The remote refused these commits because of one of its rules.",
+  "problem.remoteBranchMissing": "The remote branch does not exist any more.",
+  "problem.remoteNotFound": "The remote repository does not exist, or your account cannot see it.",
+  "problem.signature": "Git could not sign the commit.",
+  "problem.unreachable": "The remote cannot be reached. Check your connection and the address of the remote.",
+  "problem.details": "What Git says",
+  "problem.close": "Close",
+  "problem.show": "Show the details",
+
+  "diff.conflicts": "In conflict",
+  "diff.deleted": "Deleted",
+  "diff.staged": "Staged",
+  "diff.unstaged": "Not staged",
+  "diff.untracked": "Untracked"
 }
