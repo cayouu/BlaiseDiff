@@ -4,7 +4,7 @@
 
 A VS Code extension that shows your Git changes before and after each commit, with the branch graph, in a single tab. Inspired by the _Git Changes_ and _Git Repository_ windows of Visual Studio.
 
-> **Status: under construction.** The tab already lets you review your changes, stage them, commit, pull and push. The branch graph comes next. Nothing is on the Marketplace.
+> **Status: under construction.** The tab already lets you review your changes, stage them, commit, pull and push. The history of the commits comes next. Nothing is on the Marketplace.
 
 ## What it will do
 
