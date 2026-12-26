@@ -393,19 +393,20 @@ function exists(file: vscode.Uri): Thenable<boolean> {
   );
 }
 
+/** Whether a file still has what Git writes around the lines of both sides. */
+export async function hasMarkers(file: vscode.Uri): Promise<boolean> {
+  // A file that the user deleted has none left.
+  const content = await vscode.workspace.fs.readFile(file).then(undefined, () => undefined);
+  return /^(<{7}|>{7})\s/m.test(new TextDecoder().decode(content));
+}
+
 /** Asks for confirmation when files still have conflict markers. */
 async function acceptMarkers(changes: Changes, t: Translate): Promise<boolean> {
   const inConflict = changes.filter(
     ({ status }) => status === GitStatus.BOTH_MODIFIED || status === GitStatus.BOTH_ADDED,
   );
-  const hasMarkers = await Promise.all(
-    inConflict.map(async ({ uri }) => {
-      // A file that the user deleted has no marker left.
-      const content = await vscode.workspace.fs.readFile(uri).then(undefined, () => undefined);
-      return /^(<{7}|>{7})\s/m.test(new TextDecoder().decode(content));
-    }),
-  );
-  const unresolved = inConflict.filter((_, index) => hasMarkers[index]);
+  const areMarked = await Promise.all(inConflict.map(({ uri }) => hasMarkers(uri)));
+  const unresolved = inConflict.filter((_, index) => areMarked[index]);
   const [first] = unresolved;
   if (!first) return true;
 

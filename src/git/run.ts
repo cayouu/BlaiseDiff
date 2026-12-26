@@ -14,14 +14,18 @@ export type Git = (args: readonly string[], options?: Options) => Promise<Buffer
  * Only for what the Git extension does not give, and only to read.
  * `path` is the Git that VS Code found.
  */
-export function createGit(path: string, directory: string): Git {
+export function createGit(
+  path: string,
+  directory: string,
+  variables: Readonly<Record<string, string>> = {},
+): Git {
   return async (args, { input = '', ...options } = {}) => {
     const running = promisify(execFile)(path, args, {
       ...options,
       cwd: directory,
       encoding: 'buffer',
       // The user would not see the questions of Git: it fails instead.
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...variables },
       maxBuffer: Infinity,
       windowsHide: true,
     });
@@ -31,4 +35,18 @@ export function createGit(path: string, directory: string): Git {
     running.child.stdin?.end(input);
     return (await running).stdout;
   };
+}
+
+/**
+ * To write what the Git extension cannot. Only one command at a time in a repository, and never a
+ * name that the user chose: a hash or a full name cannot be taken for an option.
+ */
+export function createWriter(path: string, directory: string): Git {
+  return createGit(path, directory, {
+    // Accepts the messages that Git prepares, instead of opening an editor that nobody would see.
+    GIT_EDITOR: 'true',
+    // BlaiseDiff recognises the usual problems in English, as VS Code does.
+    LC_ALL: 'en_US.UTF-8',
+    LANG: 'en_US.UTF-8',
+  });
 }

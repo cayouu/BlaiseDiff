@@ -154,6 +154,42 @@ const conflict: Commit[] = [
   },
 ];
 
+/** To apply the three commits of `feature/shop` elsewhere makes a conflict on the second one. */
+const series: Commit[] = [
+  {
+    id: 'start',
+    message: 'Start the project',
+    files: { 'price.js': 'export const price = 10;\n' },
+  },
+  {
+    id: 'stock',
+    message: 'Add the stock',
+    branch: 'feature/shop',
+    author: 'Luc',
+    files: { 'stock.js': 'export const stock = 3;\n' },
+  },
+  {
+    id: 'discount',
+    message: 'Add a discount',
+    branch: 'feature/shop',
+    author: 'Luc',
+    files: { 'price.js': 'export const price = 8;\n' },
+  },
+  {
+    id: 'currency',
+    message: 'Add the currency',
+    branch: 'feature/shop',
+    author: 'Luc',
+    files: { 'currency.js': "export const currency = 'EUR';\n" },
+  },
+  {
+    id: 'raise',
+    message: 'Raise the price',
+    parents: ['start'],
+    files: { 'price.js': 'export const price = 12;\n' },
+  },
+];
+
 /** One stash on a branch, without a message, then one on `main`, with a new file. */
 const stashes: Stash[] = [
   {
@@ -191,6 +227,7 @@ const fixtures = {
   rename: { commits: rename },
   binary: { commits: binary },
   conflict: { commits: conflict },
+  series: { commits: series },
   empty: { commits: [] },
   detached: { commits: linear, detachedAt: 'notes' },
   stash: { commits: merge, stashes },

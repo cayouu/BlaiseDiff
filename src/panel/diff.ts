@@ -2,7 +2,7 @@ import { basename } from 'node:path';
 import * as vscode from 'vscode';
 import type { Difference, Version } from '../core/comparison.ts';
 import type { Translate } from '../core/i18n.ts';
-import { ask } from '../git/actions.ts';
+import { ask, hasMarkers } from '../git/actions.ts';
 import { pathIn } from '../git/changes.ts';
 import { GitStatus, type GitChange, type GitRepository } from '../git/gitExtension.ts';
 import { WORKING_TREE, type GroupName, type WebviewMessage } from '../protocol.ts';
@@ -24,7 +24,10 @@ interface Versions {
   after: vscode.Uri;
 }
 
-/** Opens the changes of a file that is not committed in the editor of VS Code, next to the tab. */
+/**
+ * Opens the changes of a file that is not committed in the editor of VS Code, next to the tab. A
+ * file in conflict opens in the merge editor.
+ */
 export async function openChange(
   file: ChangedFile,
   toGitUri: ToGitUri,
@@ -32,6 +35,12 @@ export async function openChange(
   t: Translate,
 ): Promise<void> {
   const { change, group } = file;
+  // Without the markers of Git, as in a picture, there is nothing to merge line by line.
+  if (group === 'conflicts' && !isSubmodule(file) && (await hasMarkers(change.uri))) {
+    await focusGroup(options.viewColumn);
+    await vscode.commands.executeCommand('git.openMergeEditor', change.uri);
+    return;
+  }
   const { before, after } = isSubmodule(file)
     ? { after: describeSubmodule(file) }
     : findVersions(file, toGitUri);
@@ -91,13 +100,12 @@ export async function openDifferences(
     before && addressOf(before),
     after && addressOf(after),
   ]);
-  await focusNeighbour(column);
+  await focusGroup(findNeighbour(column));
   await vscode.commands.executeCommand('vscode.changes', title, files);
 }
 
-/** `vscode.changes` only opens in the group that has the focus. */
-async function focusNeighbour(column: vscode.ViewColumn | undefined): Promise<void> {
-  const neighbour = findNeighbour(column);
+/** Some commands only open an editor in the group that has the focus. */
+async function focusGroup(neighbour = vscode.ViewColumn.Beside): Promise<void> {
   const settings = vscode.workspace.getConfiguration('workbench.editor');
   const side = settings.get('openSideBySideDirection') === 'down' ? 'Below' : 'Right';
   const command =

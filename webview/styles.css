@@ -299,6 +299,18 @@ button:is(.primary, .secondary):focus-visible {
   border-color: var(--vscode-inputValidation-warningBorder);
   color: var(--vscode-inputValidation-warningForeground);
   background: var(--vscode-inputValidation-warningBackground);
+  /* In a narrow tab, the buttons go below the text rather than crush it. */
+  flex-wrap: wrap;
+}
+
+.banner.warning .text {
+  flex-basis: 20em;
+}
+
+.banner .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .banner summary {

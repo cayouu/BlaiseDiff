@@ -11,6 +11,7 @@ import {
   iconNames,
   messageBox,
   open,
+  reasonOf,
   press,
   rowNames,
   state,
@@ -52,6 +53,52 @@ it('gives up a merge from its banner', () => {
   void receive({ type: 'activity', action: 'abort' });
   void click(button('Abort'));
   expect(takeAsked()).toEqual([]);
+});
+
+describe('an operation in progress', () => {
+  const names = ['Continue', 'Skip this commit', 'Abort'];
+  const banner = () => find('.banner.warning');
+  const buttons = () => textsOf('.banner.warning button');
+
+  it('says which commit it stopped on, and waits for the conflicts', () => {
+    const { takeAsked, receive } = open(scenarios['rebase in conflict']);
+    takeAsked();
+    const text = find('.banner.warning [role="status"]').textContent;
+    expect(text).toContain('A rebase is in progress.');
+    expect(text).toContain('Compute the total');
+    expect(text).toContain('2 more commits after this one');
+    expect(buttons()).toEqual(names);
+
+    expect(isDisabled('Continue')).toBe(true);
+    expect(reasonOf(button('Continue'))).toBe('Resolve the conflicts and stage the files first');
+    for (const name of names) void click(button(name));
+    expect(takeAsked()).toEqual([
+      { type: 'skip', repository: 'shop' },
+      { type: 'abort', repository: 'shop' },
+    ]);
+    void receive({ type: 'activity', action: 'skip' });
+    for (const name of names) void click(button(name));
+    expect(takeAsked()).toEqual([]);
+  });
+
+  it('goes on, then gives the focus back to the commits', () => {
+    const { takeAsked, receive } = open(scenarios['cherry-pick to continue']);
+    takeAsked();
+    // Without another commit, to skip it is to abort.
+    expect(buttons()).toEqual(['Continue', 'Abort']);
+    button('Continue').focus();
+    void click(button('Continue'));
+    expect(takeAsked()).toEqual([{ type: 'resume', repository: 'shop' }]);
+    void receive(state({}));
+    expect(document.querySelector('.banner')).toBeNull();
+    expect(document.activeElement?.getAttribute('role')).toBe('listbox');
+  });
+
+  it('cannot skip what the user has already committed', () => {
+    open([state({ operation: 'cherryPick', progress: { commit: undefined, left: 1 } })]);
+    expect(buttons()).toEqual(['Continue', 'Abort']);
+    expect(banner().textContent).toContain('1 more commit');
+  });
 });
 
 it('shows what comes from the repository as text', () => {

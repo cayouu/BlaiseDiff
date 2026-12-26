@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
-import type { Repositories } from '../protocol.ts';
+import type { Repositories, Repository } from '../protocol.ts';
 import { describeRepository, idOf, nameRepositories } from './changes.ts';
 import type { GitApi, GitExtension, GitRepository } from './gitExtension.ts';
-import { findOperation } from './operation.ts';
-import { createGit, type Git } from './run.ts';
+import { readSubject } from './commits.ts';
+import { findOperation, readProgress } from './operation.ts';
+import { createGit, createWriter, type Git } from './run.ts';
 
 const CHOSEN = 'repository';
 
@@ -85,11 +86,23 @@ export class GitRepositories implements vscode.Disposable {
     if (status === 'loading' || reading) return { status: 'loading' };
 
     const operation = shown && (await findOperation(shown.rootUri.fsPath));
+    const progress = operation && (await this.#readProgress(shown, operation));
     return {
       status: 'ready',
       all: nameRepositories(this.all),
-      shown: shown && describeRepository(shown, operation),
+      shown: shown && describeRepository(shown, operation, progress),
     };
+  }
+
+  async #readProgress(
+    repository: GitRepository,
+    operation: NonNullable<Repository['operation']>,
+  ): Promise<Repository['progress']> {
+    if (operation === 'merge') return undefined;
+    const { commit: hash, left } = await readProgress(repository.rootUri.fsPath, operation);
+    // The user may finish the operation while Git reads the commit.
+    const subject = hash && (await readSubject(this.gitIn(repository), hash).catch(() => ''));
+    return { commit: hash === undefined ? undefined : { hash, subject: subject ?? '' }, left };
   }
 
   /** The address of a file as it is in a commit or in the index. */
@@ -100,6 +113,19 @@ export class GitRepositories implements vscode.Disposable {
   /** Runs Git in this repository. */
   gitIn(repository: GitRepository): Git {
     return createGit(this.#connected.git.path, repository.rootUri.fsPath);
+  }
+
+  /** Runs a command of Git that writes in this repository, then tells VS Code to look at it. */
+  writerIn(repository: GitRepository): Git {
+    const git = createWriter(this.#connected.git.path, repository.rootUri.fsPath);
+    return async (args, options) => {
+      try {
+        return await git(args, options);
+      } finally {
+        // If VS Code cannot read the files right now, it tries again by itself.
+        await repository.status().catch(() => undefined);
+      }
+    };
   }
 
   get #connected(): GitApi {

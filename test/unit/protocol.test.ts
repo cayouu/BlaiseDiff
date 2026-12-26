@@ -52,6 +52,8 @@ describe('parseWebviewMessage', () => {
     { type: 'deleteTag', repository: 'shop', ref: 'refs/tags/v1.0' },
     { type: 'merge', repository: 'shop', ref: 'refs/heads/feature/export' },
     { type: 'abort', repository: 'shop' },
+    { type: 'cherryPick', repository: 'shop', commit: after, other: undefined },
+    { type: 'reset', repository: 'shop', commit: after },
     { type: 'copyName', repository: 'shop', ref: 'refs/tags/v1.0' },
     { type: 'copy', repository: 'shop', commit: after },
     { type: 'inspect', repository: 'shop', commit: after },
@@ -124,6 +126,8 @@ describe('parseWebviewMessage', () => {
     { type: 'createBranch', repository: 'shop' },
     { type: 'createTag', repository: 'shop', commit: 'main' },
     { type: 'merge', repository: 'shop' },
+    { type: 'cherryPick', repository: 'shop', commit: after, other: 'main' },
+    { type: 'reset', repository: 'shop', commit: 'HEAD~1' },
     { type: 'copy', repository: 'shop', commit: 'a secret' },
     // Only full hashes: Git would take something else for a branch or for an option.
     { type: 'inspect', repository: 'shop', commit: 'main' },
@@ -210,7 +214,7 @@ describe('parseHostMessage', () => {
   });
 
   it.each([
-    { type: 'activity', action: 'reset' },
+    { type: 'activity', action: 'explode' },
     { type: 'problem', problem: { repository: 'shop', action: 'push' } },
     {
       type: 'problem',

@@ -84,7 +84,7 @@ export function App({ host, locale }: AppProps) {
       {problem?.repository === shown.id && <ProblemBanner problem={problem} post={post} t={t} />}
       {shown.operation && (
         <OperationBanner
-          repository={shown.id}
+          repository={shown}
           operation={shown.operation}
           isBusy={action !== undefined}
           post={post}

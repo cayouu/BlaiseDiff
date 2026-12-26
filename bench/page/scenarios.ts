@@ -49,7 +49,7 @@ const some = {
   untracked: [file('untracked', 'src/cart/discount.ts'), file('untracked', 'notes.txt')],
 };
 
-const inConflict = {
+export const inConflict = {
   ...noChanges,
   conflicts: [
     file('bothModified', 'src/cart/total.ts'),
@@ -76,6 +76,7 @@ export const shop: Repository = {
   hasRemote: true,
   upstream,
   operation: undefined,
+  progress: undefined,
   groups: some,
 };
 
@@ -172,8 +173,20 @@ export const scenarios = {
     branch: undefined,
     upstream: undefined,
     operation: 'rebase',
+    progress: { commit: { hash: hashOf(4), subject: 'Compute the total' }, left: 2 },
     groups: inConflict,
   }),
+  'cherry-pick to continue': show(
+    {
+      operation: 'cherryPick',
+      progress: {
+        commit: { hash: hashOf(5), subject: 'Export the cart as a spreadsheet' },
+        left: 0,
+      },
+      groups: { ...inConflict, conflicts: [] },
+    },
+    { text: 'Export the cart as a spreadsheet' },
+  ),
   'push rejected': [
     ...show(),
     {

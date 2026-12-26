@@ -63,6 +63,15 @@ const isRepository = isShape({
   upstream: isOptional(isShape({ name: isString, ahead: isCount, behind: isCount })),
   /** What Git started and that the user has to finish. */
   operation: isOptional(isOneOf('cherryPick', 'merge', 'rebase', 'revert')),
+  /** Where it is, except for a merge. */
+  progress: isOptional(
+    isShape({
+      /** The commit that Git stopped on. Missing once the user has committed it by themselves. */
+      commit: isOptional(isShape({ hash: isHash, subject: isString })),
+      /** How many commits follow it. */
+      left: isCount,
+    }),
+  ),
   groups: isShape({
     conflicts: isFiles,
     staged: isFiles,
@@ -192,6 +201,7 @@ const isAction = isOneOf(
   'abort',
   'applyStash',
   'checkout',
+  'cherryPick',
   'commit',
   'createBranch',
   'createTag',
@@ -206,6 +216,10 @@ const isAction = isOneOf(
   'pull',
   'push',
   'pushTag',
+  'reset',
+  'resume',
+  'revert',
+  'skip',
   'stage',
   'stash',
   'unstage',
@@ -224,6 +238,8 @@ const isProblem = isShape({
       'identity',
       'localChanges',
       'locked',
+      'mergeCommit',
+      'notFinished',
       'refGone',
       'refused',
       'remoteBranchMissing',
@@ -350,6 +366,19 @@ const webviewMessages = {
   pushTag: isShape({ repository, ref: isString }),
   /** Merges a branch into the current one, by its `ref`. */
   merge: isShape({ repository, ref: isString }),
+  /**
+   * Applies a commit to the current branch. With another one, the extension asks whether those
+   * between them follow.
+   */
+  cherryPick: isShape({ repository, commit: isHash, other: isOptional(isHash) }),
+  /** Makes a commit that undoes another one. */
+  revert: isShape({ repository, commit: isHash }),
+  /** Moves the current branch to a commit: the extension asks what becomes of the files. */
+  reset: isShape({ repository, commit: isHash }),
+  /** Goes on with what Git started, once the conflicts are resolved. */
+  resume: isShape({ repository }),
+  /** Goes on without the commit that Git stopped on. */
+  skip: isShape({ repository }),
   /** Gives up what Git started and that the user has not finished. */
   abort: isShape({ repository }),
   /** Copies the hash of a commit to the clipboard. */
@@ -374,7 +403,6 @@ const webviewMessages = {
   /** Opens the diffs of all the files that differ, in a single editor. */
   openAll: isShape({ repository, ...comparison, title: isString }),
   closeProblem: isShape({}),
-  openSourceControl: isShape({}),
 };
 export type WebviewMessage = MessageOf<typeof webviewMessages>;
 

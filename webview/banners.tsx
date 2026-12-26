@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { Translate } from '../src/core/i18n.ts';
 import type { Problem, Repository, WebviewMessage } from '../src/protocol.ts';
 import { Button, Icon } from './controls.tsx';
@@ -35,7 +36,7 @@ export function ProblemBanner({ problem, post, t }: BannerProps & { problem: Pro
 }
 
 interface OperationBannerProps extends BannerProps {
-  repository: string;
+  repository: Repository;
   operation: NonNullable<Repository['operation']>;
   /** Whether an action is running. */
   isBusy: boolean;
@@ -44,24 +45,67 @@ interface OperationBannerProps extends BannerProps {
 /** What Git started and that the user has to finish. */
 export function OperationBanner(props: OperationBannerProps) {
   const { repository, operation, isBusy, post, t } = props;
+  const { id, groups, progress } = repository;
+  const banner = useRef<HTMLDivElement>(null);
+  useFocusReturn(banner);
+
+  const isUnresolved = groups.conflicts.length > 0;
+  // Without another commit to go on with, to skip this one is to abort.
+  const canSkip = progress?.commit && (operation === 'rebase' || progress.left > 0);
   return (
-    <div class="banner warning" role="status">
+    <div class="banner warning" ref={banner}>
       <Icon name="warning" />
-      <div class="text">{t(`operation.${operation}`)}</div>
-      {operation === 'merge' && (
+      <div class="text" role="status">
+        {t(`operation.${operation}`)}
+        {progress?.commit && (
+          <div>
+            <code>{progress.commit.hash.slice(0, 7)}</code> <bdi>{progress.commit.subject}</bdi>
+          </div>
+        )}
+        {progress && progress.left > 0 && (
+          <div>{t('operation.left', { count: progress.left })}</div>
+        )}
+      </div>
+      <div class="buttons">
+        {/* The commit of the user ends a merge. */}
+        {operation !== 'merge' && (
+          <Button
+            class="primary"
+            disabled={isBusy || isUnresolved}
+            reason={isUnresolved ? t('resume.conflicts') : undefined}
+            onPress={() => post({ type: 'resume', repository: id })}
+          >
+            {t('resume.name')}
+          </Button>
+        )}
+        {canSkip && (
+          <Button
+            class="secondary"
+            disabled={isBusy}
+            onPress={() => post({ type: 'skip', repository: id })}
+          >
+            {t('skip.name')}
+          </Button>
+        )}
         <Button
           class="secondary"
           disabled={isBusy}
-          onPress={() => post({ type: 'abort', repository })}
+          onPress={() => post({ type: 'abort', repository: id })}
         >
           {t('abort.name')}
         </Button>
-      )}
-      {operation === 'rebase' && (
-        <Button class="secondary" onPress={() => post({ type: 'openSourceControl' })}>
-          {t('operation.openSourceControl')}
-        </Button>
-      )}
+      </div>
     </div>
   );
+}
+
+/** The button that the user pressed goes away with the banner: the focus goes to the commits. */
+function useFocusReturn(banner: { readonly current: HTMLElement | null }): void {
+  useLayoutEffect(() => {
+    const element = banner.current;
+    return () => {
+      if (!element?.contains(document.activeElement)) return;
+      document.querySelector<HTMLElement>('[role="listbox"]')?.focus();
+    };
+  }, [banner]);
 }

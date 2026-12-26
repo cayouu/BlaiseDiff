@@ -20,6 +20,13 @@ export async function readDetails(
   return parseDetails(String(output));
 }
 
+/** The first paragraph of the message of a commit, on a single line. */
+export async function readSubject(git: Git, commit: string): Promise<string> {
+  const format = ['--format=%s', '--encoding=UTF-8'];
+  const args = ['-c', 'log.showSignature=false', 'log', '--max-count=1', ...format, commit];
+  return String(await git(args)).trim();
+}
+
 /** Reads what the user put aside, the last stash first. */
 export async function readStashes(git: Git, signal?: AbortSignal): Promise<Stash[]> {
   // With this setting, Git would write the signatures among the stashes.
@@ -54,12 +61,16 @@ export async function isAncestor(git: Git, commit: string, descendant: string): 
   }
 }
 
-/** How many commits no other branch and no other tag has than this one, given by its full name. */
-export async function countLost(git: Git, ref: string): Promise<number> {
+/**
+ * How many commits no branch and no tag would have any more without this one, given by its full
+ * name, or without HEAD. `kept` is another commit that the user keeps.
+ */
+export async function countLost(git: Git, ref: string, kept = 'HEAD'): Promise<number> {
   const [, folder, ...name] = ref.split('/');
   const folders = folder === 'tags' ? ['--tags', '--branches'] : ['--branches', '--tags'];
   // Git leaves out the name from the first folder that follows it, and only from that one.
-  const others = [`--exclude=${name.join('/')}`, ...folders, '--remotes', 'HEAD'];
+  const excluded = name.length > 0 ? [`--exclude=${name.join('/')}`] : [];
+  const others = [...excluded, ...folders, '--remotes', kept];
   return Number(await git(['rev-list', '--count', ref, '--not', ...others]));
 }
 

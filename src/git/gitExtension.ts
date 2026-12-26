@@ -35,6 +35,8 @@ export interface GitRepository {
   readonly inputBox: { value: string };
   readonly state: GitRepositoryState;
 
+  /** Looks at the files and at the branches again. */
+  status(): Promise<void>;
   add(paths: string[]): Promise<void>;
   /** Takes the files out of the index. */
   revert(paths: string[]): Promise<void>;

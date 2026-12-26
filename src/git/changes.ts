@@ -103,6 +103,7 @@ export function describeHead({
 export function describeRepository(
   repository: GitRepository,
   operation: Repository['operation'],
+  progress?: Repository['progress'],
 ): Repository {
   const groups = groupChanges(repository.state);
   const describe = (changes: readonly GitChange[]) =>
@@ -121,6 +122,7 @@ export function describeRepository(
     ...describeHead(repository),
     hasRemote: repository.state.remotes.length > 0,
     operation,
+    progress,
     groups: {
       conflicts: describe(groups.conflicts),
       staged: describe(groups.staged),
