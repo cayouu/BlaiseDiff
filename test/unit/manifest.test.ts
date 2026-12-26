@@ -48,6 +48,19 @@ it('shows pictures that the repository has, and says what is in each one', () =>
   }
 });
 
+it('says how to install it, on which VS Code, and where to ask', () => {
+  const readme = readFileSync('README.md', 'utf8');
+  const id = `${manifest.publisher}.${manifest.name}`;
+  const oldest = manifest.engines.vscode.replace(/^\^(\d+\.\d+)\.0$/, '$1');
+
+  expect(readme).toContain(`(https://marketplace.visualstudio.com/items?itemName=${id})`);
+  expect(readme).toContain(`\`ext install ${id}\``);
+  expect(new Set(readme.match(/VS Code [\d.]+(?= or later)/g))).toEqual(
+    new Set([`VS Code ${oldest}`]),
+  );
+  expect(readme).toContain(`(${manifest.qna})`);
+});
+
 it('ships a changelog that starts with its version', () => {
   const [latest] = /^## .+$/m.exec(readFileSync('CHANGELOG.md', 'utf8')) ?? [];
 

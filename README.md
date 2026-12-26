@@ -6,6 +6,12 @@ A VS Code extension that shows your Git changes before and after each commit, wi
 
 ![A tour of the tab: the changes of a file, their commit, a commit of another branch, then the current branch compared with main](docs/tour.gif)
 
+## Install
+
+From the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=blaise-aftiss.blaisediff), or in VS Code: press <kbd>Ctrl</kbd>+<kbd>P</kbd> (<kbd>Cmd</kbd>+<kbd>P</kbd> on a Mac) and run `ext install blaise-aftiss.blaisediff`. You need VS Code 1.108 or later, and [Git](https://git-scm.com).
+
+A question, a bug or an idea? Open an [issue](https://github.com/cayouu/BlaiseDiff/issues).
+
 ## What it does
 
 - **Before a commit**: review your changes, stage them, commit and push.
