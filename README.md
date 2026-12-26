@@ -16,7 +16,7 @@ A VS Code extension that shows your Git changes before and after each commit, wi
 - **From a commit**: check out its branch, or the commit itself, and create a branch that starts there.
 - **From an editor**: select lines and run _Show Line History_ to see only the commits that changed them. With the `blaisediff.inlineBlame` setting, or the _Toggle Inline Blame_ command, the end of the line of the cursor tells which commit changed it last, and its hover leads to that commit in the tab. The setting is off at first, since VS Code has its own (`git.blame.editorDecoration.enabled`).
 
-BlaiseDiff has its own entry in the activity bar: it opens the tab, and lists the repositories that are open, each with its branch. A click on one shows it in the tab.
+BlaiseDiff has its own entry in the activity bar: it opens the tab, and lists the repositories that are open, each with its branch. A click on one shows it in the tab. The blue drop in the title of the Source Control view opens the tab too, and so does <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>. The _First Steps with BlaiseDiff_ page, among the walkthroughs of the Welcome page, shows the rest.
 
 Changes open in the diff editor of VS Code. The details of a commit are beside the list, or below it with the `blaisediff.detailsPosition` setting. The tab speaks English and French. No account, no telemetry.
 
@@ -36,19 +36,20 @@ Your branch compared with `main`, like a pull request. The colours of the tab ar
 
 ## Keyboard
 
-| Key                                             | What it does                                                            |
-| ----------------------------------------------- | ----------------------------------------------------------------------- |
-| <kbd>Ctrl</kbd>+<kbd>F</kbd>                    | Goes to the search field (<kbd>Cmd</kbd> on a Mac)                      |
-| <kbd>Enter</kbd> in the search field            | Searches at once                                                        |
-| <kbd>Esc</kbd> in the search field              | Clears the words, and goes back to the list                             |
-| <kbd>↑</kbd> <kbd>↓</kbd> in the list           | Goes to the next commit; with Shift, compares the two ends              |
-| <kbd>Enter</kbd> in the list                    | Goes to the files of the commit                                         |
-| <kbd>↑</kbd> <kbd>↓</kbd> in the files          | Goes to the next file; with Shift, selects up to it                     |
-| <kbd>Enter</kbd> in the files                   | Opens the changes of the file, to stay open                             |
-| <kbd>Space</kbd> in the files                   | Opens them until another file opens; with Ctrl, selects the file or not |
-| <kbd>Esc</kbd> in the files                     | Goes back to the list                                                   |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> in the list        | Copies the hash of the commit                                           |
-| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the message | Commits, like the first button under it                                 |
+| Key                                             | What it does                                                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>     | Opens the tab, from anywhere but the terminal (<kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>G</kbd> on a Mac) |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd>                    | Goes to the search field (<kbd>Cmd</kbd> on a Mac)                                                     |
+| <kbd>Enter</kbd> in the search field            | Searches at once                                                                                       |
+| <kbd>Esc</kbd> in the search field              | Clears the words, and goes back to the list                                                            |
+| <kbd>↑</kbd> <kbd>↓</kbd> in the list           | Goes to the next commit; with Shift, compares the two ends                                             |
+| <kbd>Enter</kbd> in the list                    | Goes to the files of the commit                                                                        |
+| <kbd>↑</kbd> <kbd>↓</kbd> in the files          | Goes to the next file; with Shift, selects up to it                                                    |
+| <kbd>Enter</kbd> in the files                   | Opens the changes of the file, to stay open                                                            |
+| <kbd>Space</kbd> in the files                   | Opens them until another file opens; with Ctrl, selects the file or not                                |
+| <kbd>Esc</kbd> in the files                     | Goes back to the list                                                                                  |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> in the list        | Copies the hash of the commit                                                                          |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the message | Commits, like the first button under it                                                                |
 
 The Tab key reaches everything else: nothing in the tab needs a mouse.
 
@@ -74,7 +75,7 @@ The extension has two halves, which only exchange the messages of [`src/protocol
 | `src/`     | The extension host: Git (`git/`), the tab (`panel/`), the list of the activity bar (`sidebar/`) and the shared code (`core/`) |
 | `webview/` | What the tab shows, with [Preact](https://preactjs.com)                                                                       |
 | `l10n/`    | The messages, in each language                                                                                                |
-| `media/`   | The logo, and its drop for the activity bar and for the tab                                                                   |
+| `media/`   | The logo, its drop for the activity bar and for the tab, and the first steps (`walkthrough/`), in each language               |
 | `bench/`   | The test bench                                                                                                                |
 | `docs/`    | The pictures of this page                                                                                                     |
 

@@ -8,7 +8,7 @@ import { createTranslator, resolveLocale } from '../../src/core/i18n.ts';
 import type { TestApi } from '../../src/extension.ts';
 import type { GitApi, GitExtension } from '../../src/git/gitExtension.ts';
 import { GitRepositories } from '../../src/git/repositories.ts';
-import { listRepositories } from '../../src/sidebar/repositoryList.ts';
+import { listRepositories, OPEN } from '../../src/sidebar/repositoryList.ts';
 import { eventually, findExtension, openProject, Page } from './tools.ts';
 
 const VIEW_TYPE = 'blaisediff.main';
@@ -122,6 +122,38 @@ suite('BlaiseDiff', () => {
     await vscode.commands.executeCommand('blaisediff.open');
     await delay(500);
     assert.equal(openTabs().length, 1);
+  });
+
+  test('opens the tab from the Source Control view, on the repository of the button', async () => {
+    await vscode.commands.executeCommand('blaisediff.openFromSourceControl');
+    await eventually(() => assert.equal(openTabs().length, 1));
+    await vscode.window.tabGroups.close(openTabs());
+
+    const workspace = vscode.workspace.workspaceFolders?.[0]?.uri.toString();
+    const project = await openProject('linear');
+    const page = await Page.open();
+    // What VS Code gives to the command: the source control that has the button.
+    const { rootUri } = project.repository;
+    const source = vscode.scm.createSourceControl('git', 'Git', rootUri);
+    try {
+      await eventually(() => assert.equal(page.shown?.id, workspace));
+      await vscode.commands.executeCommand('blaisediff.openFromSourceControl', source);
+      await eventually(() => assert.equal(page.shown?.id, project.id));
+    } finally {
+      source.dispose();
+      page.close();
+      await project.close();
+    }
+  });
+
+  test('has a shortcut that VS Code does not use, except in the terminal', async () => {
+    const all = await readDefaultShortcuts();
+    const own = all.filter(({ command }) => command === OPEN);
+    assert.equal(own.length, 1);
+    assert.equal(own[0]?.when, '!terminalFocus');
+
+    const others = all.filter(({ key, command }) => key === own[0]?.key && command !== OPEN);
+    for (const { command, when = '' } of others) assert.match(when, /^terminalFocus\b/, command);
   });
 
   test('lists the repository of the workspace in the activity bar', async () => {
@@ -247,6 +279,20 @@ async function loadFirstPage(): Promise<void> {
   panel.webview.html = '<script>acquireVsCodeApi().postMessage("loaded")</script>';
   await loaded;
   panel.dispose();
+}
+
+interface Shortcut {
+  key: string;
+  command: string;
+  when?: string;
+}
+
+/** The shortcuts of VS Code and of its extensions on this system, before those of the user. */
+async function readDefaultShortcuts(): Promise<Shortcut[]> {
+  const uri = vscode.Uri.parse('vscode://defaultsettings/keybindings.json');
+  const text = (await vscode.workspace.openTextDocument(uri)).getText();
+  // The commands that have no shortcut are in comments, after the list.
+  return JSON.parse(text.replace(/^\s*\/\/.*$/gm, '')) as Shortcut[];
 }
 
 function openTabs(): vscode.Tab[] {
