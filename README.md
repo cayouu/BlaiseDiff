@@ -61,7 +61,7 @@ The extension has two halves, which only exchange the messages of [`src/protocol
 
 ### Release
 
-A tag such as `v1.0.0`, on a commit of `main` and with the version of `package.json`, starts the [release workflow](.github/workflows/release.yml). It runs the jobs of the CI on that commit, then publishes the package that they made to the Visual Studio Marketplace.
+A pull request first sets the version in `package.json` and says what changed in [`CHANGELOG.md`](CHANGELOG.md). A tag such as `v1.0.0`, on a commit of `main` and with the version of `package.json`, then starts the [release workflow](.github/workflows/release.yml). It runs the jobs of the CI on that commit, then publishes the package that they made to the Visual Studio Marketplace.
 
 No token is stored. The workflow uses [trusted publishing](https://code.visualstudio.com/api/working-with-extensions/publishing-extension): GitHub signs which workflow runs, and the Marketplace accepts it if the `blaise-aftiss` publisher has a policy for this repository, the `release.yml` workflow and the `marketplace` environment.
 

@@ -154,6 +154,8 @@ export class Page {
   }
 
   ask(message: WebviewMessage): void {
+    // The page keeps what the user writes in it: the extension does not send it back.
+    if (message.type === 'draft') this.state = receive(this.state, message);
     this.#asked.fire(message);
   }
 
