@@ -62,7 +62,7 @@ suite('Uncommitted changes', () => {
     commit('Raise the price', { all: false });
     await showsFiles({ untracked: 'new.txt' });
     await showsRemote(1, 0);
-    assert.equal(page.draft.text, '');
+    await eventually(() => assert.equal(page.draft.text, ''));
 
     commit('Add a file');
     await showsFiles({});
