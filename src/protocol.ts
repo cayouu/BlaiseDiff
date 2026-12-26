@@ -86,7 +86,7 @@ export type Repositories = Checked<typeof isRepositories>;
 
 const isLabel = isShape({
   /** `head` is HEAD when it is detached. Otherwise, it is on the current branch. */
-  kind: isOneOf('head', 'currentBranch', 'branch', 'remoteBranch', 'tag'),
+  kind: isOneOf('head', 'currentBranch', 'branch', 'remoteBranch', 'tag', 'stash'),
   name: isString,
 });
 export type Label = Checked<typeof isLabel>;
@@ -100,10 +100,28 @@ const isCommit = isShape({
   author: isString,
   /** When the author wrote it, in seconds since 1970. */
   date: isCount,
-  /** The branches and the tags that are on it. */
+  /** The branches and the tags that are on it. A stash has its own name. */
   labels: isListOf(isLabel),
 });
 export type Commit = Checked<typeof isCommit>;
+
+/** Changes that the user put aside. For Git, it is a commit that no branch has. */
+const isStash = isShape({
+  /** Its number, which changes each time that another one comes or goes: the last one has 0. */
+  index: isCount,
+  hash: isHash,
+  /** The commit that the changes were on. */
+  base: isHash,
+  /** The commit that has the untracked files, when the user put them aside too. */
+  untracked: isOptional(isHash),
+  message: isString,
+  /** The branch that the user was on. Missing when HEAD was detached. */
+  branch: isOptional(isString),
+  author: isString,
+  /** In seconds since 1970. */
+  date: isCount,
+});
+export type Stash = Checked<typeof isStash>;
 
 /** Who did something, and when. */
 const isSignature = isShape({ name: isString, email: isString, date: isCount });
@@ -171,15 +189,19 @@ const isSettings = isShape({
 export type Settings = Checked<typeof isSettings>;
 
 const isAction = isOneOf(
+  'applyStash',
   'checkout',
   'commit',
   'createBranch',
   'discard',
+  'dropStash',
   'fetch',
+  'popStash',
   'publish',
   'pull',
   'push',
   'stage',
+  'stash',
   'unstage',
 );
 export type Action = Checked<typeof isAction>;
@@ -200,6 +222,7 @@ const isProblem = isShape({
       'remoteBranchMissing',
       'remoteNotFound',
       'signature',
+      'stashGone',
       'unreachable',
     ),
   ),
@@ -256,6 +279,8 @@ const hostMessages = {
     /** The `ref` of the only branch whose commits the history has. Missing when it has them all. */
     shown: isOptional(isString),
   }),
+  /** Every stash, the last one first, each time that one of them comes or goes. */
+  stashes: isShape({ repository, stashes: isListOf(isStash) }),
   /** Answers `inspect`. */
   details: isShape({ repository, details: isCommitDetails }),
   /** Answers `compare`. */
@@ -286,6 +311,13 @@ const webviewMessages = {
   draft: isShape({ repository, draft: isDraft }),
   /** `all` stages every file first. */
   commit: isShape({ repository, draft: isDraft, all: isBoolean }),
+  /** Puts the uncommitted changes aside. The message can be empty. */
+  stash: isShape({ repository, message: isString, includeUntracked: isBoolean }),
+  /** Brings back the changes of a stash, by its hash: its number may be the one of another. */
+  applyStash: isShape({ repository, stash: isHash }),
+  /** The same, then deletes the stash. */
+  popStash: isShape({ repository, stash: isHash }),
+  dropStash: isShape({ repository, stash: isHash }),
   fetch: isShape({ repository }),
   pull: isShape({ repository }),
   push: isShape({ repository }),

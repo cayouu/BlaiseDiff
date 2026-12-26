@@ -1,4 +1,4 @@
-import { rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it, type TestContext } from 'vitest';
 import { areDivergent, explain, hasConflicts } from '../../src/git/problems.ts';
@@ -126,5 +126,51 @@ describe.concurrent('a commit', () => {
       reason: undefined,
       details: 'price.js:1: missing semicolon',
     });
+  });
+});
+
+describe.concurrent('a stash', () => {
+  /** A repository where a stash has a change and an untracked file. */
+  const makeStash = async (context: TestContext) => {
+    const repository = await makeRepository('stash', context);
+    const write = (path: string, content: string) =>
+      writeFile(join(repository.directory, path), content);
+    return { ...repository, write };
+  };
+
+  it('stops on conflicts', async (context) => {
+    const { directory, run, write } = await makeStash(context);
+    await write('cart.js', 'export const cart = null;\n');
+    await run('commit', '--quiet', '--all', '--message=Mine');
+    const error = await fail(directory, 'stash', 'pop', 'stash@{0}');
+    context.expect(hasConflicts(error)).toBe(true);
+    context.expect(reasonOf(error)).toBeUndefined();
+    context.expect(await run('stash', 'list')).toMatch(/^stash@\{0\}: On main: Show the total/);
+
+    // Git does nothing more until the user resolves them.
+    context.expect(hasConflicts(await fail(directory, 'stash', 'apply', 'stash@{1}'))).toBe(false);
+  });
+
+  it('protects the local changes', async (context) => {
+    const { directory, write } = await makeStash(context);
+    await write('cart.js', 'export const cart = null;\n');
+    const error = await fail(directory, 'stash', 'apply', 'stash@{0}');
+    context.expect(reasonOf(error)).toBe('localChanges');
+  });
+
+  it('protects the untracked files, even with conflicts elsewhere', async (context) => {
+    const { directory, run, write } = await makeStash(context);
+    await mkdir(join(directory, 'docs'), { recursive: true });
+    await write('docs/été.md', '# Mine\n');
+    context
+      .expect(reasonOf(await fail(directory, 'stash', 'apply', 'stash@{0}')))
+      .toBe('localChanges');
+
+    await run('reset', '--quiet', '--hard');
+    await write('cart.js', 'export const cart = null;\n');
+    await run('commit', '--quiet', '--all', '--message=Mine');
+    const error = await fail(directory, 'stash', 'apply', 'stash@{0}');
+    context.expect(hasConflicts(error)).toBe(true);
+    context.expect(reasonOf(error)).toBe('localChanges');
   });
 });

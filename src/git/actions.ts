@@ -3,9 +3,10 @@ import { basename } from 'node:path';
 import * as vscode from 'vscode';
 import { parseRefs, REF_FORMAT, type Ref } from '../core/history.ts';
 import type { Translate } from '../core/i18n.ts';
-import type { Draft } from '../protocol.ts';
+import type { Draft, Stash } from '../protocol.ts';
+import { readStashes } from './commits.ts';
 import { GitStatus, type GitChange, type GitRepository } from './gitExtension.ts';
-import { areDivergent, hasConflicts } from './problems.ts';
+import { areDivergent, explain, hasConflicts } from './problems.ts';
 import type { Git } from './run.ts';
 
 type Changes = readonly GitChange[];
@@ -47,7 +48,8 @@ export async function commit(
   all: boolean,
   t: Translate,
 ): Promise<void> {
-  if (!(await acceptBranch(repository, t)) || !(await saveFiles(repository, all, t))) return;
+  if (!(await acceptBranch(repository, t))) return;
+  if (!(await saveFiles(repository, 'commit', all, t))) return;
 
   const settings = settingsOf(repository);
   // The tab does not show the untracked files that the user hides.
@@ -58,6 +60,86 @@ export async function commit(
     signoff: settings.get('alwaysSignOff', false),
     signCommit: settings.get<boolean>('enableCommitSigning') === true || undefined,
   });
+}
+
+/**
+ * Puts the uncommitted changes aside. Without `includeUntracked`, the untracked files stay. The
+ * message comes from the one of the commit being written, which then starts over.
+ */
+export async function stash(
+  repository: GitRepository,
+  git: Git,
+  message: string,
+  includeUntracked: boolean,
+  t: Translate,
+): Promise<void> {
+  if (!(await saveFiles(repository, 'stash', true, t))) return;
+  const [previous] = await readStashes(git);
+  await repository.createStash({ message: message.trim(), includeUntracked });
+  const [last] = await readStashes(git);
+  if (last?.hash === previous?.hash) {
+    // Git does not put aside what changed in a submodule, and does not see it as a failure.
+    void vscode.window.showInformationMessage(t('stash.nothing'));
+    return;
+  }
+  const { inputBox } = repository;
+  if (inputBox.value === message) inputBox.value = '';
+}
+
+/** Brings back the changes of a stash, and keeps it. */
+export async function applyStash(
+  repository: GitRepository,
+  git: Git,
+  hash: string,
+  t: Translate,
+): Promise<void> {
+  const { index } = await findStash(git, hash);
+  await bringBack(repository.applyStash(index), t);
+}
+
+/** Brings back the changes of a stash and deletes it, unless there are conflicts. */
+export async function popStash(
+  repository: GitRepository,
+  git: Git,
+  hash: string,
+  t: Translate,
+): Promise<void> {
+  const { index } = await findStash(git, hash);
+  await bringBack(repository.popStash(index), t);
+}
+
+export async function dropStash(
+  repository: GitRepository,
+  git: Git,
+  hash: string,
+  t: Translate,
+): Promise<void> {
+  const { message, index } = await findStash(git, hash);
+  const question = t('dropStash.question', { name: message || nameStash(index) });
+  const answer = await ask(question, t('dropStash.detail'), t('dropStash.confirm'));
+  if (answer === undefined) return;
+  // Another stash may have come or gone while the user was thinking.
+  await repository.dropStash((await findStash(git, hash)).index);
+}
+
+/** Git only knows a stash by its number, which changes when others come and go. */
+async function findStash(git: Git, hash: string): Promise<Stash> {
+  const found = (await readStashes(git)).find((each) => each.hash === hash);
+  if (found) return found;
+  throw Object.assign(new Error(`No stash is ${hash}.`), { gitErrorCode: 'NoStashFound' });
+}
+
+const nameStash = (index: number) => `stash@{${index}}`;
+
+/** Conflicts are not a failure: the changes are back, and the tab shows the files to resolve. */
+async function bringBack(restoring: Promise<void>, t: Translate): Promise<void> {
+  try {
+    await restoring;
+  } catch (error) {
+    // Git may also leave out untracked files, when others have their names.
+    if (!hasConflicts(error) || explain(error).reason === 'localChanges') throw error;
+    void vscode.window.showInformationMessage(t('stash.inConflict'));
+  }
 }
 
 export async function pull(repository: GitRepository, t: Translate): Promise<void> {
@@ -305,9 +387,18 @@ async function acceptBranch(repository: GitRepository, t: Translate): Promise<bo
   return (await ask(t('protected.question', { branch }), '', t('protected.confirm'))) !== undefined;
 }
 
-/** Offers to save the files whose changes would miss the commit. */
-async function saveFiles(repository: GitRepository, all: boolean, t: Translate): Promise<boolean> {
-  const setting = settingsOf(repository).get<string>('promptToSaveFilesBeforeCommit', 'always');
+/** Offers to save the files whose changes would miss the commit or the stash. */
+async function saveFiles(
+  repository: GitRepository,
+  target: 'commit' | 'stash',
+  all: boolean,
+  t: Translate,
+): Promise<boolean> {
+  const [name, texts] =
+    target === 'commit'
+      ? (['promptToSaveFilesBeforeCommit', 'unsaved'] as const)
+      : (['promptToSaveFilesBeforeStash', 'unsavedStash'] as const);
+  const setting = settingsOf(repository).get<string>(name, 'always');
   const root = `${keyOf(repository.rootUri)}/`;
   const staged = new Set(repository.state.indexChanges.map(({ uri }) => keyOf(uri)));
   const isStaged = ({ uri }: vscode.TextDocument) => staged.has(keyOf(uri));
@@ -320,10 +411,10 @@ async function saveFiles(repository: GitRepository, all: boolean, t: Translate):
 
   const question =
     unsaved.length === 1
-      ? t('unsaved.file', { name: nameOf(first.uri) })
-      : t('unsaved.files', { count: unsaved.length });
-  const save = t('unsaved.save');
-  const answer = await ask(question, t('unsaved.detail'), save, t('unsaved.ignore'));
+      ? t(`${texts}.file`, { name: nameOf(first.uri) })
+      : t(`${texts}.files`, { count: unsaved.length });
+  const save = t(`${texts}.save`);
+  const answer = await ask(question, t(`${texts}.detail`), save, t(`${texts}.ignore`));
   if (answer !== save) return answer !== undefined;
 
   const saved = await Promise.all(unsaved.map((document) => document.save()));

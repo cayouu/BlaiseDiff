@@ -50,6 +50,13 @@ describe('explain', () => {
     expect(explain(error).reason).toBe('locked');
   });
 
+  it.each([
+    { gitErrorCode: 'NoStashFound' },
+    { stderr: "fatal: log for 'stash' only has 1 entries\n", exitCode: 128 },
+  ])('knows that a stash is gone (%#)', (error) => {
+    expect(explain(error).reason).toBe('stashGone');
+  });
+
   it('keeps the words of an error that is not from Git', () => {
     expect(explain(new Error('The disk is full.'))).toEqual({
       reason: undefined,

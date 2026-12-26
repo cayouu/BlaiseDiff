@@ -11,6 +11,7 @@ const ref = (name: string, kind: Ref['label']['kind']): Ref => {
     branch: 'heads',
     remoteBranch: 'remotes',
     tag: 'tags',
+    stash: '',
   };
   return { ref: `refs/${folder[kind]}/${name}`, commit, label: { kind, name } };
 };
@@ -21,10 +22,11 @@ const branches = listBranches([
   ref('develop', 'branch'),
   ref('main', 'currentBranch'),
   ref('v1.0', 'tag'),
+  ref('stash', 'stash'),
 ]);
 
 describe('listBranches', () => {
-  it('leaves out the tags and HEAD, and starts with the local branches', () => {
+  it('leaves out the tags, the stashes and HEAD, and starts with the local branches', () => {
     expect(branches).toEqual([
       { ref: 'refs/heads/develop', name: 'develop', isRemote: false, commit },
       { ref: 'refs/heads/main', name: 'main', isRemote: false, commit },

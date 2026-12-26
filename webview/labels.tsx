@@ -7,7 +7,7 @@ interface LabelsProps {
   t: Translate;
 }
 
-/** The branches and the tags that are on a commit. */
+/** The branches and the tags that are on a commit, or the name of a stash. */
 export function Labels({ labels, t }: LabelsProps) {
   if (labels.length === 0) return null;
   const names = labels.map(({ kind, name }) => `${name} (${t(`label.${kind}`)})`);
@@ -29,4 +29,5 @@ const icons: Readonly<Record<Label['kind'], string>> = {
   branch: 'git-branch',
   remoteBranch: 'cloud',
   tag: 'tag',
+  stash: 'git-stash',
 };

@@ -7,6 +7,7 @@ A VS Code extension that shows your Git changes before and after each commit, wi
 ## What it does
 
 - **Before a commit**: review your changes, stage them, commit and push.
+- **For later**: stash your changes, with a message, and with the untracked files if you want. The graph shows each stash just above the commit that it was made on, with its own shape: review its files, then apply it, pop it or drop it.
 - **After a commit**: follow the graph of the branches, all of them or a single one, and review any commit. Your uncommitted changes are its first row, linked to the current commit.
 - **Between two points**: compare two commits, two branches, or your branch with `main` since they diverged, like a pull request. The `blaisediff.baseBranch` setting chooses another branch than `main`.
 - **Among the commits**: search by message, author or hash, keep the commits of one author, or follow the history of a file, under its old names too: from a file of the tab, or with _Show File History_ on a file of the explorer or on the tab of an editor.

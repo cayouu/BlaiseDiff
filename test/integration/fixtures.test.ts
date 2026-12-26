@@ -59,6 +59,18 @@ describe.concurrent('test repositories', () => {
     context.expect(await run('status', '--porcelain')).toBe('');
   });
 
+  it('stash: the same stashes on every machine', async (context) => {
+    const { run } = await makeRepository('stash', context);
+    context
+      .expect((await run('rev-parse', 'stash@{0}', 'stash@{1}')).split('\n'))
+      .toEqual([
+        '70c1e09184721680083c249ff432bd6c622a1257',
+        '4fdcb8be8cc1566e8c3cff5c08aff8921bc12503',
+      ]);
+    context.expect(await run('symbolic-ref', '--short', 'HEAD')).toBe('main');
+    context.expect(await run('status', '--porcelain')).toBe('');
+  });
+
   it('large: 10,000 commits and 1,000 merges', async (context) => {
     const { run } = await makeRepository('large', context);
     context.expect(await run('rev-list', '--count', '--all')).toBe('10000');

@@ -173,6 +173,11 @@ describe('the files', () => {
 
 describe('the commit', () => {
   const draft = (text: string, amend = false) => ({ repository: 'shop', draft: { text, amend } });
+  /** The buttons that make a commit: another one only puts the changes aside. */
+  const choices = () =>
+    [...document.querySelectorAll<HTMLElement>('.commit button')].filter(({ textContent }) =>
+      textContent.startsWith('Commit'),
+    );
 
   it('takes the message that the user types', () => {
     const { receive, takeAsked } = open([state({ groups: modified('a') })]);
@@ -224,7 +229,7 @@ describe('the commit', () => {
   it('tells a screen reader why it is impossible, on the buttons that would make it', () => {
     const { receive } = open(scenarios.changes);
     const reasons = () =>
-      [...document.querySelectorAll('.commit button')].map((choice) => {
+      choices().map((choice) => {
         const hint = choice.getAttribute('aria-describedby');
         return hint === null ? undefined : document.getElementById(hint)?.textContent;
       });
@@ -244,9 +249,8 @@ describe('the commit', () => {
   ])('is impossible %s', (_reason, messages) => {
     const { takeAsked } = open([...scenarios.changes, ...messages]);
     takeAsked();
-    for (const choice of document.querySelectorAll<HTMLElement>('.commit button')) {
-      void click(choice);
-    }
+    expect(choices()).not.toEqual([]);
+    for (const choice of choices()) void click(choice);
     messageBox().focus();
     void press('Enter', { ctrlKey: true });
     expect(takeAsked()).toEqual([]);

@@ -9,8 +9,8 @@ import {
   type Ref,
 } from '../core/history.ts';
 import { clean, createMatcher } from '../core/search.ts';
-import type { Commit, Lines, Search } from '../protocol.ts';
-import { isAncestor } from './commits.ts';
+import type { Commit, Label, Lines, Search, Stash } from '../protocol.ts';
+import { isAncestor, readStashes } from './commits.ts';
 import type { Git } from './run.ts';
 
 /** The first rows must come fast. Then, the more the user scrolls, the more they get at once. */
@@ -36,11 +36,19 @@ export interface Page {
  * ones first. Each one comes after all its children, as the graph needs. When the user looks for
  * some of them, they are the only ones, and they come as Git lists them. Lines of a file are those
  * of a commit: their history is the one of that commit, whatever the branches.
+ *
+ * Each stash comes just before the commit that its changes were on, if the history has it: Git
+ * does not list the stashes, and the commits that they are made of mean nothing to the user.
  */
 export class History {
   readonly #git: Git;
   /** Where the branches and the tags were at the last reading. */
   #refs: readonly Ref[] = [];
+  #stashes: readonly Stash[] = [];
+  /** Those that have not come yet: the commits of the next pages may be theirs. */
+  #awaited: readonly Stash[] = [];
+  /** What is on each commit, and the names of the stashes. */
+  #labels: ReadonlyMap<string, readonly Label[]> = new Map();
   #defaultBranch: string | undefined;
   /** The full name of the only branch to show, if the user chose one. */
   #wanted: string | undefined;
@@ -66,6 +74,11 @@ export class History {
   /** The branches and the tags, at the last reading. */
   get refs(): readonly Ref[] {
     return this.#refs;
+  }
+
+  /** What the user put aside, at the last reading. The last one first. */
+  get stashes(): readonly Stash[] {
+    return this.#stashes;
   }
 
   /** The full name of the default branch of the remote, at the last reading. */
@@ -104,8 +117,8 @@ export class History {
   }
 
   /**
-   * Reads again the commits that were already read. Returns nothing if no branch and no tag moved,
-   * or if the commits are no longer wanted. `head` is the current commit.
+   * Reads again the commits that were already read. Returns nothing if no branch, no tag and no
+   * stash moved, or if the commits are no longer wanted. `head` is the current commit.
    */
   refresh(head: string | undefined): Promise<Page | undefined> {
     return this.#queue((signal) => this.#refresh(head, signal));
@@ -140,18 +153,24 @@ export class History {
 
   async #refresh(head: string | undefined, signal: AbortSignal): Promise<Page | undefined> {
     const folders = ['refs/heads', 'refs/remotes', 'refs/tags'];
-    const output = await this.#git(['for-each-ref', `--format=${REF_FORMAT}`, ...folders], {
-      signal,
-    });
+    const [output, stashes] = await Promise.all([
+      this.#git(['for-each-ref', `--format=${REF_FORMAT}`, ...folders], { signal }),
+      readStashes(this.#git, signal),
+    ]);
     const refs = parseRefs(String(output));
     const isDetached = !refs.some(({ label }) => label.kind === 'currentBranch');
     if (isDetached && head !== undefined) {
       refs.push({ ref: 'HEAD', commit: head, label: { kind: 'head', name: 'HEAD' } });
     }
-    if (this.#isRead && JSON.stringify(refs) === JSON.stringify(this.#refs)) return undefined;
+    const isSame = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+    if (this.#isRead && isSame(refs, this.#refs) && isSame(stashes, this.#stashes)) {
+      return undefined;
+    }
 
     this.#isRead = false;
     this.#refs = refs;
+    this.#stashes = stashes;
+    this.#labels = groupLabels([...refs, ...stashes.map(nameStash)]);
     this.#defaultBranch = parseDefaultBranch(String(output));
     // The branch that the user chose may be gone: the history then has them all again.
     const shown = this.#find(this.#wanted);
@@ -181,6 +200,8 @@ export class History {
     const search = this.#search;
     const isSought = search ? createMatcher(search) : () => true;
     const commits: Commit[] = [];
+    // What the user looks for has no graph, and a stash is not a commit that they made.
+    if (from === 0) this.#awaited = search ? [] : this.#stashes;
     let listed = from === 0 ? 0 : this.#listed;
     let isComplete = false;
     // The fewer commits the user looks for, the more Git lists at once to find them.
@@ -190,7 +211,8 @@ export class History {
       let used = 0;
       while (used < found.length && commits.length < size) {
         const [commit, body] = found[used++] ?? [];
-        if (commit && isSought(commit, body ?? '')) commits.push(commit);
+        if (commit && isSought(commit, body ?? ''))
+          commits.push(...this.#takeStashes(commit), commit);
       }
       listed += used;
       isComplete = used === found.length && found.length < count;
@@ -199,6 +221,22 @@ export class History {
     this.#count = from + commits.length;
     this.#listed = listed;
     return { from, commits, isComplete, head: this.#head, search };
+  }
+
+  /** The stashes to show just before a commit: those whose changes were on it. */
+  #takeStashes({ hash }: Commit): Commit[] {
+    if (this.#awaited.length === 0) return [];
+    const taken = this.#awaited.filter(({ base }) => base === hash);
+    // With a branch on it, a stash is also one of the commits: it does not come twice.
+    this.#awaited = this.#awaited.filter((stash) => stash.base !== hash && stash.hash !== hash);
+    return taken.map(({ hash: stash, base, message, author, date }) => ({
+      hash: stash,
+      parents: [base],
+      subject: message,
+      author,
+      date,
+      labels: [...(this.#labels.get(stash) ?? [])],
+    }));
   }
 
   /** The `size` commits that Git lists after the first `from` ones, each with its message. */
@@ -224,7 +262,7 @@ export class History {
       ],
       { input: this.#tips.join('\n'), signal },
     );
-    const commits = parseMessages(String(output), groupLabels(this.#refs), hasBody ? 6 : 5);
+    const commits = parseMessages(String(output), this.#labels, hasBody ? 6 : 5);
     return path === undefined ? commits : commits.slice(from);
   }
 
@@ -239,3 +277,9 @@ export class History {
       : ['--follow', count, '--stdin', '--', `:(literal)${path}`];
   }
 }
+
+const nameStash = ({ index, hash }: Stash): Ref => ({
+  ref: 'refs/stash',
+  commit: hash,
+  label: { kind: 'stash', name: `stash@{${index}}` },
+});

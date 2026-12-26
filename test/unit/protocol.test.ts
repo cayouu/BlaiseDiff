@@ -21,6 +21,10 @@ describe('parseWebviewMessage', () => {
     { type: 'discard', repository: 'shop', group: 'untracked', paths: ['a.txt'] },
     { type: 'draft', repository: 'shop', draft },
     { type: 'commit', repository: 'shop', draft, all: true },
+    { type: 'stash', repository: 'shop', message: '', includeUntracked: true },
+    { type: 'applyStash', repository: 'shop', stash: after },
+    { type: 'popStash', repository: 'shop', stash: after },
+    { type: 'dropStash', repository: 'shop', stash: after },
     { type: 'push', repository: 'shop' },
     { type: 'more', repository: 'shop', from: 500 },
     { type: 'filter', repository: 'shop', branch: 'refs/heads/main' },
@@ -78,6 +82,12 @@ describe('parseWebviewMessage', () => {
     { type: 'unstage', repository: 'shop', paths: ['a.txt', 2] },
     { type: 'draft', repository: 'shop', draft: { text: 'Fix the total' } },
     { type: 'commit', repository: 'shop', draft, all: 'yes' },
+    { type: 'stash', repository: 'shop', message: 'Try' },
+    { type: 'stash', repository: 'shop', includeUntracked: false },
+    // Only a hash: without one, the Git extension would act on another stash, or on all of them.
+    { type: 'dropStash', repository: 'shop' },
+    { type: 'dropStash', repository: 'shop', stash: 0 },
+    { type: 'popStash', repository: 'shop', stash: 'stash@{0}' },
     { type: 'more', repository: 'shop', from: -1 },
     { type: 'filter', repository: 'shop', branch: 1 },
     { type: 'search', repository: 'shop' },
@@ -203,6 +213,7 @@ describe('parseHostMessage', () => {
     { type: 'settings', settings: { details: 'above' } },
     { type: 'reading' },
     { type: 'files', repository: 'shop', after, files: [{ path: 'a.txt' }] },
+    { type: 'stashes', repository: 'shop', stashes: [{ index: 0, hash: after }] },
   ])('refuses %j', (data) => {
     expect(parseHostMessage(data)).toBeUndefined();
   });

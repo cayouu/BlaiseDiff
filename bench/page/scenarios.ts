@@ -9,10 +9,12 @@ import type {
 } from '../../src/protocol.ts';
 import type { Comparison } from '../../webview/comparison.ts';
 import {
+  aside,
   branchesOf,
   FEW,
   hashOf,
   huge,
+  lastStash,
   readHistory,
   tangled,
   usual,
@@ -137,6 +139,7 @@ const show = (
     base: 'refs/remotes/origin/main',
     shown: undefined,
   },
+  { type: 'stashes', repository: 'shop', stashes: [...(story.stashes ?? [])] },
   readHistory(story, 0, undefined, search),
 ];
 
@@ -216,6 +219,9 @@ export const scenarios = {
     groups: { ...inConflict, untracked: [file('untracked', `${long}/${long}/${long}.ts`)] },
   }),
   '10,000 files': show({ groups: many }),
+  stashes: show({}, { text: 'Round the total' }, aside),
+  'stashes during a merge': show({ operation: 'merge', groups: inConflict }, {}, aside),
+  stash: show({}, {}, aside),
   commit: show(),
   'commit with long names': show(),
   'commit from right to left': show(),
@@ -257,6 +263,9 @@ export const stories: Partial<Record<keyof typeof scenarios, Story>> = {
   'first commit': empty,
   'branches and merges': tangled,
   '100,000 commits': huge,
+  stashes: aside,
+  'stashes during a merge': aside,
+  stash: aside,
 };
 
 /** The commit that is selected when the tab opens, in some of the scenarios. */
@@ -272,6 +281,7 @@ export const selections: Partial<Record<keyof typeof scenarios, string>> = {
   'history of a file': hashOf(3),
   'history of lines': hashOf(3),
   'details below': hashOf(1),
+  stash: lastStash,
 };
 
 /** What is compared when the tab opens, in some of the scenarios. */

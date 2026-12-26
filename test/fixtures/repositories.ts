@@ -3,8 +3,8 @@
  * They are identical each time and on every machine, down to the commit hashes.
  */
 import { execFile } from 'node:child_process';
-import { appendFile, mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { appendFile, mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 
 interface Commit {
@@ -22,10 +22,22 @@ interface Commit {
   renames?: Record<string, string>;
 }
 
+/** Changes put aside. */
+interface Stash {
+  /** Where the user is. */
+  branch: string;
+  message?: string;
+  /** The untracked files are only put aside with `includeUntracked`. */
+  files: Record<string, string>;
+  includeUntracked?: boolean;
+}
+
 interface Fixture {
   commits: Commit[];
   /** Checks out this commit instead of `main`, which detaches HEAD. */
   detachedAt?: string;
+  /** Made one after the other, once the commits are there: the last one is `stash@{0}`. */
+  stashes?: Stash[];
 }
 
 const linear: Commit[] = [
@@ -142,6 +154,23 @@ const conflict: Commit[] = [
   },
 ];
 
+/** One stash on a branch, without a message, then one on `main`, with a new file. */
+const stashes: Stash[] = [
+  {
+    branch: 'feature/search',
+    files: { 'search.js': 'export const search = (text) => [text];\n' },
+  },
+  {
+    branch: 'main',
+    message: 'Show the total: first try',
+    files: {
+      'cart.js': 'export const cart = [];\nexport const total = () => 42;\n',
+      'docs/été.md': '# Total\n',
+    },
+    includeUntracked: true,
+  },
+];
+
 /** 10,000 commits. A branch leaves `main` every ten commits, and is merged two commits later. */
 const large: Commit[] = Array.from({ length: 10_000 }, (_, index): Commit => {
   const id = (offset = 0) => `c${index + offset}`;
@@ -164,6 +193,7 @@ const fixtures = {
   conflict: { commits: conflict },
   empty: { commits: [] },
   detached: { commits: linear, detachedAt: 'notes' },
+  stash: { commits: merge, stashes },
   large: { commits: large },
 } satisfies Record<string, Fixture>;
 
@@ -172,7 +202,7 @@ export const fixtureNames = Object.keys(fixtures) as FixtureName[];
 
 /** Makes the repository in this directory, which must be empty or missing. */
 export async function createRepository(name: FixtureName, directory: string): Promise<void> {
-  const { commits, detachedAt }: Fixture = fixtures[name];
+  const { commits, detachedAt, stashes: aside = [] }: Fixture = fixtures[name];
 
   await mkdir(directory, { recursive: true });
   await git(directory, ['init', '--quiet', '--initial-branch=main']);
@@ -191,13 +221,35 @@ export async function createRepository(name: FixtureName, directory: string): Pr
   } else {
     await git(directory, ['reset', '--quiet', '--hard']);
   }
+  for (const [index, { branch, message, files, includeUntracked }] of aside.entries()) {
+    await git(directory, ['checkout', '--quiet', branch]);
+    for (const [name, content] of Object.entries(files)) {
+      await mkdir(dirname(join(directory, name)), { recursive: true });
+      await writeFile(join(directory, name), content);
+    }
+    const date = dateOf(commits.length + index);
+    await git(
+      directory,
+      [
+        ...['stash', 'push', '--quiet'],
+        ...(includeUntracked ? ['--include-untracked'] : []),
+        ...(message === undefined ? [] : ['--message', message]),
+      ],
+      '',
+      { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+    );
+  }
 }
+
+/** The commits are an hour apart. */
+const dateOf = (index: number) => `${Date.UTC(2026, 0, 5, 9) / 1000 + index * 3600} +0100`;
 
 /** Runs Git without the settings of the user nor those of the machine. */
 export async function git(
   directory: string,
   args: readonly string[],
   input: string | Buffer = '',
+  variables: Readonly<Record<string, string>> = {},
 ): Promise<string> {
   const inherited = Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'));
   const running = promisify(execFile)('git', args, {
@@ -208,6 +260,7 @@ export async function git(
       GIT_CONFIG_NOSYSTEM: '1',
       // Like VS Code, whatever the language of the machine.
       LC_ALL: 'en_US.UTF-8',
+      ...variables,
     },
     windowsHide: true,
   });
@@ -230,8 +283,7 @@ function toFastImport(commits: readonly Commit[]): Buffer {
 
   commits.forEach((commit, index) => {
     const author = commit.author ?? 'Ana';
-    const date = Date.UTC(2026, 0, 5, 9) / 1000 + index * 3600;
-    const identity = `${author} <${author.toLowerCase()}@example.com> ${date} +0100`;
+    const identity = `${author} <${author.toLowerCase()}@example.com> ${dateOf(index)}`;
     const previous = commits[index - 1];
     const [first, ...others] = commit.parents ?? (previous ? [previous.id] : []);
 

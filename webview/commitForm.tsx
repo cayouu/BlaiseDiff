@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from 'preact/hooks';
 import type { Translate } from '../src/core/i18n.ts';
 import type { Action, Draft, Repository, WebviewMessage } from '../src/protocol.ts';
 import { findChoices } from './commitChoices.ts';
-import { Button } from './controls.tsx';
+import { Button, Icon } from './controls.tsx';
 
 interface CommitFormProps {
   repository: Repository;
@@ -18,6 +18,8 @@ export function CommitForm({ repository, draft: received, action, post, t }: Com
   const [draft, setDraft] = useState(received);
   useLayoutEffect(() => setDraft(received), [received]);
 
+  /** Whether a stash also puts the untracked files aside. */
+  const [areUntrackedAdded, addUntracked] = useState(false);
   const { id, commit: head, groups, operation } = repository;
   // Git cannot amend a commit while it waits for the user to finish something else.
   const canAmend = head !== undefined && operation === undefined;
@@ -31,6 +33,9 @@ export function CommitForm({ repository, draft: received, action, post, t }: Com
   const choices = findChoices(repository, amend);
   const isBlocked = groups.conflicts.length > 0 || operation === 'rebase';
   const isReady = !isBlocked && action === undefined && draft.text.trim() !== '';
+  // Git needs a commit to go back to, and would forget the merge that is in progress.
+  const canStash = head !== undefined && operation === undefined && groups.conflicts.length === 0;
+  const stashable = canStash ? countStashable(repository, areUntrackedAdded) : 0;
   const commit = (all: boolean) =>
     post({ type: 'commit', repository: id, draft: { ...draft, amend }, all });
   const warning = findWarning(repository, amend, t);
@@ -40,7 +45,7 @@ export function CommitForm({ repository, draft: received, action, post, t }: Com
       <textarea
         aria-label={t('commit.message')}
         placeholder={t('commit.placeholder', { shortcut: t('commit.shortcut') })}
-        readOnly={action === 'commit'}
+        readOnly={action === 'commit' || action === 'stash'}
         value={draft.text}
         onInput={({ currentTarget }) => write({ text: currentTarget.value })}
         onKeyDown={(event) => {
@@ -57,6 +62,16 @@ export function CommitForm({ repository, draft: received, action, post, t }: Com
             onChange={({ currentTarget }) => write({ amend: currentTarget.checked })}
           />{' '}
           {t('commit.amend')}
+        </label>
+      )}
+      {canStash && groups.untracked.length > 0 && (
+        <label>
+          <input
+            type="checkbox"
+            checked={areUntrackedAdded}
+            onChange={({ currentTarget }) => addUntracked(currentTarget.checked)}
+          />{' '}
+          {t('stash.untracked')}
         </label>
       )}
       {warning !== undefined && (
@@ -76,12 +91,35 @@ export function CommitForm({ repository, draft: received, action, post, t }: Com
             {t(label, { count })}
           </Button>
         ))}
+        <Button
+          class="secondary"
+          title={t('stash.title')}
+          disabled={action !== undefined || stashable === 0}
+          onPress={() =>
+            post({
+              type: 'stash',
+              repository: id,
+              // The message of the commit that the user amends is not the one of the stash.
+              message: amend ? '' : draft.text,
+              includeUntracked: areUntrackedAdded,
+            })
+          }
+        >
+          <Icon name="git-stash" /> {t('stash.name', { count: stashable })}
+        </Button>
       </div>
     </section>
   );
 }
 
 const nothing = { label: 'commit.staged', all: false, count: 0 } as const;
+
+/** How many files a stash would put aside. */
+function countStashable({ groups }: Repository, areUntrackedAdded: boolean): number {
+  const { staged, unstaged, untracked } = groups;
+  const files = [...staged, ...unstaged, ...(areUntrackedAdded ? untracked : [])];
+  return new Set(files.map(({ path }) => path)).size;
+}
 
 /** The `id` of what the user should know before they commit, which the buttons refer to. */
 const HINT = 'commit-hint';

@@ -159,7 +159,8 @@ export function Details(props: DetailsProps) {
   );
 }
 
-function Fact({ name, children }: { name: string; children: ComponentChildren }) {
+/** A line about a commit: what it is, then what it says. */
+export function Fact({ name, children }: { name: string; children: ComponentChildren }) {
   return (
     <>
       <dt>{name}</dt>
