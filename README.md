@@ -4,6 +4,8 @@
 
 A VS Code extension that shows your Git changes before and after each commit, with the branch graph, in a single tab. Inspired by the _Git Changes_ and _Git Repository_ windows of Visual Studio.
 
+![A tour of the tab: the changes of a file, their commit, a commit of another branch, then the current branch compared with main](docs/tour.gif)
+
 ## What it does
 
 - **Before a commit**: review your changes, stage them, commit and push.
@@ -17,6 +19,22 @@ A VS Code extension that shows your Git changes before and after each commit, wi
 BlaiseDiff has its own entry in the activity bar: it opens the tab, and lists the repositories that are open, each with its branch. A click on one shows it in the tab.
 
 Changes open in the diff editor of VS Code. The details of a commit are beside the list, or below it with the `blaisediff.detailsPosition` setting. The tab speaks English and French. No account, no telemetry.
+
+## What it looks like
+
+The graph of all the branches, with the details of a commit beside it:
+
+![On the left, the graph of the branches. On the right, a merge commit with its tag, its author, its hash, its two parents and the file that it changed](docs/commit.png)
+
+A stash, just above the commit that it was made on:
+
+![On the left, two stashes in the graph, drawn as squares. On the right, one of them with its files and the Apply, Pop and Drop buttons](docs/stash.png)
+
+Your branch compared with `main`, like a pull request. The colours of the tab are those of your theme, high contrast included:
+
+![In a light theme. On the left, the two branches to compare and the four files that differ. On the right, the changes of one of these files](docs/compare.png)
+
+## Keyboard
 
 | Key                                             | What it does                                                            |
 | ----------------------------------------------- | ----------------------------------------------------------------------- |
@@ -32,7 +50,7 @@ Changes open in the diff editor of VS Code. The details of a commit are beside t
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> in the list        | Copies the hash of the commit                                           |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the message | Commits, like the first button under it                                 |
 
-The Tab key reaches everything else: nothing in the tab needs a mouse. Its colours are those of your theme, high contrast included.
+The Tab key reaches everything else: nothing in the tab needs a mouse.
 
 ## Development
 
@@ -58,6 +76,7 @@ The extension has two halves, which only exchange the messages of [`src/protocol
 | `l10n/`    | The messages, in each language                                                                                                |
 | `media/`   | The logo, and its drop for the activity bar and for the tab                                                                   |
 | `bench/`   | The test bench                                                                                                                |
+| `docs/`    | The pictures of this page                                                                                                     |
 
 ### Release
 
