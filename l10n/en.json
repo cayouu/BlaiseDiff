@@ -45,9 +45,17 @@
   "search.anyAuthor": "Show the commits of every author",
   "search.byAuthor": "Show only the commits of this author",
   "search.path": "Only the commits that changed {path}",
+  "search.line": "Only the commits that changed line {from} of {path}",
+  "search.lines": "Only the commits that changed lines {from} to {to} of {path}",
   "search.anyPath": "Show the commits of every file",
   "fileHistory.title": "Show the history of this file",
   "fileHistory.none": "This file is not in a Git repository that is open.",
+  "lineHistory.none": "These lines are not committed yet.",
+
+  "blame.line": "{author}, {when} • {subject}",
+  "blame.uncommitted": "Not committed yet",
+  "blame.show": "Show in BlaiseDiff",
+  "blame.lineHistory": "History of the line",
 
   "label.head": "HEAD, detached",
   "label.currentBranch": "Current branch",

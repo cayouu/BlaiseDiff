@@ -2,10 +2,13 @@
   "extension.description": "Les modifications Git avant et après chaque commit, avec le graphe des branches, dans un seul onglet.",
   "command.open.title": "Ouvrir",
   "command.showFileHistory.title": "Afficher l’historique du fichier",
+  "command.showLineHistory.title": "Afficher l’historique des lignes",
+  "command.toggleInlineBlame.title": "Activer ou désactiver le blame en ligne",
   "configuration.baseBranch.description": "La branche à laquelle comparer la vôtre, comme `main` ou `origin/develop`. Si ce réglage est vide ou si le dépôt n’a pas cette branche, BlaiseDiff prend la branche par défaut du dépôt distant, ou sinon `main` ou `master`.",
   "configuration.detailsPosition.description": "Où l’onglet affiche ce que la ligne sélectionnée concerne : les fichiers à commiter, un commit ou une comparaison.",
   "configuration.detailsPosition.beside": "À côté de la liste des commits. En dessous si l’onglet est étroit.",
   "configuration.detailsPosition.below": "Toujours sous la liste des commits.",
+  "configuration.inlineBlame.description": "Affiche, à la fin de la ligne où se trouve le curseur, le commit qui l’a modifiée en dernier : son auteur, son âge et son message. VS Code a son propre réglage pour cela, `git.blame.editorDecoration.enabled` : n’activez que l’un des deux.",
   "capabilities.untrustedWorkspaces.description": "BlaiseDiff exécute Git dans vos dépôts : il reste inactif tant que vous n’approuvez pas l’espace de travail.",
   "capabilities.virtualWorkspaces.description": "BlaiseDiff a besoin d’un dépôt sur le disque et de Git en ligne de commande."
 }

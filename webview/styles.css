@@ -442,10 +442,16 @@ button:is(.primary, .secondary):focus-visible {
   background: var(--vscode-badge-background);
 }
 
+.criterion .value {
+  display: flex;
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+/* A long path is cut, not the lines that follow it. */
 .criterion bdi {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .commits {

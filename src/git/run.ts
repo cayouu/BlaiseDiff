@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 
 interface Options {
   /** What Git reads on its standard input. */
-  input?: string;
+  input?: string | undefined;
   signal?: AbortSignal | undefined;
 }
 

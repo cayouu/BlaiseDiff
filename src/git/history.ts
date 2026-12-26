@@ -9,7 +9,7 @@ import {
   type Ref,
 } from '../core/history.ts';
 import { clean, createMatcher } from '../core/search.ts';
-import type { Commit, Search } from '../protocol.ts';
+import type { Commit, Lines, Search } from '../protocol.ts';
 import { isAncestor } from './commits.ts';
 import type { Git } from './run.ts';
 
@@ -34,7 +34,8 @@ export interface Page {
 /**
  * The commits of all the branches and tags of a repository, or of a single branch, the most recent
  * ones first. Each one comes after all its children, as the graph needs. When the user looks for
- * some of them, they are the only ones, and they come as Git lists them.
+ * some of them, they are the only ones, and they come as Git lists them. Lines of a file are those
+ * of a commit: their history is the one of that commit, whatever the branches.
  */
 export class History {
   readonly #git: Git;
@@ -80,12 +81,16 @@ export class History {
   /** The next `refresh` will only read the commits of this branch. Without it, all of them. */
   show(branch: string | undefined): void {
     this.#wanted = branch;
+    // The branch may not have the lines that the user followed: their file remains.
+    if (branch !== undefined && this.#search) this.#search = { ...this.#search, lines: undefined };
     this.forget();
   }
 
   /** The next `refresh` will only read the commits that the user looks for. */
   search(search: Search | undefined): void {
     this.#search = clean(search);
+    // Lines are those of a commit, which the branch that the user chose may not have.
+    if (this.#search?.lines) this.#wanted = undefined;
     this.forget();
   }
 
@@ -205,7 +210,7 @@ export class History {
   ): Promise<[Commit, string][]> {
     // Git refuses to list the commits of a repository that has none.
     if (this.#tips.length === 0) return [];
-    const { text = '', path } = search ?? {};
+    const { text = '', path, lines } = search ?? {};
     const hasBody = text !== '';
     const output = await this.#git(
       [
@@ -215,14 +220,22 @@ export class History {
         '--encoding=UTF-8',
         // The graph needs each commit after its children. What the user looks for has no graph.
         ...(search ? [] : ['--date-order']),
-        ...(path === undefined
-          ? [`--skip=${from}`, `--max-count=${size}`, '--stdin']
-          : // Git only follows a file under its old names from the first commit that it lists.
-            ['--follow', `--max-count=${from + size}`, '--stdin', '--', `:(literal)${path}`]),
+        ...this.#limit(from, size, path, lines),
       ],
       { input: this.#tips.join('\n'), signal },
     );
     const commits = parseMessages(String(output), groupLabels(this.#refs), hasBody ? 6 : 5);
     return path === undefined ? commits : commits.slice(from);
+  }
+
+  /** What tells Git which commits to list, and from which ones. */
+  #limit(from: number, size: number, path: string | undefined, lines: Lines | undefined): string[] {
+    if (path === undefined) return [`--skip=${from}`, `--max-count=${size}`, '--stdin'];
+    // Git only follows a file under its old names from the first commit that it lists.
+    const count = `--max-count=${from + size}`;
+    return lines
+      ? // Without the changes of the lines, which Git would write after each commit.
+        ['--no-patch', count, `-L${lines.from},${lines.to}:${path}`, lines.commit]
+      : ['--follow', count, '--stdin', '--', `:(literal)${path}`];
   }
 }
