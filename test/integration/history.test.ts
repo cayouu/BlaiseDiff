@@ -340,6 +340,30 @@ describe.concurrent('the history', () => {
     context.expect(await history.readMore(1)).toMatchObject({ commits: [], isComplete: true });
   });
 
+  it('forgets what Git has just found when the user wants something else', async (context) => {
+    const { git: read } = await makeRepository('merge', context);
+    /** What happens once Git has listed the commits: it is too late to stop it. */
+    let afterwards: (() => void) | undefined;
+    const history = new History(async (args, options) => {
+      const output = await read(args, options);
+      if (args.includes('log')) {
+        afterwards?.();
+        afterwards = undefined;
+      }
+      return output;
+    });
+    await history.refresh(main);
+
+    let wanted: ReturnType<History['refresh']> | undefined;
+    afterwards = () => {
+      history.search({ text: 'total', author: undefined, path: undefined, lines: undefined });
+      wanted = history.refresh(main);
+    };
+    history.show('refs/heads/feature/export');
+    context.expect(await history.refresh(main)).toBeUndefined();
+    context.expect((await wanted)?.search?.text).toBe('total');
+  });
+
   it('comes page after page', async (context) => {
     const { git: read, run } = await makeRepository('large', context);
     const history = new History(read);
