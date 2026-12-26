@@ -6,6 +6,8 @@ import { Button, Icon } from './controls.tsx';
 
 interface CommitFormProps {
   repository: Repository;
+  /** Whether the others are merged into the current branch. */
+  isBase: boolean;
   /** The commit being written, the last time that something else than this form changed it. */
   draft: Draft;
   /** The action being done, if any. */
@@ -14,7 +16,8 @@ interface CommitFormProps {
   t: Translate;
 }
 
-export function CommitForm({ repository, draft: received, action, post, t }: CommitFormProps) {
+export function CommitForm(props: CommitFormProps) {
+  const { repository, isBase, draft: received, action, post, t } = props;
   const [draft, setDraft] = useState(received);
   useLayoutEffect(() => setDraft(received), [received]);
 
@@ -38,7 +41,7 @@ export function CommitForm({ repository, draft: received, action, post, t }: Com
   const stashable = canStash ? countStashable(repository, areUntrackedAdded) : 0;
   const commit = (all: boolean) =>
     post({ type: 'commit', repository: id, draft: { ...draft, amend }, all });
-  const warning = findWarning(repository, amend, t);
+  const warning = findWarning(repository, isBase, amend, t);
 
   return (
     <section class="commit" aria-label={t('commit.message')}>
@@ -138,12 +141,15 @@ const HINT = 'commit-hint';
 /** Why the user cannot commit, or what they should know before. */
 function findWarning(
   { branch, commit, groups, operation, upstream }: Repository,
+  isBase: boolean,
   amend: boolean,
   t: Translate,
 ): string | undefined {
   if (operation === 'rebase') return t('commit.rebase');
   if (groups.conflicts.length > 0) return t('commit.conflicts');
-  if (amend && upstream?.ahead === 0) return t('commit.pushed', { upstream: upstream.name });
+  if (amend && upstream?.ahead === 0) {
+    return t(isBase ? 'commit.pushedBase' : 'commit.pushed', { upstream: upstream.name });
+  }
   if (branch === undefined && commit !== undefined) return t('commit.detached');
   return undefined;
 }

@@ -12,6 +12,7 @@ import type { Drafts } from '../git/drafts.ts';
 import type { GitChange, GitRepository } from '../git/gitExtension.ts';
 import { History, type Page } from '../git/history.ts';
 import { explain } from '../git/problems.ts';
+import { publish, push } from '../git/push.ts';
 import { rebase } from '../git/rebase.ts';
 import * as refs from '../git/refs.ts';
 import * as replay from '../git/replay.ts';
@@ -238,10 +239,10 @@ export class Conversation implements vscode.Disposable {
         await queue.add(id, 'pull', () => actions.pull(repository, t));
         break;
       case 'push':
-        await queue.add(id, 'push', () => actions.push(repository));
+        await queue.add(id, 'push', () => push(repository, repositories.gitIn(repository), t));
         break;
       case 'publish':
-        await queue.add(id, 'publish', () => actions.publish(repository, t));
+        await queue.add(id, 'publish', () => publish(repository, t));
         break;
       case 'more':
         if (this.#history?.id !== id) break;

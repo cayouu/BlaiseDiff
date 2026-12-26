@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useReducer, useState } from 'preact/hooks';
+import { isBaseBranch } from '../src/core/branches.ts';
 import { createTranslator, type Locale } from '../src/core/i18n.ts';
 import type { WebviewMessage } from '../src/protocol.ts';
 import { OperationBanner, ProblemBanner } from './banners.tsx';
@@ -106,6 +107,7 @@ export function App({ host, locale }: AppProps) {
       >
         <CommitForm
           repository={shown}
+          isBase={isBaseBranch(shown, branches?.base)}
           draft={draft.repository === shown.id ? draft.draft : initialState.draft.draft}
           action={action}
           post={post}

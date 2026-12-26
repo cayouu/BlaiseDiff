@@ -157,6 +157,11 @@
     "many": "{count} de commits de la branche sont déjà sur « {upstream} » : il faudra forcer le prochain push, et ceux qui travaillent sur cette branche devront la reprendre.",
     "other": "{count} commits de la branche sont déjà sur « {upstream} » : il faudra forcer le prochain push, et ceux qui travaillent sur cette branche devront la reprendre."
   },
+  "rebase.pushedBase": {
+    "one": "{count} commit de la branche est déjà sur « {upstream} », dans laquelle les autres sont fusionnées : BlaiseDiff ne poussera plus la branche, car il n’y force jamais un push.",
+    "many": "{count} de commits de la branche sont déjà sur « {upstream} », dans laquelle les autres sont fusionnées : BlaiseDiff ne poussera plus la branche, car il n’y force jamais un push.",
+    "other": "{count} commits de la branche sont déjà sur « {upstream} », dans laquelle les autres sont fusionnées : BlaiseDiff ne poussera plus la branche, car il n’y force jamais un push."
+  },
   "rebase.aside": {
     "one": "{count} fichier a des modifications non commitées : Git les mettra de côté, puis les ramènera à la fin.",
     "many": "{count} de fichiers ont des modifications non commitées : Git les mettra de côté, puis les ramènera à la fin.",
@@ -164,6 +169,13 @@
   },
   "rebase.confirm": "Rebaser",
   "rebase.confirmAside": "Mettre de côté et rebaser",
+  "force.question": "Forcer le push de « {branch} » vers « {upstream} » ?",
+  "force.detail": {
+    "one": "Vous avez rebasé ou modifié « {branch} » depuis son dernier push. {count} commit de « {upstream} » sera remplacé par les vôtres, et ceux qui travaillent sur cette branche devront la reprendre.\n\nGit refusera si quelqu’un a poussé entre-temps.",
+    "many": "Vous avez rebasé ou modifié « {branch} » depuis son dernier push. {count} de commits de « {upstream} » seront remplacés par les vôtres, et ceux qui travaillent sur cette branche devront la reprendre.\n\nGit refusera si quelqu’un a poussé entre-temps.",
+    "other": "Vous avez rebasé ou modifié « {branch} » depuis son dernier push. {count} commits de « {upstream} » seront remplacés par les vôtres, et ceux qui travaillent sur cette branche devront la reprendre.\n\nGit refusera si quelqu’un a poussé entre-temps."
+  },
+  "force.confirm": "Forcer le push",
   "reset.name": "Reset de {name} sur ce commit…",
   "reset.question": "« {name} » ira sur {commit}. Que voulez-vous faire des fichiers ?",
   "reset.soft": "Tout garder, indexé (soft)",
@@ -333,7 +345,8 @@
   "commit.conflicts": "Résolvez les conflits et indexez les fichiers avant de commiter.",
   "commit.rebase": "Le rebase crée les commits lui-même : indexez les fichiers, puis continuez-le.",
   "commit.detached": "HEAD est détachée : un commit fait ici n’est sur aucune branche.",
-  "commit.pushed": "Ce commit est déjà sur {upstream}. Le pousser à nouveau après l’avoir modifié demande un push forcé, que BlaiseDiff ne fait pas.",
+  "commit.pushed": "Ce commit est déjà sur {upstream}. Une fois modifié, il faudra forcer le prochain push : BlaiseDiff vous le demandera d’abord.",
+  "commit.pushedBase": "Ce commit est déjà sur {upstream}. BlaiseDiff ne force jamais un push sur cette branche, dans laquelle les autres sont fusionnées.",
 
   "stash.name": "Stash ({count})",
   "stash.title": "Mettre ces modifications de côté, pour les reprendre plus tard. Le message est facultatif.",
@@ -449,6 +462,8 @@
 
   "problem.authentication": "Le dépôt distant a refusé votre compte. Vérifiez que vous êtes connecté et que vous avez le droit d’utiliser ce dépôt.",
   "problem.behind": "La branche distante a des commits que vous n’avez pas. Faites un pull, puis poussez à nouveau.",
+  "problem.baseRewritten": "Vous avez rebasé ou modifié des commits que le dépôt distant a déjà, sur la branche dans laquelle les autres sont fusionnées. BlaiseDiff n’y force jamais un push.",
+  "problem.overtaken": "Quelqu’un a poussé entre-temps : rien n’a été remplacé. Faites un fetch, puis regardez ce qu’il y a de nouveau.",
   "problem.identity": "Git ne sait pas qui vous êtes. Réglez user.name et user.email dans Git, puis réessayez.",
   "problem.localChanges": "Git s’est arrêté, car il aurait écrasé des modifications que vous n’avez pas commitées. Commitez-les, mettez-les de côté ou abandonnez-les, puis réessayez.",
   "problem.locked": "Une autre commande Git est en cours dans ce dépôt. Réessayez quand elle sera terminée.",

@@ -1,4 +1,4 @@
-import type { Branch } from '../protocol.ts';
+import type { Branch, Repository } from '../protocol.ts';
 import type { Ref } from './history.ts';
 
 /** The branches among these references, the local ones first. */
@@ -28,4 +28,13 @@ export function findBase(
     named('main') ??
     named('master');
   return found?.ref;
+}
+
+/** Whether the user is on this branch, or on one that they push to it. */
+export function isBaseBranch(
+  { branch, upstream }: Pick<Repository, 'branch' | 'upstream'>,
+  base: string | undefined,
+): boolean {
+  if (base === undefined || branch === undefined) return false;
+  return base === `refs/heads/${branch}` || base === `refs/remotes/${upstream?.name}`;
 }

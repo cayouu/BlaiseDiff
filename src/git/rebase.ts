@@ -6,6 +6,7 @@ import { ask, findRef, readRefs, shorten } from './actions.ts';
 import { describeHead, groupChanges } from './changes.ts';
 import { isAncestor, readRebase, type Rebase } from './commits.ts';
 import type { GitRepository } from './gitExtension.ts';
+import { isOnBase } from './push.ts';
 import { start, type Tools } from './replay.ts';
 
 /**
@@ -26,10 +27,13 @@ export async function rebase(repository: GitRepository, tools: Tools, onto: stri
 
   const { staged, unstaged } = groupChanges(repository.state);
   const files = new Set([...staged, ...unstaged].map(({ uri }) => uri.toString()));
-  const plan = await readRebase(git, onto, upstream?.name);
+  const [plan, isBase] = await Promise.all([
+    readRebase(git, onto, upstream?.name),
+    isOnBase(repository, git),
+  ]);
   const answer = await ask(
     t('rebase.question', names),
-    describe(plan, files.size, target, upstream?.name, t),
+    describe(plan, isBase, files.size, target, upstream?.name, t),
     t(files.size > 0 ? 'rebase.confirmAside' : 'rebase.confirm'),
   );
   if (answer === undefined) return;
@@ -39,6 +43,7 @@ export async function rebase(repository: GitRepository, tools: Tools, onto: stri
 /** What the user should know before they agree, a paragraph for each thing. */
 function describe(
   { replayed, merges, pushed }: Rebase,
+  isBase: boolean,
   files: number,
   onto: string,
   upstream = '',
@@ -47,7 +52,9 @@ function describe(
   return [
     replayed > 0 ? t('rebase.replayed', { count: replayed, onto }) : t('rebase.forward', { onto }),
     ...(merges > 0 ? [t('rebase.merges', { count: merges })] : []),
-    ...(pushed > 0 ? [t('rebase.pushed', { count: pushed, upstream })] : []),
+    ...(pushed > 0
+      ? [t(isBase ? 'rebase.pushedBase' : 'rebase.pushed', { count: pushed, upstream })]
+      : []),
     ...(files > 0 ? [t('rebase.aside', { count: files })] : []),
   ].join('\n\n');
 }

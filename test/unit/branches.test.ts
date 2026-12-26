@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hashOf } from '../../bench/page/commits.ts';
-import { findBase, listBranches } from '../../src/core/branches.ts';
+import { findBase, isBaseBranch, listBranches } from '../../src/core/branches.ts';
 import type { Ref } from '../../src/core/history.ts';
 
 const commit = hashOf(1);
@@ -53,5 +53,20 @@ describe('findBase', () => {
   it('takes a local branch when there is no remote', () => {
     expect(findBase(branches.slice(0, 2), '', undefined)).toBe('refs/heads/main');
     expect(findBase(branches.slice(0, 1), '', undefined)).toBeUndefined();
+  });
+});
+
+describe('isBaseBranch', () => {
+  const upstream = { name: 'origin/main', ahead: 0, behind: 0 };
+
+  it('knows it by its own name, or by the one of the remote', () => {
+    expect(isBaseBranch({ branch: 'main', upstream: undefined }, 'refs/heads/main')).toBe(true);
+    expect(isBaseBranch({ branch: 'mine', upstream }, 'refs/remotes/origin/main')).toBe(true);
+  });
+
+  it('leaves the other ones out', () => {
+    expect(isBaseBranch({ branch: 'mine', upstream }, 'refs/heads/main')).toBe(false);
+    expect(isBaseBranch({ branch: 'main', upstream: undefined }, undefined)).toBe(false);
+    expect(isBaseBranch({ branch: undefined, upstream }, 'refs/remotes/origin/main')).toBe(false);
   });
 });

@@ -274,6 +274,16 @@ describe('the commit', () => {
     expect(takeAsked()).toMatchObject([{ type: 'draft', draft: { amend: false } }]);
   });
 
+  it('warns that the next push will have to be forced, except where it never is', () => {
+    const { receive } = open(scenarios['commit to amend']);
+    expect(document.body.textContent).toContain('BlaiseDiff never forces a push on this branch');
+    void receive({
+      ...{ type: 'branches', repository: 'shop', all: [], shown: undefined },
+      base: 'refs/heads/develop',
+    });
+    expect(document.body.textContent).toContain('the next push will have to be forced');
+  });
+
   it('ends a merge that starts while the user wants to amend', () => {
     const { takeAsked } = open([...scenarios['commit to amend'], state({ operation: 'merge' })]);
     takeAsked();

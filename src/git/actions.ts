@@ -153,26 +153,6 @@ export async function pull(repository: GitRepository, t: Translate): Promise<voi
   }
 }
 
-export async function push(repository: GitRepository): Promise<void> {
-  const { HEAD } = repository.state;
-  if (HEAD?.name === undefined || HEAD.upstream === undefined) return;
-  await repository.push(HEAD.upstream.remote, `${HEAD.name}:${HEAD.upstream.name}`);
-}
-
-/** Creates on a remote the branch that the current one will follow. */
-export async function publish(repository: GitRepository, t: Translate): Promise<void> {
-  const { HEAD, remotes } = repository.state;
-  if (HEAD?.name === undefined) return;
-  if (remotes.length === 0) {
-    // VS Code can create the remote repository, on GitHub for instance.
-    await vscode.commands.executeCommand('git.publish', repository);
-    return;
-  }
-
-  const remote = await chooseRemote(repository, t('publish.question', { branch: HEAD.name }));
-  if (remote !== undefined) await repository.push(remote, HEAD.name, true);
-}
-
 /** The only remote, or the one that the user chooses. Missing when they give up. */
 export async function chooseRemote(
   { state: { remotes } }: GitRepository,

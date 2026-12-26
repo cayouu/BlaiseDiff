@@ -71,7 +71,12 @@ export interface GitRepository {
 
   fetch(): Promise<void>;
   pull(): Promise<void>;
-  push(remote: string, refspec: string, setUpstream?: boolean): Promise<void>;
+  push(
+    remote: string,
+    refspec: string,
+    setUpstream?: boolean,
+    force?: typeof ForcePushMode.ForceWithLeaseIfIncludes,
+  ): Promise<void>;
 
   /** Missing in the oldest versions of VS Code. */
   isBranchProtected?(): boolean;
@@ -136,6 +141,14 @@ export const GitStatus = {
   BOTH_ADDED: 16,
   BOTH_DELETED: 17,
   BOTH_MODIFIED: 18,
+} as const;
+
+export const ForcePushMode = {
+  /**
+   * Git refuses when the remote branch moved since the last fetch (the lease), and also when it
+   * has commits that the local one never had: VS Code can fetch them without the user knowing.
+   */
+  ForceWithLeaseIfIncludes: 2,
 } as const;
 
 interface GitCommitOptions {

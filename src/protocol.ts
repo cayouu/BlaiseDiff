@@ -235,12 +235,14 @@ const isProblem = isShape({
   reason: isOptional(
     isOneOf(
       'authentication',
+      'baseRewritten',
       'behind',
       'identity',
       'localChanges',
       'locked',
       'mergeCommit',
       'notFinished',
+      'overtaken',
       'refGone',
       'refused',
       'remoteBranchMissing',

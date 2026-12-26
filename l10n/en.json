@@ -149,12 +149,22 @@
     "one": "{count} commit of the branch is already on “{upstream}”: the next push will have to be forced, and whoever works on this branch will have to take it again.",
     "other": "{count} commits of the branch are already on “{upstream}”: the next push will have to be forced, and whoever works on this branch will have to take it again."
   },
+  "rebase.pushedBase": {
+    "one": "{count} commit of the branch is already on “{upstream}”, which the others are merged into: BlaiseDiff will not push the branch any more, because it never forces a push there.",
+    "other": "{count} commits of the branch are already on “{upstream}”, which the others are merged into: BlaiseDiff will not push the branch any more, because it never forces a push there."
+  },
   "rebase.aside": {
     "one": "{count} file has changes that are not committed: Git will put them aside, then bring them back at the end.",
     "other": "{count} files have changes that are not committed: Git will put them aside, then bring them back at the end."
   },
   "rebase.confirm": "Rebase",
   "rebase.confirmAside": "Put aside and rebase",
+  "force.question": "Force the push of “{branch}” to “{upstream}”?",
+  "force.detail": {
+    "one": "You rebased or amended “{branch}” since its last push. {count} commit of “{upstream}” will be replaced with yours, and whoever works on this branch will have to take it again.\n\nGit will refuse if someone has pushed in the meantime.",
+    "other": "You rebased or amended “{branch}” since its last push. {count} commits of “{upstream}” will be replaced with yours, and whoever works on this branch will have to take it again.\n\nGit will refuse if someone has pushed in the meantime."
+  },
+  "force.confirm": "Force the push",
   "reset.name": "Reset {name} to this commit…",
   "reset.question": "“{name}” will go to {commit}. What do you want to do with the files?",
   "reset.soft": "Keep everything, staged (soft)",
@@ -311,7 +321,8 @@
   "commit.conflicts": "Resolve the conflicts and stage the files before you commit.",
   "commit.rebase": "The rebase makes the commits itself: stage the files, then continue it.",
   "commit.detached": "HEAD is detached: a commit made here is on no branch.",
-  "commit.pushed": "This commit is already on {upstream}. To push it again once amended needs a forced push, which BlaiseDiff does not do.",
+  "commit.pushed": "This commit is already on {upstream}. Once it is amended, the next push will have to be forced: BlaiseDiff will ask you first.",
+  "commit.pushedBase": "This commit is already on {upstream}. BlaiseDiff never forces a push on this branch, which the others are merged into.",
 
   "stash.name": "Stash ({count})",
   "stash.title": "Put these changes aside, to bring them back later. The message is optional.",
@@ -424,6 +435,8 @@
 
   "problem.authentication": "The remote refused your account. Check that you are signed in and allowed to use this repository.",
   "problem.behind": "The remote branch has commits that you do not have. Pull them, then push again.",
+  "problem.baseRewritten": "You rebased or amended commits that the remote already has, on the branch that the others are merged into. BlaiseDiff never forces a push there.",
+  "problem.overtaken": "Someone has pushed in the meantime: nothing was replaced. Fetch, then look at what they did.",
   "problem.identity": "Git does not know who you are. Set user.name and user.email in Git, then try again.",
   "problem.localChanges": "Git stopped because it would overwrite changes that you have not committed. Commit, stash or discard them, then try again.",
   "problem.locked": "Another Git command is running in this repository. Try again when it is done.",
