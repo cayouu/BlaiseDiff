@@ -1,7 +1,7 @@
 import { chmod, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it, type TestContext } from 'vitest';
-import { countLost, readSubject } from '../../src/git/commits.ts';
+import { countLost, readRebase, readSubject } from '../../src/git/commits.ts';
 import {
   findOperation,
   findStop,
@@ -204,6 +204,30 @@ describe.concurrent('a refusal', () => {
     context.expect(reason).toBeUndefined();
     context.expect(explain(error).reason).toBe('signature');
   });
+});
+
+it('counts what a rebase would change', async (context) => {
+  const { git, run } = await makeSeries(context);
+  await run('checkout', '--quiet', BRANCH);
+  context
+    .expect(await readRebase(git, 'refs/heads/main'))
+    .toEqual({ replayed: 3, merges: 0, pushed: 0 });
+
+  // `main` already has the first commit, under another hash.
+  await run('update-ref', 'refs/remotes/origin/feature/shop', `${BRANCH}~1`);
+  await run('checkout', '--quiet', 'main');
+  await run('cherry-pick', `${BRANCH}~2`);
+  await run('checkout', '--quiet', BRANCH);
+  await run('checkout', '--quiet', '-b', 'side', `${BRANCH}~2`);
+  await run('commit', '--quiet', '--allow-empty', '--message=Aside');
+  await run('checkout', '--quiet', BRANCH);
+  await run('merge', '--quiet', '--no-edit', 'side');
+  const read = () => readRebase(git, 'refs/heads/main', 'origin/feature/shop');
+  context.expect(await read()).toEqual({ replayed: 3, merges: 1, pushed: 2 });
+  await run('config', 'rebase.rebaseMerges', 'rebase-cousins');
+  context.expect(await read()).toMatchObject({ merges: 0 });
+  await run('update-ref', '-d', 'refs/remotes/origin/feature/shop');
+  context.expect(await read()).toMatchObject({ pushed: 0 });
 });
 
 it('counts the commits that a branch would lose if it moved', async (context) => {

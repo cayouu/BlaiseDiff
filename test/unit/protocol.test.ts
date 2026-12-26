@@ -54,6 +54,7 @@ describe('parseWebviewMessage', () => {
     { type: 'abort', repository: 'shop' },
     { type: 'cherryPick', repository: 'shop', commit: after, other: undefined },
     { type: 'reset', repository: 'shop', commit: after },
+    { type: 'rebase', repository: 'shop', onto: 'refs/remotes/origin/main' },
     { type: 'copyName', repository: 'shop', ref: 'refs/tags/v1.0' },
     { type: 'copy', repository: 'shop', commit: after },
     { type: 'inspect', repository: 'shop', commit: after },

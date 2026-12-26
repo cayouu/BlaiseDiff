@@ -210,6 +210,167 @@ suite('A commit applied again', () => {
   });
 });
 
+suite('A branch rebased', () => {
+  let page: Page;
+  let project: Project;
+  let repository: string;
+  const branch = 'feature/shop';
+
+  setup(async () => {
+    project = await openProject('series');
+    repository = project.id;
+    await project.run('switch', '--quiet', branch);
+    await project.run('branch', '--quiet', `--set-upstream-to=origin/${branch}`);
+    await project.refresh();
+    page = await Page.open();
+    page.ask({ type: 'show', repository });
+    await eventually(() => {
+      assert.ok(page.state.history);
+      assert.equal(page.shown?.upstream?.name, `origin/${branch}`);
+    });
+  });
+
+  teardown(async () => {
+    letUserAnswer();
+    page.close();
+    await project.close();
+  });
+
+  /** Answers the questions in place of the user. Returns each one with its details. */
+  function agree(...answers: (string | undefined)[]): string[][] {
+    const asked: string[][] = [];
+    Object.assign(vscode.window, {
+      showWarningMessage(question: string, { detail = '' }: vscode.MessageOptions) {
+        asked.push([question, ...detail.split('\n\n')]);
+        return Promise.resolve(answers.shift());
+      },
+    });
+    return asked;
+  }
+  const rebase = (onto: string) => page.ask({ type: 'rebase', repository, onto });
+  const isIdle = () =>
+    eventually(() => {
+      assert.equal(page.state.action, undefined);
+      assert.equal(page.problem, undefined);
+    });
+  const stops = () =>
+    eventually(() => {
+      assert.equal(page.state.action, undefined);
+      assert.equal(page.shown?.operation, 'rebase');
+      assert.deepEqual(page.shown.progress?.commit?.subject, 'Add a discount');
+      assert.equal(page.shown.progress.left, 1);
+      assert.deepEqual(page.files, { conflicts: 'price.js' });
+    });
+  const ends = () =>
+    eventually(() => {
+      assert.equal(page.state.action, undefined);
+      assert.equal(page.problem, undefined);
+      assert.equal(page.shown?.operation, undefined);
+      assert.equal(page.shown?.branch, branch);
+    });
+  const resolve = async () => {
+    await project.write('price.js', 'export const price = 9;\n');
+    await project.refresh();
+    page.ask({ type: 'stage', repository, group: 'conflicts', paths: ['price.js'] });
+    await eventually(() => assert.deepEqual(page.files, { staged: 'price.js' }));
+  };
+  const subjects = async () =>
+    (await project.run('log', '--format=%s', '--max-count=4')).split('\n');
+
+  test('stops on a conflict and goes to the end, from the tab alone', async () => {
+    const before = await project.run('rev-parse', branch);
+    const asked = agree(undefined, 'Rebase');
+    rebase('refs/remotes/origin/main');
+    await eventually(() =>
+      assert.deepEqual(asked, [
+        [
+          'Rebase “feature/shop” onto “origin/main”?',
+          '3 commits will be applied again on “origin/main”, with new hashes.',
+          '3 commits of the branch are already on “origin/feature/shop”: the next push will have to be forced, and whoever works on this branch will have to take it again.',
+        ],
+      ]),
+    );
+    await isIdle();
+    assert.equal(await project.run('rev-parse', 'HEAD'), before);
+
+    rebase('refs/remotes/origin/main');
+    await stops();
+    await resolve();
+    page.ask({ type: 'resume', repository });
+    await ends();
+    assert.deepEqual(await subjects(), [
+      'Add the currency',
+      'Add a discount',
+      'Add the stock',
+      'Raise the price',
+    ]);
+    await eventually(() => {
+      assert.equal(page.shown?.upstream?.ahead, 4);
+      assert.equal(page.shown.upstream.behind, 3);
+    });
+
+    const notices = readNotices();
+    rebase('refs/heads/main');
+    await eventually(() =>
+      assert.deepEqual(notices, [
+        '“feature/shop” already has all the commits of “main”: there is nothing to rebase.',
+      ]),
+    );
+  });
+
+  test('gives back what the user did not commit', async () => {
+    const before = await project.run('rev-parse', branch);
+    await project.write('stock.js', '// Mine\n');
+    await project.refresh();
+    await eventually(() => assert.deepEqual(page.files, { unstaged: 'stock.js' }));
+    const asked = agree('Put aside and rebase', 'Abort', 'Put aside and rebase', 'Skip');
+    const main = await project.run('rev-parse', 'main');
+    rebase(main);
+    await stops();
+    assert.deepEqual(asked[0], [
+      `Rebase “feature/shop” onto “${main.slice(0, 7)}”?`,
+      `3 commits will be applied again on “${main.slice(0, 7)}”, with new hashes.`,
+      '3 commits of the branch are already on “origin/feature/shop”: the next push will have to be forced, and whoever works on this branch will have to take it again.',
+      '1 file has changes that are not committed: Git will put them aside, then bring them back at the end.',
+    ]);
+    page.ask({ type: 'abort', repository });
+    await ends();
+    await eventually(() => assert.deepEqual(page.files, { unstaged: 'stock.js' }));
+    assert.equal(await project.run('rev-parse', 'HEAD'), before);
+
+    rebase(main);
+    await stops();
+    page.ask({ type: 'skip', repository });
+    await ends();
+    await eventually(() => assert.deepEqual(page.files, { unstaged: 'stock.js' }));
+    assert.deepEqual((await subjects()).slice(0, 3), [
+      'Add the currency',
+      'Add the stock',
+      'Raise the price',
+    ]);
+    assert.equal(await project.run('stash', 'list'), '');
+  });
+
+  test('keeps in a stash what no longer fits', async () => {
+    await project.write('price.js', 'export const price = 5;\n');
+    await project.refresh();
+    await eventually(() => assert.deepEqual(page.files, { unstaged: 'price.js' }));
+    agree('Put aside and rebase');
+    const notices = readNotices();
+    rebase('refs/heads/main');
+    await stops();
+    await resolve();
+    page.ask({ type: 'resume', repository });
+    await ends();
+    await eventually(() => {
+      assert.equal(notices.length, 1);
+      assert.match(notices[0] ?? '', /The stash is still there/);
+      assert.deepEqual(page.files, { conflicts: 'price.js' });
+      assert.equal(page.state.stashes?.stashes.length, 1);
+    });
+  });
+});
+
 suite('A branch moved to another commit', () => {
   let page: Page;
   let project: Project;

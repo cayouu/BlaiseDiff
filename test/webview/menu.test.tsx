@@ -40,9 +40,11 @@ describe('the menu of a commit', () => {
     );
     expect(menuItems()).toEqual([
       ...['Checkout', 'New branch…', 'New tag…'],
-      ...['Cherry-pick into main', 'Revert with a new commit', 'Reset main to this commit…'],
+      ...['Cherry-pick into main', 'Revert with a new commit'],
+      ...['Rebase main onto this commit…', 'Reset main to this commit…'],
       ...['Compare with the working tree', 'Copy the hash'],
-      ...['Checkout', 'Merge into main', 'Compare with main', 'Show only this branch'],
+      ...['Checkout', 'Merge into main', 'Rebase main onto origin/main…', 'Compare with main'],
+      'Show only this branch',
       'Copy the name',
       ...['Copy the name', 'Push the tag', 'Delete the tag…'],
     ]);
@@ -163,6 +165,27 @@ describe('the changes of a commit', () => {
     void click(find('#commit-0'), { ctrlKey: true });
     void rightClick(find('#commit-5'));
     expect(menuItems()).not.toContain(both);
+  });
+
+  it('are the place where those of the current branch go', () => {
+    const { takeAsked, receive } = openQuiet();
+    const onto = 'Rebase main onto this commit…';
+    void rightClick(find('#commit-5'));
+    void click(menuItem(onto));
+    void rightClick(label(5, 'feature/export'));
+    void click(menuItem('Rebase main onto feature/export…'));
+    expect(takeAsked()).toEqual([
+      { type: 'rebase', repository, onto: hashOf(4) },
+      { type: 'rebase', repository, onto: 'refs/heads/feature/export' },
+    ]);
+
+    void rightClick(find('#commit-1'));
+    expect(reasonOf(menuItem(onto))).toBe('You are already on this commit');
+    void receive(state({ branch: undefined }));
+    void rightClick(find('#commit-5'));
+    const detached = menuItem(`Rebase ${hashOf(0).slice(0, 7)} onto this commit…`);
+    expect(isDisabled(detached)).toBe(true);
+    expect(reasonOf(detached)).toBe('You are not on a branch');
   });
 
   it('are not those of a merge, nor for the middle of something else', () => {

@@ -12,6 +12,7 @@ import type { Drafts } from '../git/drafts.ts';
 import type { GitChange, GitRepository } from '../git/gitExtension.ts';
 import { History, type Page } from '../git/history.ts';
 import { explain } from '../git/problems.ts';
+import { rebase } from '../git/rebase.ts';
 import * as refs from '../git/refs.ts';
 import * as replay from '../git/replay.ts';
 import type { GitRepositories } from '../git/repositories.ts';
@@ -310,6 +311,11 @@ export class Conversation implements vscode.Disposable {
       case 'revert': {
         const tools = this.#toolsFor(repository);
         await queue.add(id, 'revert', () => replay.revertCommit(repository, tools, message.commit));
+        break;
+      }
+      case 'rebase': {
+        const tools = this.#toolsFor(repository);
+        await queue.add(id, 'rebase', () => rebase(repository, tools, message.onto));
         break;
       }
       case 'reset': {

@@ -136,6 +136,34 @@
   },
   "revert.name": "Annuler par un nouveau commit (revert)",
   "revert.nothing": "Il n’y a rien à annuler : la branche n’a plus ce que ce commit a changé.",
+  "rebase.name": "Rebase de {name} sur {onto}…",
+  "rebase.ontoCommit": "Rebase de {name} sur ce commit…",
+  "rebase.detached": "Vous n’êtes sur aucune branche",
+  "rebase.nothing": "« {name} » a déjà tous les commits de « {onto} » : il n’y a rien à rebaser.",
+  "rebase.question": "Rebaser « {name} » sur « {onto} » ?",
+  "rebase.replayed": {
+    "one": "{count} commit sera rejoué sur « {onto} », avec un nouveau hash.",
+    "many": "{count} de commits seront rejoués sur « {onto} », avec de nouveaux hashs.",
+    "other": "{count} commits seront rejoués sur « {onto} », avec de nouveaux hashs."
+  },
+  "rebase.forward": "La branche n’a aucun commit à elle : elle ira là où est « {onto} ».",
+  "rebase.merges": {
+    "one": "{count} commit de merge disparaîtra : seuls les autres commits restent.",
+    "many": "{count} de commits de merge disparaîtront : seuls les autres commits restent.",
+    "other": "{count} commits de merge disparaîtront : seuls les autres commits restent."
+  },
+  "rebase.pushed": {
+    "one": "{count} commit de la branche est déjà sur « {upstream} » : il faudra forcer le prochain push, et ceux qui travaillent sur cette branche devront la reprendre.",
+    "many": "{count} de commits de la branche sont déjà sur « {upstream} » : il faudra forcer le prochain push, et ceux qui travaillent sur cette branche devront la reprendre.",
+    "other": "{count} commits de la branche sont déjà sur « {upstream} » : il faudra forcer le prochain push, et ceux qui travaillent sur cette branche devront la reprendre."
+  },
+  "rebase.aside": {
+    "one": "{count} fichier a des modifications non commitées : Git les mettra de côté, puis les ramènera à la fin.",
+    "many": "{count} de fichiers ont des modifications non commitées : Git les mettra de côté, puis les ramènera à la fin.",
+    "other": "{count} fichiers ont des modifications non commitées : Git les mettra de côté, puis les ramènera à la fin."
+  },
+  "rebase.confirm": "Rebaser",
+  "rebase.confirmAside": "Mettre de côté et rebaser",
   "reset.name": "Reset de {name} sur ce commit…",
   "reset.question": "« {name} » ira sur {commit}. Que voulez-vous faire des fichiers ?",
   "reset.soft": "Tout garder, indexé (soft)",
@@ -383,6 +411,7 @@
   "activity.merge": "Merge en cours…",
   "activity.cherryPick": "Cherry-pick en cours…",
   "activity.revert": "Revert en cours…",
+  "activity.rebase": "Rebase en cours…",
   "activity.reset": "Reset en cours…",
   "activity.resume": "Suite de l’opération…",
   "activity.skip": "Passage au commit suivant…",
@@ -409,6 +438,7 @@
   "failure.merge": "Le merge a échoué.",
   "failure.cherryPick": "Le cherry-pick a échoué.",
   "failure.revert": "Le revert a échoué.",
+  "failure.rebase": "Le rebase a échoué.",
   "failure.reset": "Le reset a échoué.",
   "failure.resume": "L’opération en cours n’a pas pu continuer.",
   "failure.skip": "Le commit n’a pas pu être passé.",

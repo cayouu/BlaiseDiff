@@ -216,6 +216,7 @@ const isAction = isOneOf(
   'pull',
   'push',
   'pushTag',
+  'rebase',
   'reset',
   'resume',
   'revert',
@@ -373,6 +374,8 @@ const webviewMessages = {
   cherryPick: isShape({ repository, commit: isHash, other: isOptional(isHash) }),
   /** Makes a commit that undoes another one. */
   revert: isShape({ repository, commit: isHash }),
+  /** Applies the commits of the current branch again on a commit, or on a branch by its `ref`. */
+  rebase: isShape({ repository, onto: isString }),
   /** Moves the current branch to a commit: the extension asks what becomes of the files. */
   reset: isShape({ repository, commit: isHash }),
   /** Goes on with what Git started, once the conflicts are resolved. */

@@ -131,6 +131,30 @@
   },
   "revert.name": "Revert with a new commit",
   "revert.nothing": "There is nothing to revert: the branch no longer has what this commit changed.",
+  "rebase.name": "Rebase {name} onto {onto}…",
+  "rebase.ontoCommit": "Rebase {name} onto this commit…",
+  "rebase.detached": "You are not on a branch",
+  "rebase.nothing": "“{name}” already has all the commits of “{onto}”: there is nothing to rebase.",
+  "rebase.question": "Rebase “{name}” onto “{onto}”?",
+  "rebase.replayed": {
+    "one": "{count} commit will be applied again on “{onto}”, with a new hash.",
+    "other": "{count} commits will be applied again on “{onto}”, with new hashes."
+  },
+  "rebase.forward": "The branch has no commit of its own: it will go to where “{onto}” is.",
+  "rebase.merges": {
+    "one": "{count} merge commit will go away: only the other commits stay.",
+    "other": "{count} merge commits will go away: only the other commits stay."
+  },
+  "rebase.pushed": {
+    "one": "{count} commit of the branch is already on “{upstream}”: the next push will have to be forced, and whoever works on this branch will have to take it again.",
+    "other": "{count} commits of the branch are already on “{upstream}”: the next push will have to be forced, and whoever works on this branch will have to take it again."
+  },
+  "rebase.aside": {
+    "one": "{count} file has changes that are not committed: Git will put them aside, then bring them back at the end.",
+    "other": "{count} files have changes that are not committed: Git will put them aside, then bring them back at the end."
+  },
+  "rebase.confirm": "Rebase",
+  "rebase.confirmAside": "Put aside and rebase",
   "reset.name": "Reset {name} to this commit…",
   "reset.question": "“{name}” will go to {commit}. What do you want to do with the files?",
   "reset.soft": "Keep everything, staged (soft)",
@@ -362,6 +386,7 @@
   "activity.merge": "Merging…",
   "activity.cherryPick": "Cherry-picking…",
   "activity.revert": "Reverting…",
+  "activity.rebase": "Rebasing…",
   "activity.reset": "Resetting…",
   "activity.resume": "Continuing…",
   "activity.skip": "Skipping the commit…",
@@ -388,6 +413,7 @@
   "failure.merge": "The merge failed.",
   "failure.cherryPick": "The cherry-pick failed.",
   "failure.revert": "The revert failed.",
+  "failure.rebase": "The rebase failed.",
   "failure.reset": "The reset failed.",
   "failure.resume": "The operation in progress could not continue.",
   "failure.skip": "The commit could not be skipped.",

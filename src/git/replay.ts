@@ -5,7 +5,7 @@
 import * as vscode from 'vscode';
 import type { Translate } from '../core/i18n.ts';
 import { ask } from './actions.ts';
-import { isAncestor } from './commits.ts';
+import { isAncestor, readStashes } from './commits.ts';
 import type { GitRepository } from './gitExtension.ts';
 import { findOperation, findStop, forgetPreparedMessage } from './operation.ts';
 import type { Git } from './run.ts';
@@ -94,7 +94,7 @@ export async function abort(repository: GitRepository, { write, t }: Tools): Pro
   else await write([commands[operation], '--abort']);
 }
 
-async function start(
+export async function start(
   repository: GitRepository,
   tools: Tools,
   operation: Replay,
@@ -120,6 +120,7 @@ async function replay(
   input?: string,
 ): Promise<void> {
   const root = repository.rootUri.fsPath;
+  const [previous] = await readStashes(git);
   let count = 0;
   for (let next = args; ; next = ['--skip']) {
     try {
@@ -138,8 +139,14 @@ async function replay(
       }
     }
   }
-  if (count === 0) return;
-  void vscode.window.showInformationMessage(
-    operation === 'revert' ? t('revert.nothing') : t('pick.nothing', { count }),
-  );
+  if (count > 0) {
+    void vscode.window.showInformationMessage(
+      operation === 'revert' ? t('revert.nothing') : t('pick.nothing', { count }),
+    );
+  }
+  // At the end of a rebase, Git keeps what it had put aside when it cannot bring it all back.
+  const [last] = await readStashes(git);
+  if (operation === 'rebase' && last !== undefined && last.hash !== previous?.hash) {
+    void vscode.window.showInformationMessage(t('stash.inConflict'));
+  }
 }

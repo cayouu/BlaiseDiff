@@ -74,6 +74,38 @@ export async function countLost(git: Git, ref: string, kept = 'HEAD'): Promise<n
   return Number(await git(['rev-list', '--count', ref, '--not', ...others]));
 }
 
+/** What a rebase of the current branch would change. */
+export interface Rebase {
+  /** How many commits Git would apply again: those that the other side does not have. */
+  replayed: number;
+  /** How many merges would go away: Git only applies the other commits again. */
+  merges: number;
+  /** How many of all these the remote branch already has. */
+  pushed: number;
+}
+
+/** `upstream` is the remote branch that the current one follows, such as `origin/main`. */
+export async function readRebase(git: Git, onto: string, upstream?: string): Promise<Rebase> {
+  const count = async (...args: string[]) =>
+    Number(await git(['rev-list', '--count', ...args, '--']));
+  const remote = upstream === undefined ? undefined : `refs/remotes/${upstream}`;
+  const [replayed, merges, all, unpushed] = await Promise.all([
+    count('--no-merges', '--right-only', '--cherry-pick', `${onto}...HEAD`),
+    keepsMerges(git).then((isKept) => (isKept ? 0 : count('--merges', `${onto}..HEAD`))),
+    remote === undefined ? 0 : count(`${onto}..HEAD`),
+    // The remote branch may have been deleted since.
+    remote === undefined ? 0 : count(`${onto}..HEAD`, `^${remote}`).catch(() => undefined),
+  ]);
+  return { replayed, merges, pushed: unpushed === undefined ? 0 : all - unpushed };
+}
+
+/** Whether the user asked Git to make the merges again too. */
+async function keepsMerges(git: Git): Promise<boolean> {
+  // Git fails when nothing is set.
+  const value = await git(['config', '--get', 'rebase.rebaseMerges']).then(String, () => 'false');
+  return !/^(false|no|off|0)$/i.test(value.trim());
+}
+
 /** Whether Git ended with the code that answers no to a question, and not with a failure. */
 const isNo = (error: unknown) => error instanceof Error && 'code' in error && error.code === 1;
 
