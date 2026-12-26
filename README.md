@@ -14,17 +14,32 @@ A question, a bug or an idea? Open an [issue](https://github.com/cayouu/BlaiseDi
 
 ## What it does
 
-- **Before a commit**: review your changes, stage them, commit and push.
-- **For later**: stash your changes, with a message, and with the untracked files if you want. The graph shows each stash just above the commit that it was made on, with its own shape: review its files, then apply it, pop it or drop it.
+- **Before a commit**: review your changes, stage them, commit and push, in one step if you want.
+- **For later**: stash your changes, or only the files that you choose, with a message, and with the untracked files if you want. The graph shows each stash just above the commit that it was made on, with its own shape: review its files, then apply it, pop it or drop it.
 - **After a commit**: follow the graph of the branches, all of them or a single one, and review any commit. Your uncommitted changes are its first row, linked to the current commit.
 - **Between two points**: compare two commits, two branches, or your branch with `main` since they diverged, like a pull request. The `blaisediff.baseBranch` setting chooses another branch than `main`.
-- **Among the commits**: search by message, author or hash, keep the commits of one author, or follow the history of a file, under its old names too: from a file of the tab, or with _Show File History_ on a file of the explorer or on the tab of an editor.
-- **From a commit**: check out its branch, or the commit itself, and create a branch that starts there.
+- **Among the commits**: search by message, author or hash, between two dates, or for a text that a commit added or removed. Keep the commits of one author, or follow the history of a file, under its old names too: from a file of the tab, or with _Show File History_ on a file of the explorer or on the tab of an editor.
+- **From a commit**: check out its branch, or the commit itself, and create a branch or a tag there. Cherry-pick it, revert it, or reset your branch to it. Open it on GitHub, if it is there.
+- **Between branches**: merge a branch into yours, or rebase yours onto it. When Git stops on conflicts, the tab lists the files, opens them in the merge editor of VS Code, then continues, skips the commit or aborts.
 - **From an editor**: select lines and run _Show Line History_ to see only the commits that changed them. With the `blaisediff.inlineBlame` setting, or the _Toggle Inline Blame_ command, the end of the line of the cursor tells which commit changed it last, and its hover leads to that commit in the tab. The setting is off at first, since VS Code has its own (`git.blame.editorDecoration.enabled`).
 
 BlaiseDiff has its own entry in the activity bar: it opens the tab, and lists the repositories that are open, each with its branch. A click on one shows it in the tab. The blue drop in the title of the Source Control view opens the tab too, and so does <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>. The _First Steps with BlaiseDiff_ page, among the walkthroughs of the Welcome page, shows the rest.
 
 Changes open in the diff editor of VS Code. The details of a commit are beside the list, or below it with the `blaisediff.detailsPosition` setting. The tab speaks English and French. No account, no telemetry.
+
+Right-click a commit, a branch, a tag or a stash of the graph to find what you can do with it.
+
+### What it asks first
+
+Whatever could lose your work asks for a confirmation, which says what you would lose: how many commits a rebase applies again, which ones the remote already has, or how many changed files a hard reset would erase.
+
+After a rebase or an amended commit, a push has to be forced. BlaiseDiff offers it when Git refuses the push, names both branches, and always lets Git refuse if someone has pushed in the meantime (`--force-with-lease`). It never forces a push on the branch that the others are merged into.
+
+### Conflicts, with Claude Code if you have it
+
+If you have [Claude Code](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code), the _Resolve with Claude Code_ button opens it with a message ready to send: what Git was doing, the names of the branches and of the files in conflict, and the request to resolve them without staging or committing anything. You read the message, you send it, with your own account, then you review the result in the tab and continue.
+
+BlaiseDiff itself sends nothing and has no access to your account. Claude Code is a product of Anthropic, with which BlaiseDiff has no link: it reads your repository on its own terms. Everything else in BlaiseDiff works without it.
 
 ## What it looks like
 
@@ -55,6 +70,7 @@ Your branch compared with `main`, like a pull request. The colours of the tab ar
 | <kbd>Space</kbd> in the files                   | Opens them until another file opens; with Ctrl, selects the file or not                                |
 | <kbd>Esc</kbd> in the files                     | Goes back to the list                                                                                  |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> in the list        | Copies the hash of the commit                                                                          |
+| <kbd>Shift</kbd>+<kbd>F10</kbd> in the list     | Opens the menu of the commit, like the Menu key                                                        |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the message | Commits, like the first button under it                                                                |
 
 The Tab key reaches everything else: nothing in the tab needs a mouse.

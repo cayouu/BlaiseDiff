@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0 - 2026-12-27
+
+- **New, a menu in the graph**: right-click a commit, a branch, a tag or a stash, or press Shift+F10, to find all that you can do with it.
+- **New, the branches**: merge a branch into yours, rebase yours onto a branch or a commit, delete a branch. Cherry-pick one commit or several, revert a commit, reset your branch. Create, push and delete tags. Whatever could lose your work first says what you would lose.
+- **New, after a conflict**: the tab says which commit Git stopped on and how many follow, opens the files in the merge editor of VS Code, then continues, skips the commit or aborts.
+- **New, Claude Code for the conflicts**: if you have it, a button opens your own Claude Code with a message that you read before you send it. BlaiseDiff itself sends nothing.
+- **New, a forced push**: when Git refuses a push because you rebased or amended the branch, BlaiseDiff offers to force it, unless someone has pushed in the meantime. Never on the branch that the others are merged into.
+- **New, commit then push** in one step, from the arrow next to the commit button.
+- **New, GitHub**: open a commit there, and create a pull request once you have published a branch.
+- **New in the search**: between two dates, and for a text that a commit added or removed.
+- **New in the stash**: put aside only the files that you choose.
+- A file in conflict now opens in the merge editor of VS Code.
+
 ## 1.0.2 - 2026-12-26
 
 - **New, two quick ways to the tab**: the blue drop in the title of the Source Control view, which opens the tab on that repository, and the shortcut Ctrl+Alt+G (Cmd+Option+G on a Mac), from anywhere but the terminal.
