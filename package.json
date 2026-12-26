@@ -37,6 +37,7 @@
     }
   },
   "activationEvents": [
+    "onStartupFinished",
     "onFileSystem:blaisediff",
     "onWebviewPanel:blaisediff.main"
   ],

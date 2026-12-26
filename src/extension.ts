@@ -48,6 +48,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     mainPanel,
     inlineBlame,
     repositoryList,
+    // The icon of the activity bar shows the list. The tab comes with it, and leaves the focus
+    // to the list: the keyboard still chooses a repository there.
+    repositoryList.onDidAppear(() => mainPanel.accompany()),
     // The list of the activity bar gives the repository to open the tab on.
     vscode.commands.registerCommand(OPEN, (id?: unknown) => {
       const repository = isString(id) ? repositories.find(id) : undefined;

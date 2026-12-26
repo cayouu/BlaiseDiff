@@ -34,17 +34,20 @@ const emptiness = { unavailable: 'unavailable', loading: 'loading', ready: 'none
 
 /**
  * The view of BlaiseDiff in the activity bar: the repositories that are open. Choosing one opens
- * the tab on it.
+ * the tab on it, and the tab comes with the list.
  */
 export class RepositoryList implements vscode.TreeDataProvider<Row>, vscode.Disposable {
   static readonly viewId = 'blaisediff.repositories';
 
   readonly #changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.#changed.event;
+  readonly #appeared = new vscode.EventEmitter<void>();
+  /** The list comes into view: the user chose the icon of BlaiseDiff in the activity bar. */
+  readonly onDidAppear = this.#appeared.event;
 
   readonly #dependencies: Dependencies;
   readonly #view: vscode.TreeView<Row>;
-  readonly #subscription: vscode.Disposable;
+  readonly #subscriptions: vscode.Disposable[];
   /** Each repository tells when its branch changes, and how far it is from the one it follows. */
   readonly #followed = new Map<GitRepository, vscode.Disposable>();
   #rows: readonly Row[] = [];
@@ -53,7 +56,12 @@ export class RepositoryList implements vscode.TreeDataProvider<Row>, vscode.Disp
   constructor(dependencies: Dependencies) {
     this.#dependencies = dependencies;
     this.#view = vscode.window.createTreeView(RepositoryList.viewId, { treeDataProvider: this });
-    this.#subscription = dependencies.repositories.onDidChange(() => this.#update());
+    this.#subscriptions = [
+      dependencies.repositories.onDidChange(() => this.#update()),
+      this.#view.onDidChangeVisibility(({ visible }) => {
+        if (visible) this.#appeared.fire();
+      }),
+    ];
     this.#update();
   }
 
@@ -88,10 +96,11 @@ export class RepositoryList implements vscode.TreeDataProvider<Row>, vscode.Disp
   }
 
   dispose(): void {
-    this.#subscription.dispose();
+    for (const subscription of this.#subscriptions) subscription.dispose();
     for (const subscription of this.#followed.values()) subscription.dispose();
     this.#view.dispose();
     this.#changed.dispose();
+    this.#appeared.dispose();
   }
 
   #update(): void {

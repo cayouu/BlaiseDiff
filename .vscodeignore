@@ -6,5 +6,6 @@
 !LICENSE
 !media/icon.png
 !media/activity-bar.svg
+!media/tab.svg
 !dist/extension.cjs
 !dist/webview/**

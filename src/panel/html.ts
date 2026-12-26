@@ -1,5 +1,8 @@
 import { textDirection, type Locale } from '../core/i18n.ts';
 
+/** The icon of the tab, in the folder of the extension: the drop of the logo. */
+export const TAB_ICON = 'media/tab.svg';
+
 interface TabPage {
   locale: Locale;
   title: string;

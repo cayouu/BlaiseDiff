@@ -131,10 +131,39 @@ suite('BlaiseDiff', () => {
       assert.deepEqual(listed(workspace).shown, ['merge', 'main']);
       assert.equal(repositoryList.message, '');
     });
+  });
 
+  test('opens the tab when the icon of the activity bar shows the list', async () => {
+    const { repositoryList } = extension.exports;
+    await eventually(() => assert.equal(openTabs().length, 0));
+
+    // What a click on the icon does.
     await vscode.commands.executeCommand('workbench.view.extension.blaisediff');
-    await eventually(() => assert.ok(repositoryList.visible));
-    await vscode.commands.executeCommand('workbench.view.explorer');
+    try {
+      await eventually(() => {
+        assert.ok(repositoryList.visible);
+        assert.equal(openTabs().length, 1);
+      });
+    } finally {
+      await vscode.commands.executeCommand('workbench.view.explorer');
+    }
+  });
+
+  test('leaves the tab to VS Code when it brings it back with the list', async () => {
+    const { repositoryList } = extension.exports;
+    // What a reload shows first: the tab of before, which VS Code has not handed over yet.
+    const restored = vscode.window.createWebviewPanel(VIEW_TYPE, '', vscode.ViewColumn.One);
+    try {
+      await eventually(() => assert.equal(openTabs().length, 1));
+
+      await vscode.commands.executeCommand('workbench.view.extension.blaisediff');
+      await eventually(() => assert.ok(repositoryList.visible));
+      await delay(500);
+      assert.equal(openTabs().length, 1);
+    } finally {
+      restored.dispose();
+      await vscode.commands.executeCommand('workbench.view.explorer');
+    }
   });
 
   test('says why the list of the activity bar is empty', () => {
