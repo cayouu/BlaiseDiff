@@ -56,6 +56,13 @@
   --vscode-list-hoverBackground: rgba(255, 255, 255, 0.08);
   --vscode-list-inactiveSelectionBackground: #2c2d2e;
   --vscode-list-inactiveSelectionForeground: #ededed;
+  --vscode-menu-background: #202122;
+  --vscode-menu-border: #2a2b2c;
+  --vscode-menu-foreground: #bfbfbf;
+  --vscode-menu-selectionBackground: rgba(57, 148, 188, 0.15);
+  --vscode-menu-selectionBorder: #3994bc;
+  --vscode-menu-selectionForeground: #bfbfbf;
+  --vscode-menu-separatorBackground: #2a2b2c;
   --vscode-panel-border: #2a2b2c;
   --vscode-progressBar-background: #878889;
   --vscode-scmGraph-foreground1: #ffb000;
@@ -67,6 +74,7 @@
   --vscode-textLink-foreground: #48a0c7;
   --vscode-toolbar-hoverBackground: rgba(90, 93, 94, 0.31);
   --vscode-toolbar-hoverOutline: initial;
+  --vscode-widget-shadow: rgba(0, 0, 0, 0.36);
 }
 
 [data-theme='light'] {
@@ -115,6 +123,13 @@
   --vscode-list-hoverBackground: rgba(0, 0, 0, 0.08);
   --vscode-list-inactiveSelectionBackground: rgba(218, 218, 218, 0.6);
   --vscode-list-inactiveSelectionForeground: #202020;
+  --vscode-menu-background: #fafafd;
+  --vscode-menu-border: #e4e5e6;
+  --vscode-menu-foreground: #202020;
+  --vscode-menu-selectionBackground: rgba(0, 105, 204, 0.1);
+  --vscode-menu-selectionBorder: #0069cc;
+  --vscode-menu-selectionForeground: #202020;
+  --vscode-menu-separatorBackground: #eeeef1;
   --vscode-panel-border: #f0f1f2;
   --vscode-progressBar-background: #0069cc;
   --vscode-scmGraph-foreground1: #ffb000;
@@ -126,6 +141,7 @@
   --vscode-textLink-foreground: #0069cc;
   --vscode-toolbar-hoverBackground: rgba(0, 0, 0, 0.12);
   --vscode-toolbar-hoverOutline: initial;
+  --vscode-widget-shadow: rgba(0, 0, 0, 0);
 }
 
 [data-theme='high-contrast'] {
@@ -174,6 +190,13 @@
   --vscode-list-hoverBackground: rgba(255, 255, 255, 0.1);
   --vscode-list-inactiveSelectionBackground: initial;
   --vscode-list-inactiveSelectionForeground: initial;
+  --vscode-menu-background: #000000;
+  --vscode-menu-border: #6fc3df;
+  --vscode-menu-foreground: #ffffff;
+  --vscode-menu-selectionBackground: initial;
+  --vscode-menu-selectionBorder: #f38518;
+  --vscode-menu-selectionForeground: initial;
+  --vscode-menu-separatorBackground: #6fc3df;
   --vscode-panel-border: #6fc3df;
   --vscode-progressBar-background: #6fc3df;
   --vscode-scmGraph-foreground1: #ffb000;
@@ -185,6 +208,7 @@
   --vscode-textLink-foreground: #21a6ff;
   --vscode-toolbar-hoverBackground: initial;
   --vscode-toolbar-hoverOutline: #f38518;
+  --vscode-widget-shadow: initial;
 }
 
 [data-theme='high-contrast-light'] {
@@ -233,6 +257,13 @@
   --vscode-list-hoverBackground: rgba(15, 74, 133, 0.1);
   --vscode-list-inactiveSelectionBackground: rgba(15, 74, 133, 0.1);
   --vscode-list-inactiveSelectionForeground: initial;
+  --vscode-menu-background: #ffffff;
+  --vscode-menu-border: #0f4a85;
+  --vscode-menu-foreground: #292929;
+  --vscode-menu-selectionBackground: rgba(15, 74, 133, 0.1);
+  --vscode-menu-selectionBorder: #006bbd;
+  --vscode-menu-selectionForeground: initial;
+  --vscode-menu-separatorBackground: #0f4a85;
   --vscode-panel-border: #0f4a85;
   --vscode-progressBar-background: #0f4a85;
   --vscode-scmGraph-foreground1: #ffb000;
@@ -244,4 +275,5 @@
   --vscode-textLink-foreground: #0f4a85;
   --vscode-toolbar-hoverBackground: initial;
   --vscode-toolbar-hoverOutline: #006bbd;
+  --vscode-widget-shadow: initial;
 }

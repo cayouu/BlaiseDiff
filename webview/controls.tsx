@@ -25,7 +25,9 @@ interface ButtonProps {
   disabled?: boolean;
   /** Why it is disabled, when the page does not say it: added to the title, and said after the name. */
   reason?: string | undefined;
-  onPress: () => void;
+  /** Whether it opens a menu. */
+  'aria-haspopup'?: 'menu';
+  onPress: (event: MouseEvent) => void;
   children: ComponentChildren;
 }
 
@@ -50,8 +52,8 @@ export function Button(props: ButtonProps) {
       aria-describedby={describedBy}
       aria-description={reason}
       aria-disabled={disabled}
-      onClick={() => {
-        if (!disabled) onPress();
+      onClick={(event) => {
+        if (!disabled) onPress(event);
       }}
     >
       {children}

@@ -29,6 +29,7 @@ const reasons: readonly [RegExp, NonNullable<Problem['reason']>][] = [
     'localChanges',
   ],
   [/NoStashFound|log for 'stash' only has/, 'stashGone'],
+  [/NoRefFound/, 'refGone'],
   [/RepositoryIsLocked|Another git process seems to be running/, 'locked'],
 ];
 
