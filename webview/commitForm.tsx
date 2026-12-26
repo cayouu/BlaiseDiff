@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { Translate } from '../src/core/i18n.ts';
 import type { Action, Draft, Repository, WebviewMessage } from '../src/protocol.ts';
-import { findChoices } from './commitChoices.ts';
+import { findChoices, findStashObstacle } from './commitChoices.ts';
 import { Button, Icon } from './controls.tsx';
 import { Menu, type Point } from './menu.tsx';
 
@@ -159,16 +159,6 @@ const nothing = { label: 'commit.staged', all: false, count: 0 } as const;
 /** Whether the branch can go to the remote right after the commit, which may be what ends a merge. */
 const canPush = ({ branch, hasRemote, operation }: Repository): boolean =>
   hasRemote && branch !== undefined && (operation === undefined || operation === 'merge');
-
-/** Why Git cannot put the changes aside, whatever they are. */
-function findStashObstacle({ commit, groups, operation }: Repository) {
-  if (groups.conflicts.length > 0) return 'stash.conflicts';
-  // Git would forget the merge.
-  if (operation !== undefined) return 'operation.first';
-  // Git needs a commit to go back to.
-  if (commit === undefined) return 'stash.noCommit';
-  return undefined;
-}
 
 /** How many files a stash would put aside. */
 function countStashable({ groups }: Repository, areUntrackedAdded: boolean): number {

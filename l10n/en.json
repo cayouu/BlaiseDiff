@@ -318,6 +318,10 @@
   "discard.detail": "You cannot undo this.",
   "discard.confirm": "Discard",
 
+  "action.stash": {
+    "one": "Stash this file only",
+    "other": "Stash these {count} files only"
+  },
   "action.delete": {
     "one": "Delete this file",
     "other": "Delete {count} files"
@@ -361,6 +365,11 @@
   "stash.name": "Stash ({count})",
   "stash.title": "Put these changes aside, to bring them back later. The message is optional.",
   "stash.untracked": "Stash the untracked files too",
+  "stashFiles.prompt": {
+    "one": "Put this file aside, with all its changes. What do you want to call the stash?",
+    "other": "Put these {count} files aside, with all their changes. What do you want to call the stash?"
+  },
+  "stashFiles.placeholder": "Message (optional)",
   "stash.nothing": "Git found nothing to put aside.",
   "stash.inConflict": "The changes of the stash are back, but some files are in conflict: resolve them, then stage them. The stash is still there, until you drop it.",
   "stash.conflicts": "Resolve the conflicts first",

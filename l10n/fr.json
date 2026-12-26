@@ -340,6 +340,11 @@
   "discard.detail": "Vous ne pourrez pas revenir en arrière.",
   "discard.confirm": "Abandonner",
 
+  "action.stash": {
+    "one": "Mettre de côté ce fichier seulement",
+    "many": "Mettre de côté ces {count} de fichiers seulement",
+    "other": "Mettre de côté ces {count} fichiers seulement"
+  },
   "action.delete": {
     "one": "Supprimer ce fichier",
     "many": "Supprimer {count} de fichiers",
@@ -386,6 +391,12 @@
   "stash.name": "Stash ({count})",
   "stash.title": "Mettre ces modifications de côté, pour les reprendre plus tard. Le message est facultatif.",
   "stash.untracked": "Mettre aussi de côté les fichiers non suivis",
+  "stashFiles.prompt": {
+    "one": "Mettre de côté ce fichier, avec toutes ses modifications. Comment voulez-vous appeler le stash ?",
+    "many": "Mettre de côté ces {count} de fichiers, avec toutes leurs modifications. Comment voulez-vous appeler le stash ?",
+    "other": "Mettre de côté ces {count} fichiers, avec toutes leurs modifications. Comment voulez-vous appeler le stash ?"
+  },
+  "stashFiles.placeholder": "Message (facultatif)",
   "stash.nothing": "Git n’a rien trouvé à mettre de côté.",
   "stash.inConflict": "Les modifications du stash sont de retour, mais des fichiers sont en conflit : résolvez-les, puis indexez-les. Le stash est toujours là, tant que vous ne le supprimez pas.",
   "stash.conflicts": "Résolvez d’abord les conflits",

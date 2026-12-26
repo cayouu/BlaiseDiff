@@ -231,6 +231,13 @@ export class Conversation implements vscode.Disposable {
         this.#sendDraft();
         break;
       }
+      case 'stashFiles': {
+        const { group } = message;
+        const changes = findChanges(repository, group, message.paths);
+        const { write } = this.#toolsFor(repository);
+        await queue.add(id, 'stash', () => actions.stashFiles(repository, write, changes, t));
+        break;
+      }
       case 'applyStash':
       case 'popStash':
       case 'dropStash': {

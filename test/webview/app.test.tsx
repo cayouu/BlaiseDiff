@@ -158,6 +158,24 @@ describe('the files', () => {
     expect(selected()).toEqual(['a', 'c']);
   });
 
+  it('are put aside without the others, when Git can do it', () => {
+    const groups = modified('a', 'b', 'c');
+    const { takeAsked, receive } = open([state({ groups })]);
+    void click(file('a'));
+    void click(file('b'), { shiftKey: true });
+    takeAsked();
+    void click(button('Stash these 2 files only'));
+    void click(find('[data-path="c"] [data-command="stash"]'));
+    expect(takeAsked()).toEqual([
+      { type: 'stashFiles', ...target, paths: ['a', 'b'] },
+      { type: 'stashFiles', ...target, paths: ['c'] },
+    ]);
+    for (const changed of [{ operation: 'merge' }, { commit: undefined }] as const) {
+      void receive(state({ groups, ...changed }));
+      expect(document.querySelector('[data-command="stash"]')).toBeNull();
+    }
+  });
+
   it('are staged and unstaged all at once', () => {
     const { takeAsked } = open(scenarios.changes);
     takeAsked();

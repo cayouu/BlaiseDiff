@@ -4,8 +4,10 @@ import * as vscode from 'vscode';
 import { parseRefs, REF_FORMAT, type Ref } from '../core/history.ts';
 import type { Translate } from '../core/i18n.ts';
 import type { Draft, Stash } from '../protocol.ts';
+import { pathIn } from './changes.ts';
 import { readStashes } from './commits.ts';
 import { GitStatus, type GitChange, type GitRepository } from './gitExtension.ts';
+import { stashPaths } from './partialStash.ts';
 import { areDivergent, explain, hasConflicts } from './problems.ts';
 import type { Git } from './run.ts';
 
@@ -86,6 +88,35 @@ export async function stash(
   }
   const { inputBox } = repository;
   if (inputBox.value === message) inputBox.value = '';
+}
+
+/** Puts only some files aside, with all their changes, once the user has typed a message or not. */
+export async function stashFiles(
+  repository: GitRepository,
+  write: Git,
+  changes: Changes,
+  t: Translate,
+): Promise<void> {
+  if (changes.length === 0) return;
+  const message = await vscode.window.showInputBox({
+    prompt: t('stashFiles.prompt', { count: changes.length }),
+    placeHolder: t('stashFiles.placeholder'),
+  });
+  if (message === undefined) return;
+  const chosen = new Set(changes.map(({ uri }) => pathIn(repository, uri)));
+  if (!(await saveFiles(repository, 'stash', true, t, chosen))) return;
+
+  // Without its old path, a renamed file would still be deleted under this name.
+  const oldPaths = repository.state.indexChanges
+    .filter(({ status, uri }) => {
+      return status === GitStatus.INDEX_RENAMED && chosen.has(pathIn(repository, uri));
+    })
+    .map(({ originalUri }) => pathIn(repository, originalUri));
+  const hasUntracked = changes.some(({ status }) => status === GitStatus.UNTRACKED);
+  const files = { paths: [...chosen, ...oldPaths], hasUntracked };
+  if (!(await stashPaths(write, repository.rootUri.fsPath, files, message.trim()))) {
+    void vscode.window.showInformationMessage(t('stash.nothing'));
+  }
 }
 
 /** Brings back the changes of a stash, and keeps it. */
@@ -438,6 +469,7 @@ async function saveFiles(
   target: 'commit' | 'stash',
   all: boolean,
   t: Translate,
+  chosen?: ReadonlySet<string>,
 ): Promise<boolean> {
   const [name, texts] =
     target === 'commit'
@@ -450,7 +482,8 @@ async function saveFiles(
 
   const unsaved = vscode.workspace.textDocuments
     .filter(({ isDirty, uri }) => isDirty && keyOf(uri).startsWith(root))
-    .filter((document) => (all && setting === 'always') || isStaged(document));
+    .filter((document) => (all && setting === 'always') || isStaged(document))
+    .filter(({ uri }) => chosen?.has(pathIn(repository, uri)) ?? true);
   const [first] = unsaved;
   if (!first || setting === 'never') return true;
 

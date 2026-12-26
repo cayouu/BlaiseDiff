@@ -348,6 +348,8 @@ const webviewMessages = {
   commit: isShape({ repository, draft: isDraft, all: isBoolean, push: isBoolean }),
   /** Puts the uncommitted changes aside. The message can be empty. */
   stash: isShape({ repository, message: isString, includeUntracked: isBoolean }),
+  /** Puts only some files aside, with all their changes: the extension asks for the message. */
+  stashFiles: isShape({ repository, group: isOneOf('staged', 'unstaged', 'untracked'), paths }),
   /** Brings back the changes of a stash, by its hash: its number may be the one of another. */
   applyStash: isShape({ repository, stash: isHash }),
   /** The same, then deletes the stash. */

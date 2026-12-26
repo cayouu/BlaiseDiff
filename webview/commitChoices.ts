@@ -29,3 +29,13 @@ export function findChoices(
   }
   return choices;
 }
+
+/** Why Git cannot put the changes aside, whatever they are. */
+export function findStashObstacle({ commit, groups, operation }: Repository) {
+  if (groups.conflicts.length > 0) return 'stash.conflicts';
+  // Git would forget the merge.
+  if (operation !== undefined) return 'operation.first';
+  // Git needs a commit to go back to.
+  if (commit === undefined) return 'stash.noCommit';
+  return undefined;
+}

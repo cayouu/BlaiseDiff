@@ -23,6 +23,7 @@ describe('parseWebviewMessage', () => {
     { type: 'draft', repository: 'shop', draft },
     { type: 'commit', repository: 'shop', draft, all: true, push: false },
     { type: 'stash', repository: 'shop', message: '', includeUntracked: true },
+    { type: 'stashFiles', repository: 'shop', group: 'staged', paths: ['a.txt'] },
     { type: 'applyStash', repository: 'shop', stash: after },
     { type: 'popStash', repository: 'shop', stash: after },
     { type: 'dropStash', repository: 'shop', stash: after },
