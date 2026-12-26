@@ -234,6 +234,8 @@
   "stash.nothing": "Git n’a rien trouvé à mettre de côté.",
   "stash.inConflict": "Les modifications du stash sont de retour, mais des fichiers sont en conflit : résolvez-les, puis indexez-les. Le stash est toujours là, tant que vous ne le supprimez pas.",
   "stash.conflicts": "Résolvez d’abord les conflits",
+  "stash.operation": "Terminez ou abandonnez d’abord l’opération en cours",
+  "stash.noCommit": "Git a besoin d’un premier commit pour mettre de côté",
   "stash.branch": "Branche",
   "stash.base": "Fait sur",
   "stash.date": "Date",

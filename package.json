@@ -87,6 +87,12 @@
         "category": "BlaiseDiff"
       },
       {
+        "command": "blaisediff.openFromSourceControl",
+        "title": "%command.openFromSourceControl.title%",
+        "category": "BlaiseDiff",
+        "icon": "media/tab.svg"
+      },
+      {
         "command": "blaisediff.showFileHistory",
         "title": "%command.showFileHistory.title%",
         "category": "BlaiseDiff"
@@ -102,7 +108,28 @@
         "category": "BlaiseDiff"
       }
     ],
+    "keybindings": [
+      {
+        "command": "blaisediff.open",
+        "key": "ctrl+alt+g",
+        "mac": "cmd+alt+g",
+        "when": "!terminalFocus"
+      }
+    ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "blaisediff.openFromSourceControl",
+          "when": "false"
+        }
+      ],
+      "scm/title": [
+        {
+          "command": "blaisediff.openFromSourceControl",
+          "when": "scmProvider == git",
+          "group": "navigation"
+        }
+      ],
       "explorer/context": [
         {
           "command": "blaisediff.showFileHistory",
@@ -125,6 +152,52 @@
         }
       ]
     },
+    "walkthroughs": [
+      {
+        "id": "firstSteps",
+        "title": "%walkthrough.title%",
+        "description": "%walkthrough.description%",
+        "steps": [
+          {
+            "id": "open",
+            "title": "%walkthrough.open.title%",
+            "description": "%walkthrough.open.description%",
+            "media": {
+              "markdown": "media/walkthrough/open.md"
+            },
+            "completionEvents": [
+              "onCommand:blaisediff.open",
+              "onCommand:blaisediff.openFromSourceControl",
+              "onView:blaisediff.repositories"
+            ]
+          },
+          {
+            "id": "commit",
+            "title": "%walkthrough.commit.title%",
+            "description": "%walkthrough.commit.description%",
+            "media": {
+              "markdown": "media/walkthrough/commit.md"
+            }
+          },
+          {
+            "id": "compare",
+            "title": "%walkthrough.compare.title%",
+            "description": "%walkthrough.compare.description%",
+            "media": {
+              "markdown": "media/walkthrough/compare.md"
+            }
+          },
+          {
+            "id": "stash",
+            "title": "%walkthrough.stash.title%",
+            "description": "%walkthrough.stash.description%",
+            "media": {
+              "markdown": "media/walkthrough/stash.md"
+            }
+          }
+        ]
+      }
+    ],
     "configuration": {
       "title": "BlaiseDiff",
       "properties": {

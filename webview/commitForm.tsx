@@ -33,8 +33,8 @@ export function CommitForm({ repository, draft: received, action, post, t }: Com
   const choices = findChoices(repository, amend);
   const isBlocked = groups.conflicts.length > 0 || operation === 'rebase';
   const isReady = !isBlocked && action === undefined && draft.text.trim() !== '';
-  // Git needs a commit to go back to, and would forget the merge that is in progress.
-  const canStash = head !== undefined && operation === undefined && groups.conflicts.length === 0;
+  const obstacle = findStashObstacle(repository);
+  const canStash = obstacle === undefined;
   const stashable = canStash ? countStashable(repository, areUntrackedAdded) : 0;
   const commit = (all: boolean) =>
     post({ type: 'commit', repository: id, draft: { ...draft, amend }, all });
@@ -95,6 +95,7 @@ export function CommitForm({ repository, draft: received, action, post, t }: Com
           class="secondary"
           title={t('stash.title')}
           disabled={action !== undefined || stashable === 0}
+          reason={obstacle && t(obstacle)}
           onPress={() =>
             post({
               type: 'stash',
@@ -113,6 +114,16 @@ export function CommitForm({ repository, draft: received, action, post, t }: Com
 }
 
 const nothing = { label: 'commit.staged', all: false, count: 0 } as const;
+
+/** Why Git cannot put the changes aside, whatever they are. */
+function findStashObstacle({ commit, groups, operation }: Repository) {
+  if (groups.conflicts.length > 0) return 'stash.conflicts';
+  // Git would forget the merge.
+  if (operation !== undefined) return 'stash.operation';
+  // Git needs a commit to go back to.
+  if (commit === undefined) return 'stash.noCommit';
+  return undefined;
+}
 
 /** How many files a stash would put aside. */
 function countStashable({ groups }: Repository, areUntrackedAdded: boolean): number {

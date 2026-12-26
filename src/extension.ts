@@ -41,6 +41,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   const inlineBlame = new InlineBlame({ locale, log, repositories, t });
   const repositoryList = new RepositoryList({ repositories, t });
 
+  /** Opens the tab, on this repository if it is open. */
+  const openTab = (id: string | undefined) => {
+    const repository = repositories.find(id);
+    if (repository) mainPanel.showRepository(repository);
+    else mainPanel.open();
+  };
+
   context.subscriptions.push(
     log,
     queue,
@@ -52,11 +59,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     // to the list: the keyboard still chooses a repository there.
     repositoryList.onDidAppear(() => mainPanel.accompany()),
     // The list of the activity bar gives the repository to open the tab on.
-    vscode.commands.registerCommand(OPEN, (id?: unknown) => {
-      const repository = isString(id) ? repositories.find(id) : undefined;
-      if (repository) mainPanel.showRepository(repository);
-      else mainPanel.open();
-    }),
+    vscode.commands.registerCommand(OPEN, (id?: unknown) => openTab(isString(id) ? id : undefined)),
+    // Not in the palette: the button of the Source Control view, which has one for each repository.
+    vscode.commands.registerCommand(
+      'blaisediff.openFromSourceControl',
+      (source?: vscode.SourceControl) => openTab(source?.rootUri?.toString()),
+    ),
     vscode.commands.registerCommand('blaisediff.showFileHistory', (file?: vscode.Uri) =>
       mainPanel.showFileHistory(file ?? vscode.window.activeTextEditor?.document.uri),
     ),

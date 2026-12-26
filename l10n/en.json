@@ -220,6 +220,8 @@
   "stash.nothing": "Git found nothing to put aside.",
   "stash.inConflict": "The changes of the stash are back, but some files are in conflict: resolve them, then stage them. The stash is still there, until you drop it.",
   "stash.conflicts": "Resolve the conflicts first",
+  "stash.operation": "Finish or abort the operation in progress first",
+  "stash.noCommit": "Git needs a first commit before it can stash",
   "stash.branch": "Branch",
   "stash.base": "Made on",
   "stash.date": "Date",

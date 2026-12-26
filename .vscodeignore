@@ -8,5 +8,6 @@
 !media/icon.png
 !media/activity-bar.svg
 !media/tab.svg
+!media/walkthrough/**
 !dist/extension.cjs
 !dist/webview/**
