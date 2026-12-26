@@ -1,6 +1,9 @@
-import { access, readFile } from 'node:fs/promises';
+import { access, readFile, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { Repository } from '../protocol.ts';
+import type { Git } from './run.ts';
+
+type Operation = NonNullable<Repository['operation']>;
 
 /** What Git leaves in its directory until the user finishes what it started. */
 const traces = [
@@ -15,7 +18,75 @@ const traces = [
 export async function findOperation(root: string): Promise<Repository['operation']> {
   const directory = await findGitDirectory(root);
   const found = await Promise.all(traces.map(([path]) => exists(join(directory, path))));
-  return traces[found.indexOf(true)]?.[1];
+  const operation = traces[found.indexOf(true)]?.[1];
+  if (operation !== undefined) return operation;
+  // The user committed by themselves what Git stopped on: only the list of what follows is left.
+  const [next] = await readCommands(directory);
+  if (next === undefined) return undefined;
+  return next.startsWith('revert') ? 'revert' : 'cherryPick';
+}
+
+/** What a cherry-pick or a revert of several commits still has to do, from where it stopped. */
+async function readCommands(directory: string): Promise<string[]> {
+  const content = await readFile(join(directory, 'sequencer', 'todo'), 'utf8').catch(() => '');
+  return content.split('\n').filter((line) => /^(pick|revert) /.test(line));
+}
+
+/** The commit that Git stopped on, unless the user has committed it, and how many follow it. */
+export async function readProgress(
+  root: string,
+  operation: Exclude<Operation, 'merge'>,
+): Promise<{ commit: string | undefined; left: number }> {
+  const directory = await findGitDirectory(root);
+  const read = (path: string) =>
+    readFile(join(directory, path), 'utf8').then(
+      (content) => content.trim(),
+      () => undefined,
+    );
+  const head = { cherryPick: 'CHERRY_PICK_HEAD', rebase: 'REBASE_HEAD', revert: 'REVERT_HEAD' };
+  const commit = await read(head[operation]);
+  if (operation !== 'rebase') {
+    return { commit, left: Math.max(0, (await readCommands(directory)).length - 1) };
+  }
+  const [last, next, end, done] = await Promise.all(
+    ['rebase-apply/last', 'rebase-apply/next', 'rebase-merge/end', 'rebase-merge/msgnum'].map(read),
+  );
+  return { commit, left: Math.max(0, Number(end ?? last ?? 0) - Number(done ?? next ?? 0)) };
+}
+
+/**
+ * Why Git stopped before the end of an operation: because of `conflicts`, or because the commit
+ * changes `nothing`. Missing when it is a failure.
+ */
+export async function findStop(
+  root: string,
+  git: Git,
+  operation: Exclude<Operation, 'merge'>,
+  error: unknown,
+): Promise<'conflicts' | 'nothing' | undefined> {
+  const isInProgress = (await findOperation(root)) === operation;
+  const unmerged = await git(['ls-files', '--unmerged', '-z']);
+  if (unmerged.length > 0) return isInProgress ? 'conflicts' : undefined;
+  // A rebase leaves these commits out by itself.
+  if (operation === 'rebase') return undefined;
+  const { commit } = await readProgress(root, operation);
+  // Git gives up a revert that changes nothing, with a code that only means this or a refusal.
+  const isOver = operation === 'revert' && !isInProgress && (error as { code?: number }).code === 1;
+  if (commit === undefined && !isOver) return undefined;
+  return (await isIndexUnchanged(git)) ? 'nothing' : undefined;
+}
+
+/** Whether nothing is staged. */
+function isIndexUnchanged(git: Git): Promise<boolean> {
+  return git(['diff-index', '--cached', '--quiet', 'HEAD', '--']).then(
+    () => true,
+    () => false,
+  );
+}
+
+/** Deletes the message that Git prepared for a commit that it will not make. */
+export async function forgetPreparedMessage(root: string): Promise<void> {
+  await rm(join(await findGitDirectory(root), 'MERGE_MSG'), { force: true });
 }
 
 /** The message that Git prepared for the next commit, to end a merge for instance. */

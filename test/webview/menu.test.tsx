@@ -2,7 +2,7 @@
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { aside, hashOf, lastStash, simulate } from '../../bench/page/commits.ts';
-import { scenarios } from '../../bench/page/scenarios.ts';
+import { inConflict, scenarios } from '../../bench/page/scenarios.ts';
 import type { HostMessage } from '../../src/protocol.ts';
 import {
   button,
@@ -39,7 +39,9 @@ describe('the menu of a commit', () => {
       `Actions on ${hashOf(2).slice(0, 7)}`,
     );
     expect(menuItems()).toEqual([
-      ...['Checkout', 'New branch…', 'New tag…', 'Compare with the working tree', 'Copy the hash'],
+      ...['Checkout', 'New branch…', 'New tag…'],
+      ...['Cherry-pick into main', 'Revert with a new commit', 'Reset main to this commit…'],
+      ...['Compare with the working tree', 'Copy the hash'],
       ...['Checkout', 'Merge into main', 'Compare with main', 'Show only this branch'],
       'Copy the name',
       ...['Copy the name', 'Push the tag', 'Delete the tag…'],
@@ -116,6 +118,67 @@ describe('the menu of a commit', () => {
     void click(menuItem('New branch…'));
     expect(takeAsked()).toEqual([{ type: 'createBranch', repository, commit: hashOf(4) }]);
     expect(document.activeElement).toBe(more);
+  });
+});
+
+describe('the changes of a commit', () => {
+  const pick = 'Cherry-pick into main';
+  const both = 'Cherry-pick the selected commits into main';
+  const revert = 'Revert with a new commit';
+  const reset = 'Reset main to this commit…';
+
+  it('are applied again, undone, or left behind', () => {
+    const { takeAsked } = openQuiet();
+    for (const name of [pick, revert, reset]) {
+      void rightClick(find('#commit-5'));
+      void click(menuItem(name));
+    }
+    const commit = hashOf(4);
+    expect(takeAsked()).toEqual([
+      { type: 'cherryPick', repository, commit, other: undefined },
+      { type: 'revert', repository, commit },
+      { type: 'reset', repository, commit },
+    ]);
+  });
+
+  it('are applied with those of the other selected commit', () => {
+    const { takeAsked } = openQuiet();
+    void click(find('#commit-5'));
+    void click(find('#commit-7'), { ctrlKey: true });
+    takeAsked();
+    for (const row of [5, 7]) {
+      void rightClick(find(`#commit-${row}`));
+      void click(menuItem(both));
+    }
+    expect(takeAsked()).toEqual([
+      { type: 'cherryPick', repository, commit: hashOf(4), other: hashOf(6) },
+      { type: 'cherryPick', repository, commit: hashOf(6), other: hashOf(4) },
+    ]);
+    void rightClick(find('#commit-4'));
+    expect(menuItems()).not.toContain(both);
+    void press('Escape');
+
+    // The first row is not a commit.
+    void click(find('#commit-5'));
+    void click(find('#commit-0'), { ctrlKey: true });
+    void rightClick(find('#commit-5'));
+    expect(menuItems()).not.toContain(both);
+  });
+
+  it('are not those of a merge, nor for the middle of something else', () => {
+    const { receive } = openQuiet();
+    const reasons = (row: number) => {
+      void rightClick(find(`#commit-${row}`));
+      const found = [pick, revert, reset].map((name) => reasonOf(menuItem(name)));
+      void press('Escape');
+      return found;
+    };
+    const merge = 'BlaiseDiff cannot do it with a merge commit';
+    expect(reasons(3)).toEqual([merge, merge, null]);
+    void receive(state({ operation: 'merge' }));
+    expect(reasons(3)).toEqual(Array(3).fill('Finish or abort the operation in progress first'));
+    void receive(state({ groups: inConflict }));
+    expect(reasons(5)).toEqual(Array(3).fill('Resolve the conflicts first'));
   });
 });
 
@@ -263,6 +326,8 @@ describe('the menu', () => {
     void press('Home');
     void press('ArrowDown');
     // A letter goes to the next item that starts with it.
+    void press('c');
+    expect(document.activeElement).toBe(menuItem('Cherry-pick into main'));
     void press('c');
     expect(document.activeElement).toBe(menuItem('Compare with the working tree'));
     void press('C');

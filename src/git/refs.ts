@@ -34,12 +34,6 @@ export async function merge(
   }
 }
 
-/** Gives up the merge in progress, once the user knows what they lose. */
-export async function abortMerge(repository: GitRepository, t: Translate): Promise<void> {
-  const answer = await ask(t('abort.merge'), t('abort.detail'), t('abort.confirm'));
-  if (answer !== undefined) await repository.mergeAbort();
-}
-
 /** Deletes a branch or a tag, by its full name. Asks twice when commits would be lost with it. */
 export async function deleteRef(
   repository: GitRepository,

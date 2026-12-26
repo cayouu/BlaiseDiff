@@ -31,6 +31,8 @@ const reasons: readonly [RegExp, NonNullable<Problem['reason']>][] = [
   ],
   [/NoStashFound|log for 'stash' only has/, 'stashGone'],
   [/NoRefFound/, 'refGone'],
+  [/NotFinished/, 'notFinished'],
+  [/is a merge but no -m option was given/, 'mergeCommit'],
   [/RepositoryIsLocked|Another git process seems to be running/, 'locked'],
 ];
 

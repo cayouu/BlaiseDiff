@@ -27,6 +27,8 @@ interface CommitMenuProps {
   commits: readonly Commit[] | undefined;
   /** The selected row: a commit, or `WORKING_TREE` for the uncommitted changes. */
   selected: string;
+  /** The other selected row, when the user compares two of them. */
+  compared: string | undefined;
   /** The full name of the only branch whose commits the list shows, if any. */
   shown: string | undefined;
   /** Whether an action is running. */
@@ -101,9 +103,75 @@ function describeCommit(props: CommitMenuProps, labels: readonly Label[]): MenuS
         },
       ],
     },
+    { items: describeChanges(props) },
     { items: [...describeComparisons(props), describeCopy(props)] },
   ];
 }
+
+/** What applies a commit again, undoes it, or moves the current branch to it. */
+function describeChanges(props: CommitMenuProps): MenuItem[] {
+  const { repository, target, commits, selected, compared, isBusy, post, t } = props;
+  const { commit } = target;
+  const { id } = repository;
+  const obstacle = findObstacle(repository);
+  const into = nameHead(repository);
+  const isMerge = (hash: string) =>
+    (commits?.find((each) => each.hash === hash)?.parents.length ?? 0) > 1;
+  /** Git would have to know which parent of a merge to compare it with. */
+  const describe = (item: Omit<MenuItem, 'disabled' | 'reason'>, ...replayed: string[]) => {
+    const reason = obstacle ?? (replayed.some(isMerge) ? 'menu.mergeCommit' : undefined);
+    return { ...item, disabled: isBusy || reason !== undefined, reason: reason && t(reason) };
+  };
+
+  const both = [selected, compared];
+  const other = both.includes(commit) ? both.find((row) => row !== commit) : undefined;
+  return [
+    describe(
+      {
+        name: t('pick.name', { into }),
+        icon: 'git-commit',
+        onPress: () => post({ type: 'cherryPick', repository: id, commit, other: undefined }),
+      },
+      commit,
+    ),
+    ...(other === undefined || other === WORKING_TREE
+      ? []
+      : [
+          describe(
+            {
+              name: t('pick.selected', { into }),
+              icon: 'git-commit',
+              onPress: () => post({ type: 'cherryPick', repository: id, commit, other }),
+            },
+            commit,
+            other,
+          ),
+        ]),
+    describe(
+      {
+        name: t('revert.name'),
+        icon: 'discard',
+        onPress: () => post({ type: 'revert', repository: id, commit }),
+      },
+      commit,
+    ),
+    describe({
+      name: t('reset.name', { name: into }),
+      icon: 'debug-restart',
+      onPress: () => post({ type: 'reset', repository: id, commit }),
+    }),
+  ];
+}
+
+/** Why Git cannot start anything else for now. */
+function findObstacle({ operation, groups }: Repository) {
+  if (operation !== undefined) return 'operation.first';
+  if (groups.conflicts.length > 0) return 'stash.conflicts';
+  return undefined;
+}
+
+/** The current branch or, when HEAD is detached, the current commit. */
+const nameHead = ({ branch, commit = '' }: Repository) => branch ?? commit.slice(0, 7);
 
 function describeStash(props: CommitMenuProps): MenuSection[] {
   const { repository, target, isBusy, post, t } = props;
@@ -161,7 +229,7 @@ function describeRef({ kind, name }: RefLabel, props: CommitMenuProps): MenuSect
   const { id } = repository;
   const ref = `${folders[kind]}/${name}`;
   const items: MenuItem[] = [];
-  const { branch, commit = '', operation } = repository;
+  const { branch, commit = '' } = repository;
   if (kind === 'branch' || kind === 'remoteBranch') {
     items.push({
       name: t('checkout.name'),
@@ -169,17 +237,17 @@ function describeRef({ kind, name }: RefLabel, props: CommitMenuProps): MenuSect
       disabled: isBusy,
       onPress: () => post({ type: 'checkoutBranch', repository: id, branch: ref }),
     });
-    const head = branch ?? commit.slice(0, 7);
+    const obstacle = findObstacle(repository);
     items.push({
-      name: t('merge.name', { into: head }),
+      name: t('merge.name', { into: nameHead(repository) }),
       icon: 'git-merge',
-      disabled: isBusy || commit === '' || operation !== undefined,
-      reason: operation && t('operation.first'),
+      disabled: isBusy || commit === '' || obstacle !== undefined,
+      reason: obstacle && t(obstacle),
       onPress: () => post({ type: 'merge', repository: id, ref }),
     });
     const current = branch === undefined ? commit : `refs/heads/${branch}`;
     items.push({
-      name: t('menu.compareWith', { name: head }),
+      name: t('menu.compareWith', { name: nameHead(repository) }),
       icon: 'git-compare',
       disabled: commit === '',
       // What the branch brings since it left the current one, as in a pull request.

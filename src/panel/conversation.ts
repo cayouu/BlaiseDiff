@@ -13,7 +13,9 @@ import type { GitChange, GitRepository } from '../git/gitExtension.ts';
 import { History, type Page } from '../git/history.ts';
 import { explain } from '../git/problems.ts';
 import * as refs from '../git/refs.ts';
+import * as replay from '../git/replay.ts';
 import type { GitRepositories } from '../git/repositories.ts';
+import { reset } from '../git/reset.ts';
 import {
   parseWebviewMessage,
   WORKING_TREE,
@@ -166,9 +168,6 @@ export class Conversation implements vscode.Disposable {
       case 'closeProblem':
         this.#dependencies.queue.closeProblem();
         break;
-      case 'openSourceControl':
-        void vscode.commands.executeCommand('workbench.view.scm');
-        break;
     }
   }
 
@@ -300,9 +299,32 @@ export class Conversation implements vscode.Disposable {
         await queue.add(id, type, () => refs[type](repository, git, ref, t));
         break;
       }
-      case 'abort':
-        await queue.add(id, 'abort', () => refs.abortMerge(repository, t));
+      case 'cherryPick': {
+        const { commit, other } = message;
+        const tools = this.#toolsFor(repository);
+        await queue.add(id, 'cherryPick', () =>
+          replay.cherryPick(repository, tools, commit, other),
+        );
         break;
+      }
+      case 'revert': {
+        const tools = this.#toolsFor(repository);
+        await queue.add(id, 'revert', () => replay.revertCommit(repository, tools, message.commit));
+        break;
+      }
+      case 'reset': {
+        const tools = this.#toolsFor(repository);
+        await queue.add(id, 'reset', () => reset(repository, tools, message.commit));
+        break;
+      }
+      case 'resume':
+      case 'skip':
+      case 'abort': {
+        const { type } = message;
+        const tools = this.#toolsFor(repository);
+        await queue.add(id, type, () => replay[type](repository, tools));
+        break;
+      }
       case 'copy':
         await this.#copy(message.commit, message.commit.slice(0, 7));
         break;
@@ -357,6 +379,12 @@ export class Conversation implements vscode.Disposable {
         break;
       }
     }
+  }
+
+  /** What writes with Git itself, instead of the Git extension. */
+  #toolsFor(repository: GitRepository): replay.Tools {
+    const { repositories, t } = this.#dependencies;
+    return { git: repositories.gitIn(repository), write: repositories.writerIn(repository), t };
   }
 
   async #copy(text: string, name: string): Promise<void> {
