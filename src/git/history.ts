@@ -217,6 +217,9 @@ export class History {
       listed += used;
       isComplete = used === found.length && found.length < count;
     }
+    // Git may have ended just before `forget` could stop it: the next reading would then find that
+    // nothing moved, and the page would never have what the user wants.
+    signal.throwIfAborted();
     this.#isRead = true;
     this.#count = from + commits.length;
     this.#listed = listed;

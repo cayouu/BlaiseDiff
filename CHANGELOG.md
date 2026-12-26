@@ -4,6 +4,7 @@
 
 - **New, the stash**: put your changes aside from the tab, with a message, and with the untracked files if you want. The stashes are listed below your changed files, and the graph shows each one just above the commit that it was made on. Review its files, then apply it, pop it or drop it. What was staged comes back unstaged, except new files.
 - The short hash of each commit stays in the list, however narrow it is. When there is not enough room, the author goes first, then the date.
+- Fixed: the list could stay on your previous choice when you chose a branch, searched or asked for a history just as Git finished reading the commits.
 
 ## 1.0.0 - 2026-12-26
 
