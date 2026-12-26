@@ -15,6 +15,21 @@
   "categories": [
     "SCM Providers"
   ],
+  "keywords": [
+    "git",
+    "diff",
+    "graph",
+    "history",
+    "log",
+    "commit",
+    "branch",
+    "compare",
+    "stash",
+    "blame",
+    "review",
+    "source control",
+    "version control"
+  ],
   "engines": {
     "node": ">=24.5",
     "vscode": "^1.108.0"

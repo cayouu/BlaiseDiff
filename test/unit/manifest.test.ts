@@ -35,6 +35,19 @@ it('ships the logo and the icons of the activity bar and of the tab', () => {
   }
 });
 
+it('shows pictures that the repository has, and says what is in each one', () => {
+  const readme = readFileSync('README.md', 'utf8');
+  const pictures = [...readme.matchAll(/!\[(.*?)\]\((?!https:)(.+?)\)/g)];
+
+  // The Marketplace takes them from the repository, and refuses those in SVG.
+  expect(pictures).not.toHaveLength(0);
+  for (const [, description, file = ''] of pictures) {
+    expect(existsSync(file), file).toBe(true);
+    expect(file).toMatch(/\.(gif|png)$/);
+    expect(description, file).not.toBe('');
+  }
+});
+
 it('ships a changelog that starts with its version', () => {
   const [latest] = /^## .+$/m.exec(readFileSync('CHANGELOG.md', 'utf8')) ?? [];
 
