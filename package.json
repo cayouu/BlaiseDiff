@@ -12,6 +12,11 @@
     "type": "git",
     "url": "git+https://github.com/cayouu/BlaiseDiff.git"
   },
+  "qna": "https://github.com/cayouu/BlaiseDiff/issues",
+  "galleryBanner": {
+    "color": "#e4effd",
+    "theme": "light"
+  },
   "categories": [
     "SCM Providers"
   ],
