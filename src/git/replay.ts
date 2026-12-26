@@ -131,8 +131,9 @@ async function replay(
       if (stop !== 'nothing') throw error;
       count++;
       if ((await findOperation(root)) === undefined) {
-        // Git has already given up, and only forgot this.
+        // Git has already given up, and only forgot this. The tab may already show it.
         await forgetPreparedMessage(root);
+        await repository.status();
         break;
       }
     }
