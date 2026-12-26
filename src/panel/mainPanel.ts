@@ -41,6 +41,12 @@ export class MainPanel implements vscode.Disposable, vscode.WebviewPanelSerializ
     );
   }
 
+  /** Opens the tab on a repository. */
+  showRepository(repository: GitRepository): void {
+    this.open();
+    this.#conversation?.showRepository(repository);
+  }
+
   /** Opens the tab on the commits that changed a file or a folder, and only on them. */
   showFileHistory(file: vscode.Uri | undefined): void {
     const { repositories, t } = this.#dependencies;

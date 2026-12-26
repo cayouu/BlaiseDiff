@@ -4,10 +4,12 @@ import * as vscode from 'vscode';
 import manifest from '../../package.json' with { type: 'json' };
 import fr from '../../package.nls.fr.json' with { type: 'json' };
 import en from '../../package.nls.json' with { type: 'json' };
+import { createTranslator, resolveLocale } from '../../src/core/i18n.ts';
 import type { TestApi } from '../../src/extension.ts';
 import type { GitApi, GitExtension } from '../../src/git/gitExtension.ts';
 import { GitRepositories } from '../../src/git/repositories.ts';
-import { eventually, findExtension, Page } from './tools.ts';
+import { listRepositories } from '../../src/sidebar/repositoryList.ts';
+import { eventually, findExtension, openProject, Page } from './tools.ts';
 
 const VIEW_TYPE = 'blaisediff.main';
 
@@ -16,6 +18,21 @@ const noMemory = { get: () => undefined, update: () => Promise.resolve(), keys: 
 
 suite('BlaiseDiff', () => {
   let extension: vscode.Extension<TestApi>;
+  const t = createTranslator(resolveLocale(vscode.env.language));
+
+  /** What the list of the activity bar shows of a repository, and what it says of it. */
+  const listed = (id: string | undefined) => {
+    const { repositoryList } = extension.exports;
+    const row = repositoryList.rows.find((row) => row.id === id);
+    if (!row) return {};
+    const item = repositoryList.getTreeItem(row);
+    return {
+      shown: [item.label, item.description],
+      hover: item.tooltip,
+      spoken: item.accessibilityInformation?.label,
+      command: item.command,
+    };
+  };
 
   suiteSetup(async () => {
     extension = findExtension();
@@ -105,6 +122,75 @@ suite('BlaiseDiff', () => {
     await vscode.commands.executeCommand('blaisediff.open');
     await delay(500);
     assert.equal(openTabs().length, 1);
+  });
+
+  test('lists the repository of the workspace in the activity bar', async () => {
+    const { repositoryList } = extension.exports;
+    const workspace = vscode.workspace.workspaceFolders?.[0]?.uri.toString();
+    await eventually(() => {
+      assert.deepEqual(listed(workspace).shown, ['merge', 'main']);
+      assert.equal(repositoryList.message, '');
+    });
+
+    await vscode.commands.executeCommand('workbench.view.extension.blaisediff');
+    await eventually(() => assert.ok(repositoryList.visible));
+    await vscode.commands.executeCommand('workbench.view.explorer');
+  });
+
+  test('says why the list of the activity bar is empty', () => {
+    const { event } = new vscode.EventEmitter<never>();
+    const messageWith = (enabled: boolean, state: GitApi['state']) => {
+      const api = {
+        state,
+        repositories: [],
+        getRepository: () => null,
+        onDidChangeState: event,
+        onDidOpenRepository: event,
+        onDidCloseRepository: event,
+      } as unknown as GitApi;
+      const git = { enabled, onDidChangeEnablement: event, getAPI: () => api };
+      const repositories = new GitRepositories(git, noMemory);
+      const { message } = listRepositories(repositories, t);
+      repositories.dispose();
+      return message;
+    };
+
+    assert.equal(messageWith(false, 'initialized'), t('repositories.unavailable'));
+    assert.equal(messageWith(true, 'uninitialized'), t('repositories.loading'));
+    assert.equal(messageWith(true, 'initialized'), t('repositories.none'));
+  });
+
+  test('opens the tab on the repository chosen in the activity bar', async () => {
+    const workspace = vscode.workspace.workspaceFolders?.[0]?.uri.toString();
+    const project = await openProject('linear');
+    const page = await Page.open();
+    try {
+      await eventually(() => assert.equal(page.shown?.id, workspace));
+
+      // A colleague pushed a commit, which the repository only fetched.
+      await project.receive('late.txt', 'Late.\n');
+      await project.run('fetch', '--quiet');
+      await project.refresh();
+      const behind = t('head.behind', { count: 1, upstream: 'origin/main' });
+      // VS Code gives the drive of Windows in lower case, and writes it in upper case.
+      const { fsPath } = project.repository.rootUri;
+      const folder = fsPath.charAt(0).toUpperCase() + fsPath.slice(1);
+      await eventually(() => {
+        const { shown, hover, spoken } = listed(project.id);
+        assert.deepEqual(shown, ['repository', 'main ↓1']);
+        assert.equal(hover, `${folder}\n${behind}`);
+        assert.equal(spoken, `repository, main, ${behind}`);
+      });
+
+      const { command } = listed(project.id);
+      assert.ok(command);
+      const given: unknown[] = command.arguments ?? [];
+      await vscode.commands.executeCommand(command.command, ...given);
+      await eventually(() => assert.equal(page.shown?.id, project.id));
+    } finally {
+      page.close();
+      await project.close();
+    }
   });
 
   test('brings the tab back after the window reloads', async () => {

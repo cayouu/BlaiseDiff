@@ -38,8 +38,19 @@ export class GitRepositories implements vscode.Disposable {
     );
   }
 
+  /** The repositories that are open, in the order in which VS Code found them. */
+  get all(): readonly GitRepository[] {
+    return this.#api?.repositories ?? [];
+  }
+
+  /** Whether VS Code has Git, and whether it has finished looking for the repositories. */
+  get status(): Repositories['status'] {
+    if (!this.#api) return 'unavailable';
+    return this.#api.state === 'uninitialized' ? 'loading' : 'ready';
+  }
+
   find(id: string | undefined): GitRepository | undefined {
-    return this.#api?.repositories.find((repository) => idOf(repository) === id);
+    return this.all.find((repository) => idOf(repository) === id);
   }
 
   /** The repository that a file or a folder is in, if it is open. */
@@ -67,16 +78,16 @@ export class GitRepositories implements vscode.Disposable {
 
   /** What the tab shows of the repositories. */
   async read(): Promise<Repositories> {
-    if (!this.#api) return { status: 'unavailable' };
+    const { shown, status } = this;
+    if (status === 'unavailable') return { status };
 
-    const { shown } = this;
     const reading = shown !== undefined && shown.state.HEAD === undefined;
-    if (this.#api.state === 'uninitialized' || reading) return { status: 'loading' };
+    if (status === 'loading' || reading) return { status: 'loading' };
 
     const operation = shown && (await findOperation(shown.rootUri.fsPath));
     return {
       status: 'ready',
-      all: nameRepositories(this.#api.repositories),
+      all: nameRepositories(this.all),
       shown: shown && describeRepository(shown, operation),
     };
   }

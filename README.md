@@ -15,6 +15,8 @@ A VS Code extension that shows your Git changes before and after each commit, wi
 - **From a commit**: check out its branch, or the commit itself, and create a branch that starts there.
 - **From an editor**: select lines and run _Show Line History_ to see only the commits that changed them. With the `blaisediff.inlineBlame` setting, or the _Toggle Inline Blame_ command, the end of the line of the cursor tells which commit changed it last, and its hover leads to that commit in the tab. The setting is off at first, since VS Code has its own (`git.blame.editorDecoration.enabled`).
 
+BlaiseDiff has its own entry in the activity bar: it lists the repositories that are open, each with its branch, and a click on one opens the tab on it.
+
 Changes open in the diff editor of VS Code. The details of a commit are beside the list, or below it with the `blaisediff.detailsPosition` setting. The tab speaks English and French. No account, no telemetry.
 
 | Key                                      | What it does                                               |
@@ -44,12 +46,13 @@ Set `VSCODE_VERSION`, for instance to `1.108.0`, to test inside another version 
 
 The extension has two halves, which only exchange the messages of [`src/protocol.ts`](src/protocol.ts):
 
-| Folder     | Role                                                                               |
-| ---------- | ---------------------------------------------------------------------------------- |
-| `src/`     | The extension host: Git (`git/`), the tab (`panel/`) and the shared code (`core/`) |
-| `webview/` | What the tab shows, with [Preact](https://preactjs.com)                            |
-| `l10n/`    | The messages, in each language                                                     |
-| `bench/`   | The test bench                                                                     |
+| Folder     | Role                                                                                                                          |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `src/`     | The extension host: Git (`git/`), the tab (`panel/`), the list of the activity bar (`sidebar/`) and the shared code (`core/`) |
+| `webview/` | What the tab shows, with [Preact](https://preactjs.com)                                                                       |
+| `l10n/`    | The messages, in each language                                                                                                |
+| `media/`   | The logo, and its shape for the activity bar                                                                                  |
+| `bench/`   | The test bench                                                                                                                |
 
 ## License
 

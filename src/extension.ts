@@ -9,11 +9,13 @@ import { Drafts } from './git/drafts.ts';
 import type { GitExtension } from './git/gitExtension.ts';
 import { GitRepositories } from './git/repositories.ts';
 import { MainPanel } from './panel/mainPanel.ts';
+import { OPEN, RepositoryList } from './sidebar/repositoryList.ts';
 
 /** What the extension tests can reach. Users of the extension get nothing. */
 export interface TestApi {
   inlineBlame: InlineBlame;
   mainPanel: MainPanel;
+  repositoryList: RepositoryList;
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<TestApi | undefined> {
@@ -37,6 +39,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     t,
   });
   const inlineBlame = new InlineBlame({ locale, log, repositories, t });
+  const repositoryList = new RepositoryList({ repositories, t });
 
   context.subscriptions.push(
     log,
@@ -44,7 +47,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     repositories,
     mainPanel,
     inlineBlame,
-    vscode.commands.registerCommand('blaisediff.open', () => mainPanel.open()),
+    repositoryList,
+    // The list of the activity bar gives the repository to open the tab on.
+    vscode.commands.registerCommand(OPEN, (id?: unknown) => {
+      const repository = isString(id) ? repositories.find(id) : undefined;
+      if (repository) mainPanel.showRepository(repository);
+      else mainPanel.open();
+    }),
     vscode.commands.registerCommand('blaisediff.showFileHistory', (file?: vscode.Uri) =>
       mainPanel.showFileHistory(file ?? vscode.window.activeTextEditor?.document.uri),
     ),
@@ -65,7 +74,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   );
 
   const isTested = context.extensionMode === vscode.ExtensionMode.Test;
-  return isTested ? { inlineBlame, mainPanel } : undefined;
+  return isTested ? { inlineBlame, mainPanel, repositoryList } : undefined;
 }
 
 /** Turns on or off the commit at the end of the line, where the user set it. */

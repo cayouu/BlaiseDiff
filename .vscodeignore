@@ -4,5 +4,7 @@
 !package.nls*.json
 !README.md
 !LICENSE
+!media/icon.png
+!media/activity-bar.svg
 !dist/extension.cjs
 !dist/webview/**

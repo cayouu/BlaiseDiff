@@ -1,7 +1,13 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Uri } from 'vscode';
-import { describeRepository, groupChanges, idOf, nameRepositories } from '../../src/git/changes.ts';
+import {
+  describeRepository,
+  groupChanges,
+  idOf,
+  nameRepositories,
+  pathOf,
+} from '../../src/git/changes.ts';
 import {
   GitStatus,
   type GitChange,
@@ -45,6 +51,21 @@ describe('nameRepositories', () => {
       { id: 'shop/vendor', name: 'vendor' },
       { id: 'web/api', name: 'web/api' },
     ]);
+  });
+});
+
+describe('pathOf', () => {
+  it.each([
+    [
+      'a drive of Windows, which VS Code gives in lower case',
+      'c:\\Users\\ana\\shop',
+      'C:\\Users\\ana\\shop',
+    ],
+    ['a folder of Linux or macOS', '/home/ana/shop', '/home/ana/shop'],
+    ['a shared folder', '\\\\server\\share\\shop', '\\\\server\\share\\shop'],
+  ])('writes %s the way VS Code does', (_kind, fsPath, written) => {
+    const repository = { rootUri: { fsPath } } as unknown as GitRepository;
+    expect(pathOf(repository)).toBe(written);
   });
 });
 
