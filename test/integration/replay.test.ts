@@ -8,6 +8,7 @@ import {
   forgetPreparedMessage,
   readPreparedMessage,
   readProgress,
+  readSides,
 } from '../../src/git/operation.ts';
 import { explain } from '../../src/git/problems.ts';
 import { createWriter } from '../../src/git/run.ts';
@@ -70,6 +71,35 @@ describe.concurrent('a series of commits', () => {
         'Raise the price',
         'Start the project',
       ]);
+  });
+
+  it('knows both sides of what it stopped on', async (context) => {
+    const { directory, run, write, stop } = await makeSeries(context);
+    const [main, shop, pick] = await Promise.all([
+      run('rev-parse', 'main'),
+      run('rev-parse', BRANCH),
+      run('rev-parse', `${BRANCH}~1`),
+    ]);
+    const sides = async () => readSides(directory, await findOperation(directory));
+    const none = { branch: undefined, other: undefined };
+    context.expect(await sides()).toEqual(none);
+    await stop('cherryPick', ['cherry-pick', pick]);
+    context.expect(await sides()).toEqual(none);
+    await write(['cherry-pick', '--abort']);
+
+    await run('merge', '--quiet', BRANCH).catch(() => undefined);
+    context.expect(await sides()).toEqual({ branch: undefined, other: shop });
+    await run('merge', '--abort');
+
+    await run('switch', '--quiet', BRANCH);
+    for (const backend of ['--merge', '--apply']) {
+      await stop('rebase', ['rebase', backend, 'main']);
+      context.expect(await sides()).toEqual({ branch: BRANCH, other: main });
+      await write(['rebase', '--abort']);
+    }
+    await run('checkout', '--quiet', '--detach');
+    await stop('rebase', ['rebase', 'main']);
+    context.expect(await sides()).toEqual({ branch: undefined, other: main });
   });
 
   it('is still in progress once the user has committed by themselves', async (context) => {

@@ -56,7 +56,7 @@ it('gives up a merge from its banner', () => {
 });
 
 describe('an operation in progress', () => {
-  const names = ['Continue', 'Skip this commit', 'Abort'];
+  const names = ['Resolve with Claude Code', 'Continue', 'Skip this commit', 'Abort'];
   const banner = () => find('.banner.warning');
   const buttons = () => textsOf('.banner.warning button');
 
@@ -73,12 +73,21 @@ describe('an operation in progress', () => {
     expect(reasonOf(button('Continue'))).toBe('Resolve the conflicts and stage the files first');
     for (const name of names) void click(button(name));
     expect(takeAsked()).toEqual([
+      { type: 'resolveWithClaude', repository: 'shop' },
       { type: 'skip', repository: 'shop' },
       { type: 'abort', repository: 'shop' },
     ]);
     void receive({ type: 'activity', action: 'skip' });
     for (const name of names) void click(button(name));
     expect(takeAsked()).toEqual([]);
+  });
+
+  it('has nothing to go on with after a stash, only conflicts to resolve', () => {
+    const { receive } = open(scenarios['stash in conflict']);
+    expect(banner().textContent).toContain('Some files are in conflict.');
+    expect(buttons()).toEqual(['Resolve with Claude Code']);
+    void receive(state({}));
+    expect(document.querySelector('.banner')).toBeNull();
   });
 
   it('goes on, then gives the focus back to the commits', () => {

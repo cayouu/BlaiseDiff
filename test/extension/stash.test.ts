@@ -9,6 +9,7 @@ import {
   letUserAnswer,
   openProject,
   Page,
+  pretendClaudeCode,
   readNotices,
   type Project,
 } from './tools.ts';
@@ -190,6 +191,14 @@ suite('Stashes', () => {
     await showsFiles({ conflicts: 'cart.js', untracked: 'docs/été.md' });
     await eventually(() => assert.equal(notices.length, 1));
     assert.match(notices[0] ?? '', /in conflict.+The stash is still there/);
+    const claude = pretendClaudeCode('2.1.358');
+    page.ask({ type: 'resolveWithClaude', repository });
+    await eventually(() =>
+      assert.match(
+        claude.prompts[0] ?? '',
+        /^Changes from a stash are in conflict.+"main" has\.$/m,
+      ),
+    ).finally(() => claude.dispose());
     assert.equal(page.problem, undefined);
     assert.equal(stashes().length, 2);
   });

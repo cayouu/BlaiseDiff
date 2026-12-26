@@ -38,11 +38,7 @@ export async function readProgress(
   operation: Exclude<Operation, 'merge'>,
 ): Promise<{ commit: string | undefined; left: number }> {
   const directory = await findGitDirectory(root);
-  const read = (path: string) =>
-    readFile(join(directory, path), 'utf8').then(
-      (content) => content.trim(),
-      () => undefined,
-    );
+  const read = (path: string) => readTrace(directory, path);
   const head = { cherryPick: 'CHERRY_PICK_HEAD', rebase: 'REBASE_HEAD', revert: 'REVERT_HEAD' };
   const commit = await read(head[operation]);
   if (operation !== 'rebase') {
@@ -52,6 +48,40 @@ export async function readProgress(
     ['rebase-apply/last', 'rebase-apply/next', 'rebase-merge/end', 'rebase-merge/msgnum'].map(read),
   );
   return { commit, left: Math.max(0, Number(end ?? last ?? 0) - Number(done ?? next ?? 0)) };
+}
+
+/**
+ * The branch that a rebase moves, which is not the current one until the end, and the hash of the
+ * commit that Git brings together with it. Both are missing for what only applies some commits.
+ */
+export async function readSides(
+  root: string,
+  operation: Operation | undefined,
+): Promise<{ branch: string | undefined; other: string | undefined }> {
+  const directory = await findGitDirectory(root);
+  const read = async (...paths: string[]) => {
+    const found = await Promise.all(paths.map((path) => readTrace(directory, path)));
+    return found.find((content) => content !== undefined);
+  };
+  if (operation === 'merge') {
+    // Git can merge several branches at once, but it stops before when they are in conflict.
+    return { branch: undefined, other: (await read('MERGE_HEAD'))?.split('\n')[0] };
+  }
+  if (operation !== 'rebase') return { branch: undefined, other: undefined };
+  const [name = '', other] = await Promise.all([
+    read('rebase-merge/head-name', 'rebase-apply/head-name'),
+    read('rebase-merge/onto', 'rebase-apply/onto'),
+  ]);
+  // Without a branch, Git writes `detached HEAD`.
+  return { branch: /^refs\/heads\/(.+)$/.exec(name)?.[1], other };
+}
+
+/** What a file of the directory of Git says, if it is there. */
+function readTrace(directory: string, path: string): Promise<string | undefined> {
+  return readFile(join(directory, path), 'utf8').then(
+    (content) => content.trim(),
+    () => undefined,
+  );
 }
 
 /**

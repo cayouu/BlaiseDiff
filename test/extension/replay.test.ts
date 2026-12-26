@@ -10,6 +10,7 @@ import {
   letUserAnswer,
   openProject,
   Page,
+  pretendClaudeCode,
   readNotices,
   type Project,
 } from './tools.ts';
@@ -316,6 +317,68 @@ suite('A branch rebased', () => {
         '“feature/shop” already has all the commits of “main”: there is nothing to rebase.',
       ]),
     );
+  });
+
+  test('opens Claude Code on a conflict, when the user chose it', async () => {
+    const claude = pretendClaudeCode('2.1.330');
+    try {
+      const asked = agree('Rebase with Claude Code', 'Abort', 'Rebase');
+      rebase('refs/remotes/origin/main');
+      await stops();
+      await eventually(() => assert.equal(claude.prompts.length, 1));
+      assert.match(asked[0]?.at(-1) ?? '', /^With Claude Code: if the rebase stops/);
+      const [prompt = ''] = claude.prompts;
+      const commit = page.shown?.progress?.commit?.hash.slice(0, 7);
+      const start = `The rebase of "${branch}" onto "main" stopped on conflicts, at the commit ${commit}.`;
+      assert.equal(prompt.split('\n')[0], start);
+      assert.ok(
+        prompt.includes(
+          `The repository is in ${JSON.stringify(project.repository.rootUri.fsPath)}.`,
+        ),
+      );
+      assert.ok(prompt.includes('1 file is in conflict:\n- "price.js"\n'));
+      // Neither what the files contain, nor what the commits say.
+      assert.doesNotMatch(prompt, /export|<<<<|Add a discount/);
+
+      page.ask({ type: 'abort', repository });
+      await ends();
+      rebase('refs/remotes/origin/main');
+      await stops();
+      assert.equal(claude.prompts.length, 1);
+      page.ask({ type: 'resolveWithClaude', repository });
+      await eventually(() => assert.equal(claude.prompts.length, 2));
+      assert.equal(claude.prompts[1], prompt);
+
+      // Once there is no conflict left, there is nothing to say.
+      await resolve();
+      page.ask({ type: 'resolveWithClaude', repository });
+      page.ask({ type: 'resume', repository });
+      await ends();
+      assert.equal(claude.prompts.length, 2);
+    } finally {
+      claude.dispose();
+    }
+  });
+
+  test('says when Claude Code is missing or too old', async () => {
+    const commands = await vscode.commands.getCommands(true);
+    assert.ok(commands.includes('extension.open'), 'VS Code cannot show an extension.');
+    const asked = agree('Rebase');
+    const notices = readNotices();
+    rebase('refs/remotes/origin/main');
+    await stops();
+    assert.doesNotMatch(asked[0]?.join('\n') ?? '', /Claude Code/);
+    page.ask({ type: 'resolveWithClaude', repository });
+    await eventually(() => assert.match(notices[0] ?? '', /^Claude Code is not installed/));
+
+    const claude = pretendClaudeCode('2.1.99');
+    try {
+      page.ask({ type: 'resolveWithClaude', repository });
+      await eventually(() => assert.match(notices[1] ?? '', /^This version of Claude Code cannot/));
+      assert.deepEqual(claude.prompts, []);
+    } finally {
+      claude.dispose();
+    }
   });
 
   test('gives back what the user did not commit', async () => {

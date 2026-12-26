@@ -386,6 +386,8 @@ const webviewMessages = {
   skip: isShape({ repository }),
   /** Gives up what Git started and that the user has not finished. */
   abort: isShape({ repository }),
+  /** Opens Claude Code with a message about the conflicts, that the user reads and sends. */
+  resolveWithClaude: isShape({ repository }),
   /** Copies the hash of a commit to the clipboard. */
   copy: isShape({ repository, commit: isHash }),
   /** Copies the name of a branch or of a tag, by its full name. */

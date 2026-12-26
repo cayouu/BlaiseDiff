@@ -176,6 +176,7 @@ export const scenarios = {
     progress: { commit: { hash: hashOf(4), subject: 'Compute the total' }, left: 2 },
     groups: inConflict,
   }),
+  'stash in conflict': show({ groups: inConflict }),
   'cherry-pick to continue': show(
     {
       operation: 'cherryPick',

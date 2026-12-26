@@ -159,6 +159,9 @@
   },
   "rebase.confirm": "Rebase",
   "rebase.confirmAside": "Put aside and rebase",
+  "rebase.withClaude": "Rebase with Claude Code",
+  "rebase.asideWithClaude": "Put aside and rebase with Claude Code",
+  "rebase.claude": "With Claude Code: if the rebase stops on conflicts, Claude Code opens with a message ready to send. Nothing goes before you send it.",
   "force.question": "Force the push of “{branch}” to “{upstream}”?",
   "force.detail": {
     "one": "You rebased or amended “{branch}” since its last push. {count} commit of “{upstream}” will be replaced with yours, and whoever works on this branch will have to take it again.\n\nGit will refuse if someone has pushed in the meantime.",
@@ -183,6 +186,24 @@
   "reset.confirm": "Reset",
   "resume.name": "Continue",
   "resume.conflicts": "Resolve the conflicts and stage the files first",
+  "claude.name": "Resolve with Claude Code",
+  "claude.title": "Opens Claude Code with a message about these conflicts, which you read before you send it",
+  "claude.missing": "Claude Code is not installed, or it is disabled. This extension of Anthropic can resolve conflicts, with your own account.",
+  "claude.outdated": "This version of Claude Code cannot receive a message from BlaiseDiff: update it, then try again.",
+  "claude.show": "Show Claude Code",
+  "claude.merge": "The merge of {other} into {branch} stopped on conflicts.",
+  "claude.rebase": "The rebase of {branch} onto {other} stopped on conflicts, at the commit {commit}.",
+  "claude.cherryPick": "The cherry-pick of the commit {commit} onto {branch} stopped on conflicts.",
+  "claude.revert": "The revert of the commit {commit} on {branch} stopped on conflicts.",
+  "claude.stash": "Changes from a stash are in conflict with what {branch} has.",
+  "claude.folder": "The repository is in {folder}.",
+  "claude.files": {
+    "one": "{count} file is in conflict:",
+    "other": "{count} files are in conflict:"
+  },
+  "claude.list": "`git diff --name-only --diff-filter=U` lists them.",
+  "claude.task": "Resolve the conflicts in these files, so that they keep what each side wanted to do. Then explain each choice in a few words. If you cannot tell what a side wanted, ask me before you choose.",
+  "claude.limits": "Do not stage anything, do not commit, and neither continue nor abort what Git started: I will read your changes first, and go on by myself.",
   "skip.name": "Skip this commit",
   "skip.question": "Skip this commit?",
   "skip.detail": "The branch will not have what it changes, and what you did to resolve its conflicts will be lost.",
@@ -374,6 +395,7 @@
   "operation.merge": "A merge is in progress. Resolve its conflicts, then commit to finish it, or abort it.",
   "operation.rebase": "A rebase is in progress. Resolve its conflicts and stage the files, then continue.",
   "operation.revert": "A revert is in progress. Resolve its conflicts and stage the files, then continue.",
+  "operation.stash": "Some files are in conflict. Resolve them, then stage them.",
   "operation.left": {
     "one": "{count} more commit after this one",
     "other": "{count} more commits after this one"

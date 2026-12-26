@@ -38,6 +38,7 @@ export async function eventually(check: () => void | Promise<void>): Promise<voi
 }
 
 const { showWarningMessage, showInformationMessage, showQuickPick, showInputBox } = vscode.window;
+const { getExtension } = vscode.extensions;
 
 /** Answers the questions of the extension in place of the user. Returns those that it asks. */
 export function answerWith(...answers: (string | undefined)[]): string[] {
@@ -94,6 +95,29 @@ export function readNotices(): string[] {
     },
   });
   return notices;
+}
+
+/**
+ * Stands in for Claude Code, whose real version the tests never open. Returns the messages that it
+ * receives, which its user would then read and send.
+ */
+export function pretendClaudeCode(version: string): { prompts: string[]; dispose: () => void } {
+  const prompts: string[] = [];
+  const command = vscode.commands.registerCommand(
+    'claude-vscode.sidebar.open',
+    ({ prompt }: { prompt: string }) => void prompts.push(prompt),
+  );
+  Object.assign(vscode.extensions, {
+    getExtension: (id: string) =>
+      id === 'anthropic.claude-code' ? { packageJSON: { version } } : getExtension(id),
+  });
+  return {
+    prompts,
+    dispose() {
+      command.dispose();
+      Object.assign(vscode.extensions, { getExtension });
+    },
+  };
 }
 
 export function letUserAnswer(): void {

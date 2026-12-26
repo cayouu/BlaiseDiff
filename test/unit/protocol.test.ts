@@ -52,6 +52,7 @@ describe('parseWebviewMessage', () => {
     { type: 'deleteTag', repository: 'shop', ref: 'refs/tags/v1.0' },
     { type: 'merge', repository: 'shop', ref: 'refs/heads/feature/export' },
     { type: 'abort', repository: 'shop' },
+    { type: 'resolveWithClaude', repository: 'shop' },
     { type: 'cherryPick', repository: 'shop', commit: after, other: undefined },
     { type: 'reset', repository: 'shop', commit: after },
     { type: 'rebase', repository: 'shop', onto: 'refs/remotes/origin/main' },

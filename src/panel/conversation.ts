@@ -6,6 +6,7 @@ import type { Translate } from '../core/i18n.ts';
 import type { ActionQueue } from '../git/actionQueue.ts';
 import * as actions from '../git/actions.ts';
 import { groupChanges, idOf, pathIn } from '../git/changes.ts';
+import { resolveWithClaude } from '../git/claudeCode.ts';
 import { compare, compareStash, findFork, readDetails } from '../git/commits.ts';
 import type { CommittedFiles } from '../git/committedFiles.ts';
 import type { Drafts } from '../git/drafts.ts';
@@ -316,9 +317,16 @@ export class Conversation implements vscode.Disposable {
       }
       case 'rebase': {
         const tools = this.#toolsFor(repository);
-        await queue.add(id, 'rebase', () => rebase(repository, tools, message.onto));
+        const wantsClaude = await queue.add(id, 'rebase', () =>
+          rebase(repository, tools, message.onto),
+        );
+        // Not before the end of the action: Claude Code may take its time to open.
+        if (wantsClaude) await resolveWithClaude(repository, tools.git, t);
         break;
       }
+      case 'resolveWithClaude':
+        await resolveWithClaude(repository, repositories.gitIn(repository), t);
+        break;
       case 'reset': {
         const tools = this.#toolsFor(repository);
         await queue.add(id, 'reset', () => reset(repository, tools, message.commit));

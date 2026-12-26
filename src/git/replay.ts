@@ -94,23 +94,25 @@ export async function abort(repository: GitRepository, { write, t }: Tools): Pro
   else await write([commands[operation], '--abort']);
 }
 
+/** Returns whether Git stopped on conflicts. */
 export async function start(
   repository: GitRepository,
   tools: Tools,
   operation: Replay,
   args: readonly string[],
   input?: string,
-): Promise<void> {
+): Promise<boolean> {
   if (await findOperation(repository.rootUri.fsPath)) {
     // The page did not know it yet. Afterwards, nothing would tell it from the new one.
     throw Object.assign(new Error('Git has not finished.'), { gitErrorCode: 'NotFinished' });
   }
-  await replay(repository, tools, operation, args, input);
+  return replay(repository, tools, operation, args, input);
 }
 
 /**
  * Runs Git until it ends, or until it needs the user: the tab then shows the conflicts. Leaves out
- * the commits that change nothing, on which Git stops too, and says how many there were.
+ * the commits that change nothing, on which Git stops too, and says how many there were. Returns
+ * whether Git stopped on conflicts.
  */
 async function replay(
   repository: GitRepository,
@@ -118,17 +120,19 @@ async function replay(
   operation: Replay,
   args: readonly string[],
   input?: string,
-): Promise<void> {
+): Promise<boolean> {
   const root = repository.rootUri.fsPath;
   const [previous] = await readStashes(git);
   let count = 0;
+  let hasConflicts = false;
   for (let next = args; ; next = ['--skip']) {
     try {
       await write([commands[operation], ...next], { input });
       break;
     } catch (error) {
       const stop = await findStop(root, git, operation, error);
-      if (stop === 'conflicts') break;
+      hasConflicts = stop === 'conflicts';
+      if (hasConflicts) break;
       if (stop !== 'nothing') throw error;
       count++;
       if ((await findOperation(root)) === undefined) {
@@ -149,4 +153,5 @@ async function replay(
   if (operation === 'rebase' && last !== undefined && last.hash !== previous?.hash) {
     void vscode.window.showInformationMessage(t('stash.inConflict'));
   }
+  return hasConflicts;
 }
