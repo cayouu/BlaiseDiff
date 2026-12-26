@@ -3,6 +3,7 @@
 !package.json
 !package.nls*.json
 !README.md
+!CHANGELOG.md
 !LICENSE
 !media/icon.png
 !media/activity-bar.svg

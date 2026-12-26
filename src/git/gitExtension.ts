@@ -53,7 +53,7 @@ export interface GitRepository {
 
   /** Without a message, Git names the commit that the changes were on. */
   createStash(options: { message?: string; includeUntracked: boolean }): Promise<void>;
-  /** `index` is the number of the stash. What was staged no longer is. */
+  /** `index` is the number of the stash. What was staged no longer is, except new files. */
   applyStash(index: number): Promise<void>;
   popStash(index: number): Promise<void>;
   /** Never without its number: the Git extension would delete every stash. */

@@ -6,6 +6,7 @@ import en from '../../package.nls.json' with { type: 'json' };
 import { TAB_ICON } from '../../src/panel/html.ts';
 
 const used = [...JSON.stringify(manifest).matchAll(/"%([^%"]+)%"/g)].map((match) => match[1]);
+const shipped = readFileSync('.vscodeignore', 'utf8').split(/\r?\n/);
 
 it.each([
   ['English', en],
@@ -23,7 +24,6 @@ it('starts with VS Code', () => {
 it('ships the logo and the icons of the activity bar and of the tab', () => {
   const [container] = manifest.contributes.viewsContainers.activitybar;
   const [view] = manifest.contributes.views.blaisediff;
-  const shipped = readFileSync('.vscodeignore', 'utf8').split(/\r?\n/);
 
   // The Marketplace refuses a logo in SVG, and VS Code draws the activity bar from an SVG.
   expect(manifest.icon).toMatch(/\.png$/);
@@ -33,4 +33,12 @@ it('ships the logo and the icons of the activity bar and of the tab', () => {
     expect(file !== undefined && existsSync(file), file).toBe(true);
     expect(shipped).toContain(`!${file}`);
   }
+});
+
+it('ships a changelog that starts with its version', () => {
+  const [latest] = /^## .+$/m.exec(readFileSync('CHANGELOG.md', 'utf8')) ?? [];
+
+  // VS Code and the Marketplace show it on the page of the extension.
+  expect(latest?.split(' ')[1]).toBe(manifest.version);
+  expect(shipped).toContain('!CHANGELOG.md');
 });
