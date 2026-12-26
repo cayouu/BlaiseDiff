@@ -1,0 +1,42 @@
+# Pull requests for new versions, once a week. The CI tests them, and a person merges them.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # A version that turns out to be malicious is most often removed within a few days.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    # One pull request for the small updates, and one for each major version.
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # The oldest VS Code that package.json supports, and the Node.js that it runs.
+      - dependency-name: '@types/vscode'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # typescript-eslint 8 stops before TypeScript 6.1.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # Stylelint 18 needs Node.js 24.15, and package.json accepts 24.5.
+      - dependency-name: 'stylelint*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ['*']
