@@ -198,7 +198,6 @@ export async function checkout(
 ): Promise<void> {
   const refs = await readBranches(git);
   const local = new Set(refs.filter(isLocal).map(({ label }) => label.name));
-  const remotes = repository.state.remotes.map(({ name }) => `${name}/`);
   const branches: Target[] = [];
   for (const { label, commit: last } of refs) {
     const { kind, name } = label;
@@ -210,17 +209,13 @@ export async function checkout(
         go: () => repository.checkout(name),
       });
     }
-    const remote = remotes.find((start) => name.startsWith(start));
-    const short = name.slice(remote?.length);
+    const short = kind === 'remoteBranch' ? removeRemote(repository, name) : undefined;
     // A local branch of this name is somewhere else: the user can go to it from its own commit.
-    if (kind !== 'remoteBranch' || remote === undefined || local.has(short)) continue;
+    if (short === undefined || local.has(short)) continue;
     branches.push({
       label: short,
       description: t('checkout.tracking', { upstream: name }),
-      async go() {
-        await repository.createBranch(short, true, commit);
-        await repository.setBranchUpstream(short, name);
-      },
+      go: () => follow(repository, short, name, commit),
     });
   }
 
@@ -248,6 +243,59 @@ export async function checkout(
     // The branches that are there are the current one, or follow a local one that is elsewhere.
     void vscode.window.showInformationMessage(t('checkout.current'));
   }
+}
+
+/**
+ * Moves HEAD to a branch, by its full name. For a remote one, it is the local branch that has its
+ * name, or else a new one that follows it.
+ */
+export async function checkoutBranch(
+  repository: GitRepository,
+  git: Git,
+  ref: string,
+  t: Translate,
+): Promise<void> {
+  const branches = await readBranches(git);
+  const { label, commit } = findRef(branches, ref);
+  const short = label.kind === 'remoteBranch' ? removeRemote(repository, label.name) : undefined;
+  if (short === undefined) {
+    await repository.checkout(label.name);
+    return;
+  }
+  const local = branches.find((each) => isLocal(each) && each.label.name === short);
+  if (!local) {
+    await follow(repository, short, label.name, commit);
+    return;
+  }
+  await repository.checkout(short);
+  if (local.commit === commit) return;
+  // The user may think that they are where the remote branch is.
+  const names = { branch: short, upstream: label.name };
+  void vscode.window.showInformationMessage(t('checkout.elsewhere', names));
+}
+
+/** The name of a remote branch in its own repository. Missing when its remote is gone. */
+function removeRemote({ state }: GitRepository, name: string): string | undefined {
+  const remote = state.remotes.find((each) => name.startsWith(`${each.name}/`));
+  return remote && name.slice(remote.name.length + 1);
+}
+
+/** Creates a branch that follows a remote one, and moves HEAD to it. */
+async function follow(
+  repository: GitRepository,
+  name: string,
+  upstream: string,
+  commit: string,
+): Promise<void> {
+  await repository.createBranch(name, true, commit);
+  await repository.setBranchUpstream(name, upstream);
+}
+
+/** The page may show a branch that has just been deleted elsewhere. */
+function findRef(refs: readonly Ref[], ref: string): Ref {
+  const found = refs.find((each) => each.ref === ref);
+  if (found) return found;
+  throw Object.assign(new Error(`There is no ${ref}.`), { gitErrorCode: 'NoRefFound' });
 }
 
 /** Creates a branch on a commit, with the name that the user gives, and moves HEAD to it. */

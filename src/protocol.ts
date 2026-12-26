@@ -218,6 +218,7 @@ const isProblem = isShape({
       'identity',
       'localChanges',
       'locked',
+      'refGone',
       'refused',
       'remoteBranchMissing',
       'remoteNotFound',
@@ -330,10 +331,14 @@ const webviewMessages = {
   search: isShape({ repository, ...search }),
   /** Moves HEAD to a commit, or to a branch that is on it. */
   checkout: isShape({ repository, commit: isHash }),
+  /** Moves HEAD to a branch, by its `ref`. */
+  checkoutBranch: isShape({ repository, branch: isString }),
   /** Creates a branch on a commit: the extension asks for its name. */
   createBranch: isShape({ repository, commit: isHash }),
   /** Copies the hash of a commit to the clipboard. */
   copy: isShape({ repository, commit: isHash }),
+  /** Copies the name of a branch or of a tag, by its full name. */
+  copyName: isShape({ repository, ref: isString }),
   /** Asks for what the list does not show of a commit. */
   inspect: isShape({ repository, commit: isHash }),
   /** Asks for the last ancestor that two commits have in common. */

@@ -26,7 +26,7 @@ interface StashProps {
 }
 
 /** What each button of a stash is called, and whether the user can press it now, or why not. */
-function describeCommands({ repository, isBusy, t }: StashProps) {
+export function describeCommands(repository: Repository, isBusy: boolean, t: Translate) {
   // Git brings nothing back while there are conflicts.
   const isInConflict = repository.groups.conflicts.length > 0;
   return commands.map(({ type, icon }) => {
@@ -55,7 +55,7 @@ export function StashList(props: StashListProps) {
   const list = useRef<HTMLUListElement>(null);
   const rememberFocus = useFocusRescue(list, stashes, onLeave);
   if (stashes.length === 0) return null;
-  const all = describeCommands(props);
+  const all = describeCommands(repository, props.isBusy, t);
   return (
     <section class="stashes" aria-labelledby="stashes">
       <h2 id="stashes">{t('stashes.title', { count: stashes.length })}</h2>
@@ -176,18 +176,20 @@ export function StashDetails(props: StashDetailsProps) {
         </Fact>
       </dl>
       <div class="buttons">
-        {describeCommands(props).map(({ type, icon, name: text, title, disabled, reason }) => (
-          <Button
-            key={type}
-            class="secondary"
-            title={title}
-            disabled={disabled}
-            reason={reason}
-            onPress={() => post({ type, repository, stash: hash })}
-          >
-            <Icon name={icon} /> {text}
-          </Button>
-        ))}
+        {describeCommands(props.repository, props.isBusy, t).map(
+          ({ type, icon, name: text, title, disabled, reason }) => (
+            <Button
+              key={type}
+              class="secondary"
+              title={title}
+              disabled={disabled}
+              reason={reason}
+              onPress={() => post({ type, repository, stash: hash })}
+            >
+              <Icon name={icon} /> {text}
+            </Button>
+          ),
+        )}
       </div>
       {comparison?.after === hash && comparison.before === base ? (
         <ComparedFiles

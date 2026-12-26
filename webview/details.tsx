@@ -11,8 +11,10 @@ import type {
 } from '../src/protocol.ts';
 import { ComparedFiles, Waiting } from './comparedFiles.tsx';
 import { Button, Icon } from './controls.tsx';
+import { isCheckedOut } from './commitMenu.tsx';
 import type { Dates } from './dates.ts';
 import { Labels } from './labels.tsx';
+import type { Point } from './menu.tsx';
 
 interface DetailsProps {
   repository: string;
@@ -37,6 +39,8 @@ interface DetailsProps {
   failure: string | undefined;
   /** When the user follows the link to a parent. */
   onGoTo: (parent: string) => void;
+  /** When the user asks for all that they can do about the commit. */
+  onMenu: (at: Point) => void;
   post: (message: WebviewMessage) => void;
   t: Translate;
   dates: Dates;
@@ -47,7 +51,7 @@ export const shorten = (hash: string) => hash.slice(0, 7);
 /** What a commit changed, and why. */
 export function Details(props: DetailsProps) {
   const { repository, head, isBusy, sought, hash, commit, details, comparison, failure } = props;
-  const { onSearch, onHistory, onGoTo, post, t, dates } = props;
+  const { onSearch, onHistory, onGoTo, onMenu, post, t, dates } = props;
   const { subject = '', parents } = details ?? commit ?? {};
   /** The parent that the user chose to compare a merge with, instead of the first one. */
   const [chosen, choose] = useState<string>();
@@ -62,9 +66,7 @@ export function Details(props: DetailsProps) {
   const isCompared = comparison?.after === hash && comparison.before === before;
   const comparedTo = { repository, before, after: hash };
   const names = { before: undefined, after: shorten(hash) };
-  // HEAD can still move to a branch that is on its commit.
-  const hasBranch = commit?.labels.some(({ kind }) => kind === 'branch' || kind === 'remoteBranch');
-  const isCurrent = hash === head && hasBranch !== true;
+  const isCurrent = isCheckedOut(hash, head, commit?.labels);
   const copy = t('copy.title');
 
   return (
@@ -126,6 +128,18 @@ export function Details(props: DetailsProps) {
           onPress={() => post({ type: 'createBranch', repository, commit: hash })}
         >
           <Icon name="git-branch-create" /> {t('branch.name')}
+        </Button>
+        <Button
+          class="secondary"
+          title={t('menu.title')}
+          label={t('menu.title')}
+          aria-haspopup="menu"
+          onPress={({ currentTarget }) => {
+            const { x, bottom } = (currentTarget as HTMLElement).getBoundingClientRect();
+            onMenu({ x, y: bottom });
+          }}
+        >
+          <Icon name="ellipsis" />
         </Button>
       </div>
       {parents && parents.length > 1 && (

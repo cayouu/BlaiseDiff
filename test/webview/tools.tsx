@@ -84,6 +84,29 @@ export function button(name: string): HTMLElement {
 export const click = (element: HTMLElement, keys: MouseEventInit = {}) =>
   act(() => void element.dispatchEvent(new MouseEvent('click', { bubbles: true, ...keys })));
 
+/** Asks for the menu of an element, with the mouse or with the Menu key when it has the focus. */
+export const rightClick = (element: HTMLElement, place: MouseEventInit = {}) =>
+  act(() => {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, ...place });
+    element.dispatchEvent(event);
+  });
+
+export const isMenuOpen = () => document.querySelector('[role="menu"]') !== null;
+
+/** What the open menu offers. */
+export const menuItems = () => textsOf('[role="menuitem"]').map((name) => name.trim());
+
+/** The first item of the open menu that has this name. */
+export function menuItem(name: string): HTMLElement {
+  const all = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  const found = all.find(({ textContent }) => textContent.trim() === name);
+  if (!found) throw new Error(`The menu has no "${name}": ${menuItems().join(', ')}.`);
+  return found;
+}
+
+/** What a screen reader says after the name of what the user cannot press. */
+export const reasonOf = (element: HTMLElement) => element.getAttribute('aria-description');
+
 export const doubleClick = (element: HTMLElement) =>
   act(() => void element.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
 

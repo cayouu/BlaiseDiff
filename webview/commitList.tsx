@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { startGraph, type Graph, type GraphRow } from '../src/core/graph.ts';
 import type { Translate } from '../src/core/i18n.ts';
-import { WORKING_TREE, type Commit } from '../src/protocol.ts';
+import { WORKING_TREE, type Commit, type Label } from '../src/protocol.ts';
 import type { Dates } from './dates.ts';
 import { GraphCell } from './graph.tsx';
 import { isCopy } from './keyboard.ts';
 import { Labels } from './labels.tsx';
+import type { Point } from './menu.tsx';
 import type { Gesture } from './selection.ts';
 
 /** In pixels, as in the style sheet. */
@@ -49,6 +50,10 @@ interface CommitListProps {
   onOpen: () => void;
   /** When the user copies the selected commit. */
   onCopy: (commit: string) => void;
+  /** When the user asks for what they can do about a commit, or about one of its labels. */
+  onMenu: (commit: string, label: Label | undefined, at: Point) => void;
+  /** The commit that a menu is open about, if any. */
+  menu: string | undefined;
   /** When the user stops scrolling, with this commit at the top. */
   onScroll: (top: string | undefined) => void;
   /** Asks for the commits that follow the first `from` ones. */
@@ -60,8 +65,9 @@ interface CommitListProps {
 /** The uncommitted changes, then the commits and the stashes. Only the rows in sight are drawn. */
 export function CommitList(props: CommitListProps) {
   const { uncommitted, commits = [], isComplete, isFiltered, failure } = props;
-  const { selected, active, compared } = props;
-  const { graph = noGraph, isSought, onSelect, onOpen, onCopy, onScroll, onMore, t, dates } = props;
+  const { selected, active, compared, menu } = props;
+  const { graph = noGraph, isSought, t, dates } = props;
+  const { onSelect, onOpen, onCopy, onMenu, onScroll, onMore } = props;
   const pane = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const windowHeight = useWindowHeight();
@@ -115,11 +121,35 @@ export function CommitList(props: CommitListProps) {
     onMore(props.commits.length);
   });
 
+  const current = active === undefined ? undefined : commits[active - 1];
+  /** Opens the menu of the selected commit, below its row. */
+  const openMenu = () => {
+    if (!pane.current || !current || active === undefined) return;
+    reveal(pane.current, active);
+    const row = document.getElementById(idOf(active))?.querySelector('.message');
+    const { x = 0, bottom = 0 } = row?.getBoundingClientRect() ?? {};
+    onMenu(current.hash, undefined, { x, y: bottom });
+  };
+  const onContextMenu = (event: MouseEvent) => {
+    const row = event.target instanceof Element ? event.target.closest('.row') : null;
+    // The Menu key goes to the list itself: it is about the selected row.
+    const commit = row ? commits[rowOf(row) - 1] : current;
+    if (!commit) return;
+    event.preventDefault();
+    if (row)
+      onMenu(commit.hash, findLabel(event.target, commit), { x: event.clientX, y: event.clientY });
+    else openMenu();
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
-    const current = active === undefined ? undefined : commits[active - 1];
     if (isCopy(event) && current) {
       event.preventDefault();
       onCopy(current.hash);
+    }
+    // The browser does the same, but not on a Mac.
+    if (event.key === 'F10' && event.shiftKey) {
+      event.preventDefault();
+      openMenu();
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Enter') {
@@ -160,6 +190,7 @@ export function CommitList(props: CommitListProps) {
         ref={list}
         style={{ blockSize: `${count * ROW_HEIGHT}px` }}
         onKeyDown={onKeyDown}
+        onContextMenu={onContextMenu}
       >
         {rows.map((row) => {
           const commit = commits[row - 1];
@@ -177,6 +208,7 @@ export function CommitList(props: CommitListProps) {
               aria-selected={row === active || row === compared}
               aria-posinset={row + 1}
               aria-setsize={isComplete ? count : -1}
+              data-menu={commit !== undefined && commit.hash === menu}
               style={{ insetBlockStart: `${row * ROW_HEIGHT}px` }}
               onClick={(event) => onSelect(nameOf(commit), gestureOf(event))}
             >
@@ -216,6 +248,14 @@ export function CommitList(props: CommitListProps) {
 }
 
 const idOf = (row: number) => `commit-${row}`;
+const rowOf = ({ id }: Element) => Number(id.slice('commit-'.length));
+
+/** The branch, the tag or the stash of a commit that something happened on. */
+function findLabel(target: EventTarget | null, { labels }: Commit): Label | undefined {
+  const label = target instanceof Element ? target.closest<HTMLElement>('.label') : null;
+  const { kind, name } = label?.dataset ?? {};
+  return labels.find((each) => each.kind === kind && each.name === name);
+}
 
 const nameOf = (commit: Commit | undefined) => commit?.hash ?? WORKING_TREE;
 

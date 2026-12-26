@@ -9,6 +9,7 @@ import {
   type WebviewMessage,
 } from '../src/protocol.ts';
 import { CommitList } from './commitList.tsx';
+import { CommitMenu, type MenuTarget } from './commitMenu.tsx';
 import { chooseRow, compareRows, resolve, type Choice } from './comparison.ts';
 import { ComparisonPane } from './comparisonPane.tsx';
 import type { Dates } from './dates.ts';
@@ -47,6 +48,7 @@ export function Panes(props: PanesProps) {
   const { id, groups } = repository;
   /** Whether the user followed a link to the selected commit. */
   const [isSought, seek] = useState(false);
+  const [menu, openMenu] = useState<MenuTarget>();
 
   const panes = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -131,7 +133,7 @@ export function Panes(props: PanesProps) {
   const failure = about(id, state.commitFailure);
   const details = about(id, state.details)?.details;
 
-  return (
+  const panel = (
     <main
       class={state.settings.details === 'below' ? 'panes stacked' : 'panes'}
       ref={panes}
@@ -177,6 +179,8 @@ export function Panes(props: PanesProps) {
           }}
           onOpen={() => focusBeside(panes.current)}
           onCopy={(commit) => post({ type: 'copy', repository: id, commit })}
+          onMenu={(commit, label, at) => openMenu({ commit, label, at })}
+          menu={menu?.commit}
           onScroll={(top) => move({ top })}
           onMore={(from) => post({ type: 'more', repository: id, from })}
           t={t}
@@ -247,12 +251,36 @@ export function Panes(props: PanesProps) {
           comparison={about(id, state.files)}
           failure={failure?.commit === selected ? failure.reason : undefined}
           onGoTo={goTo}
+          onMenu={(at) => openMenu({ commit: selected, at })}
           post={post}
           t={t}
           dates={dates}
         />
       )}
     </main>
+  );
+
+  return (
+    <>
+      {panel}
+      {menu && (
+        <CommitMenu
+          repository={repository}
+          target={menu}
+          commits={commits}
+          selected={choice.anchor}
+          shown={branches?.shown}
+          isBusy={isBusy}
+          onCompare={(changed, row) => {
+            seek(false);
+            move({ comparison: changed, ...(row !== undefined && { selected: row }) });
+          }}
+          onClose={() => openMenu(undefined)}
+          post={post}
+          t={t}
+        />
+      )}
+    </>
   );
 }
 

@@ -343,6 +343,63 @@ button:is(.primary, .secondary):focus-visible {
   }
 }
 
+/* What the user can do, next to the pointer */
+
+.menu {
+  position: fixed;
+  z-index: 2;
+  max-block-size: 100vh;
+  max-inline-size: 100vw;
+  padding: 4px;
+  overflow: auto;
+  border: 1px solid var(--vscode-menu-border);
+  border-radius: 6px;
+  color: var(--vscode-menu-foreground);
+  background: var(--vscode-menu-background);
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+}
+
+.menu .section + .section {
+  margin-block-start: 4px;
+  padding-block-start: 4px;
+  border-block-start: 1px solid var(--vscode-menu-separatorBackground);
+}
+
+.menu .heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-inline-size: 24em;
+  padding: 2px 8px;
+  font-weight: 600;
+}
+
+.menu bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[role='menuitem'] {
+  display: flex;
+  gap: 8px;
+  inline-size: 100%;
+  text-align: start;
+}
+
+[role='menuitem']:hover {
+  background: none;
+  outline: none;
+}
+
+/* The pointer gives the focus too. */
+[role='menuitem']:focus {
+  border-color: var(--vscode-menu-selectionBorder);
+  color: var(--vscode-menu-selectionForeground);
+  background: var(--vscode-menu-selectionBackground);
+  outline: none;
+}
+
 /* The rows of a list */
 
 .row {
@@ -365,6 +422,11 @@ button:is(.primary, .secondary):focus-visible {
   color: var(--vscode-list-inactiveSelectionForeground);
   background: var(--vscode-list-inactiveSelectionBackground);
   outline: 1px dotted var(--vscode-contrastActiveBorder);
+}
+
+/* The one that a menu is about. */
+.row[data-menu='true'] {
+  outline: 1px solid var(--vscode-list-focusOutline);
 }
 
 :focus-within > .row[aria-selected='true'] {

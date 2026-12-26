@@ -11,6 +11,7 @@ import {
   iconNames,
   messageBox,
   open,
+  reasonOf,
   rowNames,
   state,
   textsOf,
@@ -42,8 +43,6 @@ function openAnswered(messages: readonly HostMessage[] = scenarios.stashes, plac
 }
 
 const isDisabled = (element: HTMLElement) => element.getAttribute('aria-disabled') === 'true';
-/** What a screen reader says after the name of a button that the user cannot press. */
-const reasonOf = (element: HTMLElement) => element.getAttribute('aria-description');
 const selected = () => document.querySelector('[role="option"][aria-selected="true"]')?.id;
 const isShown = (selector: string) => document.querySelector(selector) !== null;
 

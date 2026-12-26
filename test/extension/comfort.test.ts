@@ -201,6 +201,40 @@ suite('What the user looks for', () => {
       });
     });
 
+    test('the user goes to a branch by its name, even when others are there', async () => {
+      const [main, exported] = [await hashOf('main'), await hashOf('feature/export')];
+      await project.run('branch', '--quiet', 'other', 'feature/export');
+      const notices = readNotices();
+      const go = (branch: string) => page.ask({ type: 'checkoutBranch', repository, branch });
+      go('refs/heads/other');
+      await showsHead('other', exported);
+
+      // The local branch of a remote one, with a word when it is elsewhere.
+      go('refs/remotes/origin/feature/export');
+      await showsHead('feature/export', exported);
+      assert.deepEqual(notices, []);
+      await project.run('branch', '--quiet', '--force', 'other', 'main');
+      await project.run('update-ref', 'refs/remotes/origin/other', 'main~1');
+      go('refs/remotes/origin/other');
+      await showsHead('other', main);
+      await eventually(() => {
+        assert.deepEqual(notices, [
+          'You are on your branch “other”, which is not on the same commit as origin/other.',
+        ]);
+      });
+
+      await project.run('branch', '--quiet', '-D', 'feature/search');
+      go('refs/remotes/origin/feature/search');
+      await showsHead('feature/search', await hashOf('origin/feature/search'));
+      await eventually(() => {
+        assert.equal(page.shown?.upstream?.name, 'origin/feature/search');
+      });
+      assert.equal(page.problem, undefined);
+
+      go('refs/heads/unknown');
+      await eventually(() => assert.equal(page.problem?.reason, 'refGone'));
+    });
+
     test('the user detaches HEAD, once they know what it means', async () => {
       const commit = await hashOf('main~2');
       const questions = answerWith(undefined, 'Checkout');
@@ -267,6 +301,13 @@ suite('What the user looks for', () => {
         const commit = await hashOf('main~1');
         page.ask({ type: 'copy', repository, commit });
         await eventually(async () => assert.equal(await vscode.env.clipboard.readText(), commit));
+
+        // Only the name of a branch or of a tag that is there.
+        page.ask({ type: 'copyName', repository, ref: 'refs/heads/unknown' });
+        page.ask({ type: 'copyName', repository, ref: 'refs/remotes/origin/feature/export' });
+        await eventually(async () => {
+          assert.equal(await vscode.env.clipboard.readText(), 'origin/feature/export');
+        });
       } finally {
         await vscode.env.clipboard.writeText(kept);
       }

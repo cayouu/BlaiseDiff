@@ -14,8 +14,8 @@ export function Labels({ labels, t }: LabelsProps) {
   return (
     <span class="labels" title={names.join('\n')}>
       {labels.map(({ kind, name }) => (
-        <span key={`${kind} ${name}`} class="label" data-kind={kind}>
-          <Icon name={icons[kind]} label={t(`label.${kind}`)} />
+        <span key={`${kind} ${name}`} class="label" data-kind={kind} data-name={name}>
+          <Icon name={labelIcons[kind]} label={t(`label.${kind}`)} />
           <bdi dir="ltr">{name}</bdi>
         </span>
       ))}
@@ -23,7 +23,7 @@ export function Labels({ labels, t }: LabelsProps) {
   );
 }
 
-const icons: Readonly<Record<Label['kind'], string>> = {
+export const labelIcons: Readonly<Record<Label['kind'], string>> = {
   head: 'target',
   currentBranch: 'check',
   branch: 'git-branch',

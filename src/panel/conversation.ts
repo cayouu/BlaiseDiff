@@ -265,6 +265,13 @@ export class Conversation implements vscode.Disposable {
         await queue.add(id, 'checkout', () => actions.checkout(repository, git, message.commit, t));
         break;
       }
+      case 'checkoutBranch': {
+        const git = repositories.gitIn(repository);
+        await queue.add(id, 'checkout', () =>
+          actions.checkoutBranch(repository, git, message.branch, t),
+        );
+        break;
+      }
       case 'createBranch': {
         const git = repositories.gitIn(repository);
         await queue.add(id, 'createBranch', () =>
@@ -273,12 +280,14 @@ export class Conversation implements vscode.Disposable {
         break;
       }
       case 'copy':
-        await vscode.env.clipboard.writeText(message.commit);
-        vscode.window.setStatusBarMessage(
-          t('copy.done', { commit: message.commit.slice(0, 7) }),
-          3000,
-        );
+        await this.#copy(message.commit, message.commit.slice(0, 7));
         break;
+      case 'copyName': {
+        const { refs = [] } = this.#history?.id === id ? this.#history.commits : {};
+        const name = refs.find(({ ref }) => ref === message.ref)?.label.name;
+        if (name !== undefined) await this.#copy(name, name);
+        break;
+      }
       case 'inspect':
         await this.#answerLast(message.type, id, message.commit, async (signal) => {
           const git = repositories.gitIn(repository);
@@ -324,6 +333,11 @@ export class Conversation implements vscode.Disposable {
         break;
       }
     }
+  }
+
+  async #copy(text: string, name: string): Promise<void> {
+    await vscode.env.clipboard.writeText(text);
+    vscode.window.setStatusBarMessage(this.#dependencies.t('copy.done', { name }), 3000);
   }
 
   /** Where an editor opens. Without `pin`, the next one takes its place. */
