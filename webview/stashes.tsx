@@ -25,7 +25,7 @@ interface StashProps {
   dates: Dates;
 }
 
-/** What each button of a stash is called, and whether the user can press it now. */
+/** What each button of a stash is called, and whether the user can press it now, or why not. */
 function describeCommands({ repository, isBusy, t }: StashProps) {
   // Git brings nothing back while there are conflicts.
   const isInConflict = repository.groups.conflicts.length > 0;
@@ -35,8 +35,9 @@ function describeCommands({ repository, isBusy, t }: StashProps) {
       type,
       icon,
       name: t(`${type}.name`),
-      title: t(isBlocked ? 'stash.conflicts' : `${type}.title`),
+      title: t(`${type}.title`),
       disabled: isBusy || isBlocked,
+      reason: isBlocked ? t('stash.conflicts') : undefined,
     };
   });
 }
@@ -68,7 +69,7 @@ export function StashList(props: StashListProps) {
               </span>
               <code dir="ltr">{nameOf(stash)}</code>
             </Button>
-            {all.map(({ type, icon, title, disabled }) => (
+            {all.map(({ type, icon, title, disabled, reason }) => (
               <Button
                 key={type}
                 class="icon"
@@ -76,6 +77,7 @@ export function StashList(props: StashListProps) {
                 // Several stashes have the same buttons.
                 label={`${title} (${nameOf(stash)})`}
                 disabled={disabled}
+                reason={reason}
                 onPress={() => post({ type, repository: repository.id, stash: stash.hash })}
               >
                 <Icon name={icon} />
@@ -174,12 +176,13 @@ export function StashDetails(props: StashDetailsProps) {
         </Fact>
       </dl>
       <div class="buttons">
-        {describeCommands(props).map(({ type, icon, name: text, title, disabled }) => (
+        {describeCommands(props).map(({ type, icon, name: text, title, disabled, reason }) => (
           <Button
             key={type}
             class="secondary"
             title={title}
             disabled={disabled}
+            reason={reason}
             onPress={() => post({ type, repository, stash: hash })}
           >
             <Icon name={icon} /> {text}

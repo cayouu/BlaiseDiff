@@ -42,6 +42,8 @@ function openAnswered(messages: readonly HostMessage[] = scenarios.stashes, plac
 }
 
 const isDisabled = (element: HTMLElement) => element.getAttribute('aria-disabled') === 'true';
+/** What a screen reader says after the name of a button that the user cannot press. */
+const reasonOf = (element: HTMLElement) => element.getAttribute('aria-description');
 const selected = () => document.querySelector('[role="option"][aria-selected="true"]')?.id;
 const isShown = (selector: string) => document.querySelector(selector) !== null;
 
@@ -77,27 +79,47 @@ describe('the button that puts the changes aside', () => {
     expect(takeAsked()).toMatchObject([{ type: 'stash', message: '' }]);
   });
 
-  it.each<[string, number, Partial<Repository>]>([
-    ['nothing changed', 0, { groups: noChanges }],
-    ['every file is untracked', 0, { groups: { ...noChanges, untracked: shop.groups.untracked } }],
-    ['there is no commit yet', 0, { commit: undefined }],
-    // Git would forget it.
-    ['a merge is in progress', 0, { operation: 'merge' }],
+  const inConflict: Repository['groups'] = {
+    ...shop.groups,
+    conflicts: [{ path: 'a', from: undefined, status: 'bothModified' }],
+  };
+
+  it.each<[string, Partial<Repository>, string | null]>([
+    // The number of files says it.
+    ['nothing changed', { groups: noChanges }, null],
     [
-      'there are conflicts',
-      0,
-      {
-        groups: {
-          ...shop.groups,
-          conflicts: [{ path: 'a', from: undefined, status: 'bothModified' }],
-        },
-      },
+      'every file is untracked',
+      { groups: { ...noChanges, untracked: shop.groups.untracked } },
+      null,
     ],
-  ])('does nothing when %s', (_case, count, differences) => {
+    [
+      'there is no commit yet',
+      { commit: undefined },
+      'Git needs a first commit before it can stash',
+    ],
+    // Git would forget it.
+    [
+      'a merge is in progress',
+      { operation: 'merge' },
+      'Finish or abort the operation in progress first',
+    ],
+    ['there are conflicts', { groups: inConflict }, 'Resolve the conflicts first'],
+    // Resolving them comes first.
+    [
+      'a merge has conflicts',
+      { groups: inConflict, operation: 'merge' },
+      'Resolve the conflicts first',
+    ],
+  ])('does nothing when %s, and says why', (_case, differences, reason) => {
     const { takeAsked } = open([state(differences)]);
     takeAsked();
-    const stash = button(`Stash (${count})`);
+    const stash = button('Stash (0)');
     expect(isDisabled(stash)).toBe(true);
+    expect(reasonOf(stash)).toBe(reason);
+    expect(stash.title.split('\n')).toEqual([
+      'Put these changes aside, to bring them back later. The message is optional.',
+      ...(reason === null ? [] : [reason]),
+    ]);
     void click(stash);
     expect(takeAsked()).toEqual([]);
   });
@@ -161,13 +183,23 @@ describe('the stashes', () => {
   it('cannot come back while there are conflicts, but can go', () => {
     const { takeAsked } = open(scenarios['stashes during a merge']);
     takeAsked();
-    const blocked = document.querySelectorAll<HTMLElement>(
-      '.stashes li:first-child [title="Resolve the conflicts first"]',
-    );
-    expect(blocked).toHaveLength(2);
-    for (const each of blocked) void click(each);
+    const reason = 'Resolve the conflicts first';
+    for (const title of [
+      'Bring back these changes, and keep the stash',
+      'Bring back these changes, then delete the stash',
+    ]) {
+      // Each button keeps its name, for the eyes and for a screen reader, and says why.
+      const blocked = button(`${title} (stash@{0})`);
+      expect(blocked.title).toBe(`${title}\n${reason}`);
+      expect(reasonOf(blocked)).toBe(reason);
+      expect(isDisabled(blocked)).toBe(true);
+      void click(blocked);
+    }
     expect(takeAsked()).toEqual([]);
-    void click(button('Delete this stash, with its changes (stash@{0})'));
+
+    const drop = button('Delete this stash, with its changes (stash@{0})');
+    expect(reasonOf(drop)).toBeNull();
+    void click(drop);
     expect(takeAsked()).toHaveLength(1);
   });
 
@@ -228,6 +260,18 @@ describe('a stash', () => {
       },
       { type: 'openAll', ...compared, title: 'stash@{0} Show the taxes in the total' },
     ]);
+  });
+
+  it('says why it cannot come back while there are conflicts', () => {
+    openAnswered(scenarios['stashes during a merge']);
+    void show();
+    const [apply, pop, drop] = ['Apply', 'Pop', 'Drop'].map(button);
+    expect([apply, pop, drop].map((each) => each && reasonOf(each))).toEqual([
+      'Resolve the conflicts first',
+      'Resolve the conflicts first',
+      null,
+    ]);
+    expect(pop?.title).toMatch(/^Bring back these changes, then delete the stash\n/);
   });
 
   it('comes back or goes from there, and leads to its commit', () => {
