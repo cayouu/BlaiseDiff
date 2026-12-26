@@ -1,6 +1,7 @@
 import { parseDifferences, type Difference } from '../core/comparison.ts';
 import { DETAILS_FORMAT, parseDetails } from '../core/history.ts';
-import { WORKING_TREE, type CommitDetails } from '../protocol.ts';
+import { parseStashes, STASH_FORMAT } from '../core/stashes.ts';
+import { WORKING_TREE, type CommitDetails, type Stash } from '../protocol.ts';
 import type { Git } from './run.ts';
 
 /** Reads what the history does not tell of a commit. */
@@ -17,6 +18,13 @@ export async function readDetails(
     { signal },
   );
   return parseDetails(String(output));
+}
+
+/** Reads what the user put aside, the last stash first. */
+export async function readStashes(git: Git, signal?: AbortSignal): Promise<Stash[]> {
+  // With this setting, Git would write the signatures among the stashes.
+  const args = ['-c', 'log.showSignature=false', 'stash', 'list', '-z', `--format=${STASH_FORMAT}`];
+  return parseStashes(String(await git(args, { signal })));
 }
 
 /** Finds the last ancestor that two commits have in common, if there is one. */
@@ -69,6 +77,23 @@ export async function compare(
     { signal },
   );
   return parseDifferences(String(output));
+}
+
+/** Finds the files of a stash: those that the user changed, and the untracked ones. */
+export async function compareStash(
+  git: Git,
+  { base, hash, untracked }: Stash,
+  signal?: AbortSignal,
+): Promise<Difference[]> {
+  const [changed, others] = await Promise.all([
+    compare(git, base, hash, signal),
+    // Git keeps them in a commit of their own, which has no parent.
+    untracked === undefined ? [] : compare(git, undefined, untracked, signal),
+  ]);
+  const added = others.map(({ file, ...versions }): Difference => {
+    return { ...versions, file: { ...file, status: 'untracked', lines: undefined } };
+  });
+  return [...changed, ...added];
 }
 
 /** Compares a commit with the files on the disk: staged or not, and even untracked. */

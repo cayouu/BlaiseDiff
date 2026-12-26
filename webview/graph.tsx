@@ -22,13 +22,15 @@ interface GraphCellProps {
   width: number;
   /** For the uncommitted changes, which are not a commit yet. */
   isHollow?: boolean;
+  /** For a stash, which has a square instead of the circle of a commit. */
+  isStash?: boolean;
 }
 
 /**
  * What the graph draws on a row: the lines that go by, those that reach the commit from the row
  * above, and those that leave it for the row below. Each row draws its own part of the lines.
  */
-export function GraphCell({ row, width, isHollow = false }: GraphCellProps) {
+export function GraphCell({ row, width, isHollow = false, isStash = false }: GraphCellProps) {
   // Preact skips what does not change. Otherwise, it would draw every row again on each scroll.
   return useMemo(() => {
     const { lane, above, from, to, isUncommitted } = row;
@@ -54,15 +56,25 @@ export function GraphCell({ row, width, isHollow = false }: GraphCellProps) {
             d={isHollow ? `M${x} ${MIDDLE + GAP}V${HEIGHT}` : `${turn(other, lane, HEIGHT)}H${x}`}
           />
         ))}
-        <circle
-          class={isHollow ? `${colourOf(lane)} hollow` : colourOf(lane)}
-          cx={x}
-          cy={MIDDLE}
-          r={isHollow ? RADIUS - 0.5 : RADIUS}
-        />
+        {isStash ? (
+          <rect
+            class={colourOf(lane)}
+            x={x - RADIUS}
+            y={MIDDLE - RADIUS}
+            width={2 * RADIUS}
+            height={2 * RADIUS}
+          />
+        ) : (
+          <circle
+            class={isHollow ? `${colourOf(lane)} hollow` : colourOf(lane)}
+            cx={x}
+            cy={MIDDLE}
+            r={isHollow ? RADIUS - 0.5 : RADIUS}
+          />
+        )}
       </svg>
     );
-  }, [row, width, isHollow]);
+  }, [row, width, isHollow, isStash]);
 }
 
 /**

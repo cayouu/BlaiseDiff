@@ -16,6 +16,7 @@ import { Details } from './details.tsx';
 import type { Place } from './host.ts';
 import { isFind } from './keyboard.ts';
 import { SearchBar } from './searchBar.tsx';
+import { StashDetails, StashList } from './stashes.tsx';
 import { about, type State } from './state.ts';
 
 /** How long after the last key the extension looks for what the user typed, in milliseconds. */
@@ -66,6 +67,11 @@ export function Panes(props: PanesProps) {
     });
   /** Asks for the commits that changed a file, and for all of them. */
   const follow = (path: string) => look({ text: '', author: undefined, path, lines: undefined });
+  /** Follows the link to a commit, which may not be loaded. */
+  const goTo = (commit: string) => {
+    seek(true);
+    move({ selected: commit });
+  };
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
   const write = (next: string, isDone: boolean) => {
     clearTimeout(pause.current);
@@ -109,6 +115,18 @@ export function Panes(props: PanesProps) {
     return other === undefined ? [find(anchor), undefined] : [find(other), find(anchor)];
   }, [commits, choice]);
   const isUncommitted = selected === undefined && !comparison;
+  const stashes = about(id, state.stashes)?.stashes;
+  const stash = stashes?.find(({ hash }) => hash === selected);
+  /** The last stash that the user selected. */
+  const aside = useRef<string>(undefined);
+  if (stash) aside.current = stash.hash;
+  /** Whether it is gone: Git can still read its commit, which means nothing to the user. */
+  const isGone = !stash && selected !== undefined && selected === aside.current;
+  useEffect(() => {
+    if (!isGone) return;
+    move({ selected: undefined });
+    if (document.activeElement === document.body) focusList();
+  }, [isGone]);
   const files = Object.values(groups).flatMap((group) => group.map(({ path }) => path));
   const failure = about(id, state.commitFailure);
   const details = about(id, state.details)?.details;
@@ -168,6 +186,21 @@ export function Panes(props: PanesProps) {
       {/* Always there: it holds the message that the user is typing. */}
       <div class="uncommitted" hidden={!isUncommitted}>
         {children}
+        <StashList
+          repository={repository}
+          stashes={stashes ?? []}
+          onSelect={(hash) => {
+            seek(false);
+            move({ selected: hash, comparison: undefined });
+            // The button that the user pressed is gone, and the focus with it.
+            focusList();
+          }}
+          onLeave={focusList}
+          isBusy={isBusy}
+          post={post}
+          t={t}
+          dates={dates}
+        />
       </div>
       {comparison && (
         <ComparisonPane
@@ -184,7 +217,22 @@ export function Panes(props: PanesProps) {
           t={t}
         />
       )}
-      {selected !== undefined && !comparison && (
+      {stash && !comparison && (
+        <StashDetails
+          key={stash.hash}
+          repository={repository}
+          stash={stash}
+          comparison={about(id, state.files)}
+          failure={failure?.commit === stash.hash ? failure.reason : undefined}
+          onHistory={follow}
+          onGoTo={goTo}
+          isBusy={isBusy}
+          post={post}
+          t={t}
+          dates={dates}
+        />
+      )}
+      {selected !== undefined && !comparison && !stash && !isGone && (
         <Details
           key={selected}
           repository={id}
@@ -198,10 +246,7 @@ export function Panes(props: PanesProps) {
           details={details?.hash === selected ? details : undefined}
           comparison={about(id, state.files)}
           failure={failure?.commit === selected ? failure.reason : undefined}
-          onGoTo={(parent) => {
-            seek(true);
-            move({ selected: parent });
-          }}
+          onGoTo={goTo}
           post={post}
           t={t}
           dates={dates}

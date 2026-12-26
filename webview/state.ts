@@ -18,6 +18,7 @@ export interface State {
   /** Why there is no other commit. */
   historyFailure: Content<'unreadable'> | undefined;
   branches: Content<'branches'> | undefined;
+  stashes: Content<'stashes'> | undefined;
   /** The last fork that the extension looked for. */
   fork: Content<'fork'> | undefined;
   /** The last commit that the extension read. */
@@ -40,6 +41,7 @@ export const initialState: State = {
   reading: undefined,
   historyFailure: undefined,
   branches: undefined,
+  stashes: undefined,
   fork: undefined,
   details: undefined,
   files: undefined,
@@ -82,6 +84,8 @@ export function receive(state: State, message: HostMessage): State {
     }
     case 'branches':
       return { ...state, branches: message };
+    case 'stashes':
+      return { ...state, stashes: message };
     case 'fork':
       return { ...state, fork: message };
     case 'details':

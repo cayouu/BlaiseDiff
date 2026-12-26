@@ -52,6 +52,7 @@ const labelOrder: readonly Label['kind'][] = [
   'branch',
   'remoteBranch',
   'tag',
+  'stash',
 ];
 
 /** The labels of each commit, those that matter most first. */

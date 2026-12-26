@@ -6,7 +6,7 @@ import type { Translate } from '../core/i18n.ts';
 import type { ActionQueue } from '../git/actionQueue.ts';
 import * as actions from '../git/actions.ts';
 import { groupChanges, idOf, pathIn } from '../git/changes.ts';
-import { compare, findFork, readDetails } from '../git/commits.ts';
+import { compare, compareStash, findFork, readDetails } from '../git/commits.ts';
 import type { CommittedFiles } from '../git/committedFiles.ts';
 import type { Drafts } from '../git/drafts.ts';
 import type { GitChange, GitRepository } from '../git/gitExtension.ts';
@@ -20,6 +20,7 @@ import {
   type GroupName,
   type HostMessage,
   type Search,
+  type Stash,
   type WebviewMessage,
 } from '../protocol.ts';
 import { findNeighbour, openChange, openDifference, openDifferences } from './diff.ts';
@@ -211,6 +212,24 @@ export class Conversation implements vscode.Disposable {
           actions.commit(repository, message.draft, message.all, t),
         );
         break;
+      case 'stash': {
+        const { message: text, includeUntracked } = message;
+        const git = repositories.gitIn(repository);
+        await queue.add(id, 'stash', () =>
+          actions.stash(repository, git, text, includeUntracked, t),
+        );
+        // The message that the user was writing is now the one of the stash.
+        this.#sendDraft();
+        break;
+      }
+      case 'applyStash':
+      case 'popStash':
+      case 'dropStash': {
+        const git = repositories.gitIn(repository);
+        const { type, stash } = message;
+        await queue.add(id, type, () => actions[type](repository, git, stash, t));
+        break;
+      }
       case 'fetch':
         await queue.add(id, 'fetch', () => repository.fetch());
         break;
@@ -341,12 +360,23 @@ export class Conversation implements vscode.Disposable {
     after: string,
     signal?: AbortSignal,
   ): Promise<Difference[]> {
-    const key = [idOf(repository), before, after].join(' ');
+    const id = idOf(repository);
+    const stash = this.#findStash(id, before, after);
+    const key = [id, before, after, stash?.untracked].join(' ');
     if (this.#comparison?.key === key) return this.#comparison.differences;
     const git = this.#dependencies.repositories.gitIn(repository);
-    const differences = await compare(git, before, after, signal);
+    const differences = stash
+      ? await compareStash(git, stash, signal)
+      : await compare(git, before, after, signal);
     this.#comparison = { key, differences };
     return differences;
+  }
+
+  /** The stash that a comparison is about: the untracked files are not in its commit. */
+  #findStash(repository: string, before: string | undefined, after: string): Stash | undefined {
+    if (this.#history?.id !== repository) return undefined;
+    const { stashes } = this.#history.commits;
+    return stashes.find(({ base, hash }) => base === before && hash === after);
   }
 
   async #update(): Promise<void> {
@@ -378,7 +408,11 @@ export class Conversation implements vscode.Disposable {
       const page = await reading;
       // The user may have chosen another repository in the meantime.
       if (!page || this.#history !== history) return;
-      if (page.from === 0) this.#sendBranches();
+      if (page.from === 0) {
+        this.#sendBranches();
+        const stashes = [...history.commits.stashes];
+        this.#send({ type: 'stashes', repository: id, stashes });
+      }
       this.#send({ type: 'history', repository: id, ...page });
     } catch (error) {
       if (this.#history === history) this.#sendFailure(id, undefined, error);

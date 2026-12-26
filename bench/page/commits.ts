@@ -9,6 +9,7 @@ import {
   type HostMessage,
   type Label,
   type Search,
+  type Stash,
   type WebviewMessage,
 } from '../../src/protocol.ts';
 
@@ -194,6 +195,8 @@ export interface Story {
   /** The number of its current commit. */
   head: number;
   descriptions: readonly Description[];
+  /** What the user put aside, the last one first. */
+  stashes?: readonly Stash[];
 }
 
 /** How many commits the usual history has. */
@@ -208,6 +211,52 @@ export const tangled: Story = {
   head: 1_000_001,
   descriptions: tangledDescriptions,
 };
+
+/** The number of the last stash, after those of all the commits. */
+const FIRST_STASH = 2_000_000;
+export const lastStash = hashOf(FIRST_STASH);
+
+const stash = (
+  index: number,
+  age: number,
+  described: Pick<Stash, 'base' | 'branch' | 'message'>,
+) => ({
+  index,
+  hash: hashOf(FIRST_STASH + index),
+  untracked: undefined,
+  author: 'Ada Lovelace',
+  date: now - age,
+  ...described,
+});
+
+/** The usual commits, with stashes on two of them, and one on a commit that no branch has. */
+export const aside: Story = {
+  ...usual,
+  stashes: [
+    stash(0, HOUR / 4, { base: hashOf(0), branch: 'main', message: 'Show the taxes in the total' }),
+    stash(1, 5 * DAY, {
+      base: hashOf(4),
+      branch: 'feature/export',
+      message: `WIP on feature/export: ${hashOf(4).slice(0, 7)} Export the cart as a spreadsheet`,
+    }),
+    stash(2, 90 * DAY, { base: hashOf(3_000_000), branch: undefined, message: `Try ${long}` }),
+  ],
+};
+
+const stashedFiles = [
+  file('modified', 'src/cart/total.ts', [12, 3]),
+  file('modified', 'images/logo.png'),
+  file('untracked', 'src/cart/taxes.ts'),
+];
+
+/** The stashes that the list shows before a commit: those whose changes were on it. */
+const stashesOn = ({ hash: commit }: Commit, stashes: readonly Stash[]): Commit[] =>
+  stashes
+    .filter(({ base }) => base === commit)
+    .map(({ index, hash, base, message, author, date }) => ({
+      ...{ hash, parents: [base], subject: message, author, date },
+      labels: [label('stash', `stash@{${index}}`)],
+    }));
 
 /**
  * The parents of 16 commits in a row, counted from the first of them, where the commits have no
@@ -296,7 +345,7 @@ function findCommits(
  * or among those that the user looks for.
  */
 export function readHistory(story: Story, from = 0, branch?: string, sought?: Search): HostMessage {
-  const { first, count, head } = story;
+  const { first, count, head, stashes = [] } = story;
   const search = clean(sought);
   const shown = findCommits(story, branch, search);
   const total = shown?.length ?? count;
@@ -308,7 +357,7 @@ export function readHistory(story: Story, from = 0, branch?: string, sought?: Se
     from,
     commits: Array.from({ length: size }, (_, index) =>
       commitAt(shown?.[from + index] ?? first + from + index, story),
-    ),
+    ).flatMap((commit) => [...(search ? [] : stashesOn(commit, stashes)), commit]),
     isComplete: from + size === total,
     head: isHeadShown ? hashOf(head) : undefined,
     search,
@@ -379,6 +428,6 @@ function readFiles(before: string | undefined, after: string): HostMessage {
     return { type: 'files', repository: 'shop', before, after, files };
   }
   const index = parseInt(after.slice(-8), 16);
-  const { files = [] } = describe(index) ?? {};
+  const { files = [] } = index < FIRST_STASH ? (describe(index) ?? {}) : { files: stashedFiles };
   return { type: 'files', repository: 'shop', before, after, files };
 }

@@ -401,6 +401,11 @@ button:is(.primary, .secondary):focus-visible {
   font-size: 1.1em;
 }
 
+/* What only the user has. */
+.label[data-kind='stash'] {
+  border-style: dashed;
+}
+
 .label:is([data-kind='head'], [data-kind='currentBranch']) {
   color: var(--vscode-badge-foreground);
   background: var(--vscode-badge-background);
@@ -525,7 +530,7 @@ button:is(.primary, .secondary):focus-visible {
   transform: scaleX(-1);
 }
 
-.graph circle {
+.graph :is(circle, rect) {
   fill: currentcolor;
   stroke: none;
 }
@@ -689,6 +694,59 @@ button:is(.primary, .secondary):focus-visible {
 .changes > p {
   margin: 0;
   padding: 0 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* The changes put aside, below the files */
+
+.stashes {
+  flex: none;
+  max-block-size: 40%;
+  overflow: auto;
+  border-block-start: 1px solid var(--vscode-panel-border);
+}
+
+.stashes h2 {
+  position: sticky;
+  inset-block-start: 0;
+  padding: 4px 12px;
+  background: var(--vscode-editor-background);
+}
+
+.stashes ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stashes li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-inline: 4px 12px;
+}
+
+.stashes li:is(:hover, :focus-within) {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.stash {
+  flex: 1;
+  gap: 8px;
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+.stash:hover {
+  background: none;
+}
+
+.stash .subject {
+  flex: 1;
+  text-align: start;
+}
+
+.stash .date {
   color: var(--vscode-descriptionForeground);
 }
 

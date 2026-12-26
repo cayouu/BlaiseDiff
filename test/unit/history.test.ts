@@ -63,7 +63,7 @@ it('finds the default branch of the remote, the one of origin first', () => {
 });
 
 it('puts the labels that matter most first', () => {
-  const labels = (['tag', 'remoteBranch', 'branch', 'currentBranch', 'head'] as const).map(
+  const labels = (['stash', 'tag', 'remoteBranch', 'branch', 'currentBranch', 'head'] as const).map(
     (kind) => ({ kind, name: kind }),
   );
   const groups = groupLabels([

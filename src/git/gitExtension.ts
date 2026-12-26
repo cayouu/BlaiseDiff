@@ -51,6 +51,14 @@ export interface GitRepository {
   /** Makes a branch follow another one, such as `origin/main`. */
   setBranchUpstream(name: string, upstream: string): Promise<void>;
 
+  /** Without a message, Git names the commit that the changes were on. */
+  createStash(options: { message?: string; includeUntracked: boolean }): Promise<void>;
+  /** `index` is the number of the stash. What was staged no longer is. */
+  applyStash(index: number): Promise<void>;
+  popStash(index: number): Promise<void>;
+  /** Never without its number: the Git extension would delete every stash. */
+  dropStash(index: number): Promise<void>;
+
   fetch(): Promise<void>;
   pull(): Promise<void>;
   push(remote: string, refspec: string, setUpstream?: boolean): Promise<void>;

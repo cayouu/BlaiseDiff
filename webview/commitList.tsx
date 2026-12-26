@@ -57,7 +57,7 @@ interface CommitListProps {
   dates: Dates;
 }
 
-/** The uncommitted changes, then the commits. Only the rows in sight are drawn. */
+/** The uncommitted changes, then the commits and the stashes. Only the rows in sight are drawn. */
 export function CommitList(props: CommitListProps) {
   const { uncommitted, commits = [], isComplete, isFiltered, failure } = props;
   const { selected, active, compared } = props;
@@ -180,7 +180,14 @@ export function CommitList(props: CommitListProps) {
               style={{ insetBlockStart: `${row * ROW_HEIGHT}px` }}
               onClick={(event) => onSelect(nameOf(commit), gestureOf(event))}
             >
-              {drawn && <GraphCell row={drawn} width={graph.width} isHollow={!commit} />}
+              {drawn && (
+                <GraphCell
+                  row={drawn}
+                  width={graph.width}
+                  isHollow={!commit}
+                  isStash={commit?.labels.some(({ kind }) => kind === 'stash') ?? false}
+                />
+              )}
               {commit ? (
                 <CommitRow commit={commit} t={t} dates={dates} />
               ) : (

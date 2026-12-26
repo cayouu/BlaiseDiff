@@ -25,9 +25,10 @@ const reasons: readonly [RegExp, NonNullable<Problem['reason']>][] = [
   [/unable to access|Could not read from remote repository/, 'unreachable'],
   [/couldn't find remote ref|no such ref was fetched/i, 'remoteBranchMissing'],
   [
-    /would be overwritten|commit your changes or stash them|have unstaged changes|index contains uncommitted changes/,
+    /would be overwritten|already exists, no checkout|commit your changes or stash them|have unstaged changes|index contains uncommitted changes/,
     'localChanges',
   ],
+  [/NoStashFound|log for 'stash' only has/, 'stashGone'],
   [/RepositoryIsLocked|Another git process seems to be running/, 'locked'],
 ];
 
