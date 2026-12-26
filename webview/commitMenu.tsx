@@ -104,7 +104,21 @@ function describeCommit(props: CommitMenuProps, labels: readonly Label[]): MenuS
       ],
     },
     { items: describeChanges(props) },
-    { items: [...describeComparisons(props), describeCopy(props)] },
+    {
+      items: [
+        ...describeComparisons(props),
+        describeCopy(props),
+        ...(repository.isOnGitHub
+          ? [
+              {
+                name: t('github.open'),
+                icon: 'github',
+                onPress: () => post({ type: 'openOnGitHub', repository: id, commit }),
+              },
+            ]
+          : []),
+      ],
+    },
   ];
 }
 

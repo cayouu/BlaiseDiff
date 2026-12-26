@@ -80,6 +80,10 @@
 
   "copy.title": "Copier le hash",
   "copy.done": "{name} copié",
+  "github.open": "Ouvrir sur GitHub",
+  "github.missing": "Aucune branche de GitHub n’a {commit}, d’après votre dernier fetch : poussez-le, puis réessayez.",
+  "github.published": "« {branch} » est sur GitHub.",
+  "github.pullRequest": "Créer une pull request",
   "checkout.name": "Checkout",
   "checkout.title": "Passer sur la branche qui est sur ce commit, ou sinon sur le commit lui-même",
   "checkout.current": "Vous êtes déjà sur ce commit",

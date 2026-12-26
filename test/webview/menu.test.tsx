@@ -42,7 +42,7 @@ describe('the menu of a commit', () => {
       ...['Checkout', 'New branch…', 'New tag…'],
       ...['Cherry-pick into main', 'Revert with a new commit'],
       ...['Rebase main onto this commit…', 'Reset main to this commit…'],
-      ...['Compare with the working tree', 'Copy the hash'],
+      ...['Compare with the working tree', 'Copy the hash', 'Open on GitHub'],
       ...['Checkout', 'Merge into main', 'Rebase main onto origin/main…', 'Compare with main'],
       'Show only this branch',
       'Copy the name',
@@ -57,7 +57,7 @@ describe('the menu of a commit', () => {
   it('does what the user chooses, then closes', () => {
     const { takeAsked } = openQuiet();
     const commit = hashOf(1);
-    for (const name of ['Checkout', 'New branch…', 'New tag…', 'Copy the hash']) {
+    for (const name of ['Checkout', 'New branch…', 'New tag…', 'Copy the hash', 'Open on GitHub']) {
       void rightClick(find('#commit-2'));
       void click(menuItem(name));
       expect(isMenuOpen()).toBe(false);
@@ -67,7 +67,15 @@ describe('the menu of a commit', () => {
       { type: 'createBranch', repository, commit },
       { type: 'createTag', repository, commit },
       { type: 'copy', repository, commit },
+      { type: 'openOnGitHub', repository, commit },
     ]);
+  });
+
+  it('only leads to GitHub when the repository is there', () => {
+    const { receive } = openQuiet();
+    void receive(state({ isOnGitHub: false }));
+    void rightClick(find('#commit-2'));
+    expect(menuItems()).not.toContain('Open on GitHub');
   });
 
   it('says why the user cannot check out the commit where they are', () => {
@@ -341,11 +349,11 @@ describe('the menu', () => {
     void press('ArrowDown');
     expect(document.activeElement).toBe(menuItem('New branch…'));
     void press('End');
-    expect(document.activeElement).toBe(menuItem('Copy the hash'));
+    expect(document.activeElement).toBe(menuItem('Open on GitHub'));
     void press('ArrowDown');
     expect(document.activeElement).toBe(menuItem('Checkout'));
     void press('ArrowUp');
-    expect(document.activeElement).toBe(menuItem('Copy the hash'));
+    expect(document.activeElement).toBe(menuItem('Open on GitHub'));
     void press('Home');
     void press('ArrowDown');
     // A letter goes to the next item that starts with it.

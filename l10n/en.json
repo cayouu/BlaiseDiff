@@ -77,6 +77,10 @@
 
   "copy.title": "Copy the hash",
   "copy.done": "Copied {name}",
+  "github.open": "Open on GitHub",
+  "github.missing": "No branch of GitHub has {commit}, as far as your last fetch knows: push it, then try again.",
+  "github.published": "“{branch}” is on GitHub.",
+  "github.pullRequest": "Create a pull request",
   "checkout.name": "Checkout",
   "checkout.title": "Move to the branch that is on this commit, or else to the commit itself",
   "checkout.current": "You are already on this commit",

@@ -11,6 +11,7 @@ import { compare, compareStash, findFork, readDetails } from '../git/commits.ts'
 import type { CommittedFiles } from '../git/committedFiles.ts';
 import type { Drafts } from '../git/drafts.ts';
 import type { GitChange, GitRepository } from '../git/gitExtension.ts';
+import { offerPullRequest, openCommit } from '../git/github.ts';
 import { History, type Page } from '../git/history.ts';
 import { explain } from '../git/problems.ts';
 import { publish, push } from '../git/push.ts';
@@ -345,6 +346,9 @@ export class Conversation implements vscode.Disposable {
         await queue.add(id, type, () => replay[type](repository, tools));
         break;
       }
+      case 'openOnGitHub':
+        await openCommit(repository, repositories.gitIn(repository), message.commit, t);
+        break;
       case 'copy':
         await this.#copy(message.commit, message.commit.slice(0, 7));
         break;
@@ -408,8 +412,10 @@ export class Conversation implements vscode.Disposable {
   }
 
   async #publish(repository: GitRepository): Promise<void> {
-    const { queue, t } = this.#dependencies;
-    await queue.add(idOf(repository), 'publish', () => publish(repository, t));
+    const { queue, repositories, t } = this.#dependencies;
+    const remote = await queue.add(idOf(repository), 'publish', () => publish(repository, t));
+    if (remote === undefined) return;
+    await offerPullRequest(repository, repositories.gitIn(repository), remote, t);
   }
 
   /** What writes with Git itself, instead of the Git extension. */

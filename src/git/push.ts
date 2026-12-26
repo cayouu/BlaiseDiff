@@ -61,16 +61,23 @@ export async function isOnBase(repository: GitRepository, git: Git): Promise<boo
   return isBaseBranch(describeHead(repository), base);
 }
 
-/** Creates on a remote the branch that the current one will follow. */
-export async function publish(repository: GitRepository, t: Translate): Promise<void> {
+/**
+ * Creates on a remote the branch that the current one will follow. Returns the name of the remote,
+ * unless the user gives up or VS Code takes care of it.
+ */
+export async function publish(
+  repository: GitRepository,
+  t: Translate,
+): Promise<string | undefined> {
   const { HEAD, remotes } = repository.state;
-  if (HEAD?.name === undefined) return;
+  if (HEAD?.name === undefined) return undefined;
   if (remotes.length === 0) {
     // VS Code can create the remote repository, on GitHub for instance.
     await vscode.commands.executeCommand('git.publish', repository);
-    return;
+    return undefined;
   }
 
   const remote = await chooseRemote(repository, t('publish.question', { branch: HEAD.name }));
   if (remote !== undefined) await repository.push(remote, HEAD.name, true);
+  return remote;
 }

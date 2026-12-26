@@ -108,6 +108,7 @@ export interface GitHead {
 
 export interface GitRemote {
   readonly name: string;
+  readonly fetchUrl?: string;
   readonly pushUrl?: string;
 }
 

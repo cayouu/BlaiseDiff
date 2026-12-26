@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Uri } from 'vscode';
 import {
   describeRepository,
+  findGitHubRemotes,
   groupChanges,
   idOf,
   nameRepositories,
@@ -113,6 +114,26 @@ describe('describeRepository', () => {
       hasRemote: true,
       upstream: { name: 'origin/main', ahead: 2, behind: 1 },
     });
+  });
+
+  it('finds the remotes on GitHub, the one of the branch first', () => {
+    const on = (name: string, owner: string) => ({
+      name,
+      fetchUrl: `git@github.com:${owner}/shop.git`,
+    });
+    const remotes = [
+      { name: 'backup', fetchUrl: '/srv/shop.git' },
+      on('fork', 'ada'),
+      on('origin', 'example'),
+      on('team', 'team'),
+    ];
+    const upstream = { remote: 'team', name: 'main' };
+    const names = (HEAD: GitHead) =>
+      findGitHubRemotes(makeRepository({ HEAD, remotes })).map(({ name }) => name);
+    expect(names({ ...main, upstream })).toEqual(['team', 'origin', 'fork']);
+    expect(names(main)).toEqual(['origin', 'fork', 'team']);
+    expect(describe({ HEAD: main, remotes }).isOnGitHub).toBe(true);
+    expect(describe({ HEAD: main, remotes: remotes.slice(0, 1) }).isOnGitHub).toBe(false);
   });
 
   it('does not take a local branch for a remote one', () => {
