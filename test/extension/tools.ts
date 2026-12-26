@@ -111,7 +111,9 @@ export class Page {
   state = initialState;
   readonly #asked = new vscode.EventEmitter<WebviewMessage>();
   readonly #closed = new vscode.EventEmitter<void>();
+  readonly #viewed = new vscode.EventEmitter<void>();
   #isClosed = false;
+  #isHidden = false;
   /** Everything that the extension said. */
   readonly received: HostMessage[] = [];
   /** What the extension said after the tab closed: VS Code refuses it. */
@@ -121,8 +123,12 @@ export class Page {
     const page = new Page();
     const panel = {
       viewColumn: vscode.ViewColumn.One,
-      visible: true,
-      reveal: () => undefined,
+      get visible() {
+        return !page.#isHidden;
+      },
+      // VS Code loads the page later.
+      reveal: () => void setImmediate(() => page.show()),
+      onDidChangeViewState: page.#viewed.event,
       onDidDispose: page.#closed.event,
       dispose: () => page.close(),
       webview: {
@@ -131,6 +137,8 @@ export class Page {
         onDidReceiveMessage: page.#asked.event,
         postMessage(data: unknown) {
           if (page.#isClosed) page.late.push(data);
+          // VS Code drops what the extension says to a page that it discarded.
+          if (page.#isHidden) return Promise.resolve(false);
           const message = parseHostMessage(JSON.parse(JSON.stringify(data)));
           if (!message) throw new Error(`Invalid message: ${JSON.stringify(data)}`);
           page.received.push(message);
@@ -147,6 +155,21 @@ export class Page {
 
   ask(message: WebviewMessage): void {
     this.#asked.fire(message);
+  }
+
+  /** The user goes to another tab: VS Code discards the page, which no longer listens. */
+  hide(): void {
+    this.#isHidden = true;
+    this.#viewed.fire();
+  }
+
+  /** The tab comes back to the front, with a new page if VS Code discarded the previous one. */
+  show(): void {
+    if (!this.#isHidden) return;
+    this.#isHidden = false;
+    this.#viewed.fire();
+    this.state = initialState;
+    this.ask({ type: 'ready' });
   }
 
   close(): void {

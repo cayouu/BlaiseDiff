@@ -23,6 +23,7 @@ const look = (search: Partial<Search>) => ({
   text: '',
   author: undefined,
   path: undefined,
+  lines: undefined,
   ...search,
 });
 /** Where the user is when a commit is selected. */
@@ -252,6 +253,73 @@ describe('the commits that the user looks for', () => {
     expect(find('.details [data-path][aria-selected="true"]').getAttribute('data-path')).toBe(
       'src/cart/total.ts',
     );
+  });
+});
+
+describe('the lines of a file', () => {
+  const path = 'src/cart/total.ts';
+  const lines = { from: 12, to: 18, commit: hashOf(0) };
+  const criterion = () => find('.criterion');
+
+  it('are named with their file, as an editor writes them', () => {
+    openAnswered('history of lines');
+    expect(criteria()).toEqual(['src/cart/total.ts:12-18']);
+    expect(criterion().getAttribute('aria-label')).toBe(
+      'Only the commits that changed lines 12 to 18 of src/cart/total.ts',
+    );
+    // The commits have no line between them, like those of a file.
+    expect(find('.commits svg').querySelectorAll('path')).toHaveLength(0);
+  });
+
+  it('are named alone when there is only one', () => {
+    openAnswered('search without result');
+    const [, name] = criteria();
+    expect(name).toMatch(/\.ts:1204$/);
+    expect(document.querySelectorAll('.criterion')[1]?.getAttribute('aria-label')).toMatch(
+      /^Only the commits that changed line 1,204 of a-very-long-name/,
+    );
+  });
+
+  it('stay while the user looks for words, or for an author', () => {
+    const { answerAll } = openAnswered('history of lines', at(hashOf(0)));
+    answerAll();
+    type('total');
+    field().focus();
+    void press('Enter');
+    expect(answerAll()).toContainEqual(look({ text: 'total', path, lines }));
+    expect(criteria()).toEqual(['src/cart/total.ts:12-18']);
+
+    void click(button('Show only the commits of this author'));
+    const author = find('.details dd bdi').textContent;
+    expect(answerAll()).toContainEqual(look({ text: 'total', author, path, lines }));
+    expect(criteria()).toEqual([author, 'src/cart/total.ts:12-18']);
+  });
+
+  it('leave with their file', () => {
+    const { answerAll } = openAnswered('history of lines');
+    void click(button('Show the commits of every file'));
+    const asked = answerAll();
+    expect(asked).toEqual([look({})]);
+    // A file without lines would be the history of the whole file.
+    expect(asked[0]).toHaveProperty('lines', undefined);
+    expect(criteria()).toEqual([]);
+    expect(subjects()).toHaveLength(10);
+  });
+
+  it('leave when the user asks for the history of a file', () => {
+    const { answerAll } = openAnswered('history of lines', at(hashOf(0)));
+    answerAll();
+    void click(find('.details [data-path="src/cart/total.ts"] [data-command="history"]'));
+    const asked = answerAll();
+    expect(asked).toContainEqual(look({ path }));
+    for (const message of asked) expect(message).not.toHaveProperty('lines.from');
+    expect(criteria()).toEqual(['src/cart/total.ts']);
+
+    // From the files that are not committed too.
+    const { answerAll: answerOthers } = openAnswered('history of lines');
+    void click(find('[data-list="unstaged"] [data-path="README.md"] [data-command="history"]'));
+    expect(answerOthers()).toEqual([look({ path: 'README.md' })]);
+    expect(criteria()).toEqual(['README.md']);
   });
 });
 

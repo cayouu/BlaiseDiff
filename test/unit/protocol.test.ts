@@ -26,7 +26,21 @@ describe('parseWebviewMessage', () => {
     { type: 'filter', repository: 'shop', branch: 'refs/heads/main' },
     { type: 'filter', repository: 'shop' },
     { type: 'search', repository: 'shop', text: 'total' },
-    { type: 'search', repository: 'shop', text: '', author: 'Ana', path: 'src/cart.ts' },
+    {
+      type: 'search',
+      repository: 'shop',
+      text: '',
+      author: 'Ana',
+      path: 'src/cart.ts',
+      lines: undefined,
+    },
+    {
+      type: 'search',
+      repository: 'shop',
+      text: '',
+      path: 'src/cart.ts',
+      lines: { from: 3, to: 5, commit: after },
+    },
     { type: 'checkout', repository: 'shop', commit: after },
     { type: 'createBranch', repository: 'shop', commit: after },
     { type: 'copy', repository: 'shop', commit: after },
@@ -69,6 +83,24 @@ describe('parseWebviewMessage', () => {
     { type: 'search', repository: 'shop' },
     { type: 'search', repository: 'shop', text: 'total', author: 1 },
     { type: 'search', repository: 'shop', text: 'total', path: ['src/cart.ts'] },
+    // Lines are numbers, and those of a commit: Git reads anything else in its own way.
+    { type: 'search', repository: 'shop', text: '', path: 'a.txt', lines: '3,5' },
+    {
+      type: 'search',
+      ...{ repository: 'shop', text: '', path: 'a.txt' },
+      lines: { from: '/total/', to: 5, commit: after },
+    },
+    {
+      type: 'search',
+      ...{ repository: 'shop', text: '', path: 'a.txt' },
+      lines: { from: 3, to: 5.5, commit: after },
+    },
+    {
+      type: 'search',
+      ...{ repository: 'shop', text: '', path: 'a.txt' },
+      lines: { from: 3, to: 5, commit: 'main' },
+    },
+    { type: 'search', repository: 'shop', text: '', path: 'a.txt', lines: { from: 3, to: 5 } },
     // The extension asks for the name of a new branch itself: the page only says where.
     { type: 'checkout', repository: 'shop', commit: 'main' },
     { type: 'checkout', repository: 'shop' },
@@ -106,6 +138,7 @@ describe('parseHostMessage', () => {
         text: 'total',
         author: undefined,
         path: 'src',
+        lines: undefined,
       }),
     ];
     expect(answers.map(({ type }) => type)).toEqual([
@@ -126,6 +159,13 @@ describe('parseHostMessage', () => {
     expect(parseHostMessage({ type: 'problem', problem })).toEqual({ type: 'problem', problem });
     const settings = { type: 'settings', settings: { details: 'below' } };
     expect(parseHostMessage(settings)).toEqual(settings);
+  });
+
+  it('accepts the commit that the user asked to see from an editor', () => {
+    const reveal = { type: 'reveal', repository: 'shop', commit: after };
+    expect(parseHostMessage(reveal)).toEqual(reveal);
+    expect(parseHostMessage({ ...reveal, commit: 'main' })).toBeUndefined();
+    expect(parseHostMessage({ type: 'reveal', commit: after })).toBeUndefined();
   });
 
   const valid = { status: 'ready', all: [{ id: 'shop', name: 'shop' }], shown: shop };

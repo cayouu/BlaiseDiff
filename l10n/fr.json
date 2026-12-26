@@ -47,9 +47,17 @@
   "search.anyAuthor": "Afficher les commits de tous les auteurs",
   "search.byAuthor": "N’afficher que les commits de cet auteur",
   "search.path": "Seulement les commits qui ont modifié {path}",
+  "search.line": "Seulement les commits qui ont modifié la ligne {from} de {path}",
+  "search.lines": "Seulement les commits qui ont modifié les lignes {from} à {to} de {path}",
   "search.anyPath": "Afficher les commits de tous les fichiers",
   "fileHistory.title": "Afficher l’historique de ce fichier",
   "fileHistory.none": "Ce fichier n’est pas dans un dépôt Git ouvert.",
+  "lineHistory.none": "Ces lignes ne sont pas encore commitées.",
+
+  "blame.line": "{author}, {when} • {subject}",
+  "blame.uncommitted": "Pas encore commité",
+  "blame.show": "Afficher dans BlaiseDiff",
+  "blame.lineHistory": "Historique de la ligne",
 
   "label.head": "HEAD détachée",
   "label.currentBranch": "Branche courante",

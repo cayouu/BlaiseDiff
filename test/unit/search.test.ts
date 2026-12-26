@@ -16,6 +16,7 @@ const look = (search: Partial<Search>) => ({
   text: '',
   author: undefined,
   path: undefined,
+  lines: undefined,
   ...search,
 });
 const isSought = (search: Partial<Search>, sought = commit) =>
@@ -67,12 +68,32 @@ describe('clean', () => {
   it('gives nothing when nothing leaves a commit out', () => {
     expect(clean(undefined)).toBeUndefined();
     expect(clean(look({}))).toBeUndefined();
-    expect(clean(look({ text: '  ', author: '', path: '' }))).toBeUndefined();
+    expect(clean(look({ text: '  ', author: '', path: '', lines: undefined }))).toBeUndefined();
   });
 
   it('keeps the text as the user typed it', () => {
     expect(clean(look({ text: 'total ' }))).toEqual(look({ text: 'total ' }));
     expect(clean(look({ text: ' ', path: 'src' }))).toEqual(look({ text: ' ', path: 'src' }));
+  });
+
+  it('keeps the lines of a file, from the first one to a later one', () => {
+    const commit = 'a'.repeat(40);
+    const lines = { from: 3, to: 3, commit };
+    expect(clean(look({ path: 'src/cart.ts', lines }))).toEqual(
+      look({ path: 'src/cart.ts', lines }),
+    );
+    // Lines are those of a file.
+    expect(clean(look({ text: 'total', lines }))).toEqual(look({ text: 'total' }));
+    expect(clean(look({ lines }))).toBeUndefined();
+    // Git would take something else for a regular expression, or for the end of the file.
+    for (const wrong of [
+      { from: 0, to: 3, commit },
+      { from: 4, to: 3, commit },
+    ]) {
+      expect(clean(look({ path: 'src/cart.ts', lines: wrong }))).toEqual(
+        look({ path: 'src/cart.ts' }),
+      );
+    }
   });
 
   it('leaves out what does not belong to a search', () => {

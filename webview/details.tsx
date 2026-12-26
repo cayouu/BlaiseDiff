@@ -24,6 +24,8 @@ interface DetailsProps {
   sought: string | undefined;
   /** When the user looks for other commits: these parts of what they look for change. */
   onSearch: (changed: Partial<Search>) => void;
+  /** When the user asks for the commits that changed a file. */
+  onHistory: (path: string) => void;
   hash: string;
   /** What the list shows of the commit, if it is loaded. */
   commit: Commit | undefined;
@@ -45,7 +47,7 @@ export const shorten = (hash: string) => hash.slice(0, 7);
 /** What a commit changed, and why. */
 export function Details(props: DetailsProps) {
   const { repository, head, isBusy, sought, hash, commit, details, comparison, failure } = props;
-  const { onSearch, onGoTo, post, t, dates } = props;
+  const { onSearch, onHistory, onGoTo, post, t, dates } = props;
   const { subject = '', parents } = details ?? commit ?? {};
   /** The parent that the user chose to compare a merge with, instead of the first one. */
   const [chosen, choose] = useState<string>();
@@ -144,7 +146,7 @@ export function Details(props: DetailsProps) {
           key={before}
           files={comparison.files}
           first={sought}
-          onHistory={(path) => onSearch({ text: '', author: undefined, path })}
+          onHistory={onHistory}
           onOpen={(path, pin) => post({ type: 'openDiff', ...comparedTo, path, names, pin })}
           onOpenAll={() =>
             post({ type: 'openAll', ...comparedTo, title: `${shorten(hash)} ${subject}` })

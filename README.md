@@ -13,6 +13,7 @@ A VS Code extension that shows your Git changes before and after each commit, wi
 - **Between two points**: compare two commits, two branches, or your branch with `main` since they diverged, like a pull request. The `blaisediff.baseBranch` setting chooses another branch than `main`.
 - **Among the commits**: search by message, author or hash, keep the commits of one author, or follow the history of a file, under its old names too: from a file of the tab, or with _Show File History_ on a file of the explorer or on the tab of an editor.
 - **From a commit**: check out its branch, or the commit itself, and create a branch that starts there.
+- **From an editor**: select lines and run _Show Line History_ to see only the commits that changed them. With the `blaisediff.inlineBlame` setting, or the _Toggle Inline Blame_ command, the end of the line of the cursor tells which commit changed it last, and its hover leads to that commit in the tab. The setting is off at first, since VS Code has its own (`git.blame.editorDecoration.enabled`).
 
 Changes open in the diff editor of VS Code. The details of a commit are beside the list, or below it with the `blaisediff.detailsPosition` setting. The tab speaks English and French. No account, no telemetry.
 

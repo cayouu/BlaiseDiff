@@ -23,6 +23,9 @@ const repository = 'shop';
 const many = scenarios['100,000 commits'];
 const answer = simulate();
 
+/** Where the user is when nothing is selected. */
+const elsewhere = { repository, selected: undefined, comparison: undefined, top: undefined };
+
 const list = () => find('[role="listbox"]');
 const pane = () => find('.commits');
 /** The row of a commit, by its number in the bench. */
@@ -232,6 +235,53 @@ describe('a commit', () => {
     expect(selected()).toBe('commit-1501');
     expect(find('.details h1').textContent).toBe('Commit number 1500');
     expect(pane().scrollTop).toBe(1501 * ROW);
+  });
+
+  it('is where the page goes when the user asks for it from an editor', () => {
+    const { receive, takeAsked, getPlace } = open(many, {
+      repository,
+      selected: hashOf(2),
+      comparison: { before: hashOf(5), after: hashOf(2), sinceFork: false },
+      top: undefined,
+    });
+    takeAsked();
+    void receive({ type: 'reveal', repository, commit: hashOf(1500) });
+    // Whatever the user was comparing.
+    expect(getPlace()).toEqual({
+      repository,
+      selected: hashOf(1500),
+      comparison: undefined,
+      top: undefined,
+    });
+    // The list reads its commits until it has this one.
+    expect(takeAsked()).toContainEqual({ type: 'more', repository, from: 500 });
+    void receive(readHistory(huge, 500));
+    expect(takeAsked()).toEqual([{ type: 'more', repository, from: 1000 }]);
+    void receive(readHistory(huge, 1000));
+    expect(takeAsked()).not.toContainEqual(expect.objectContaining({ type: 'more' }));
+    expect(selected()).toBe('commit-1501');
+    expect(find('.details h1').textContent).toBe('Commit number 1500');
+    expect(pane().scrollTop).toBe(1501 * ROW);
+    expect(document.activeElement).toBe(list());
+
+    // The user goes elsewhere, then asks for the same commit again.
+    void click(row(0));
+    expect(selected()).toBe('commit-1');
+    void receive({ type: 'reveal', repository, commit: hashOf(1500) });
+    expect(selected()).toBe('commit-1501');
+  });
+
+  it('waits for the page to show its repository', () => {
+    const { receive } = open(scenarios.changes, { ...elsewhere, selected: hashOf(4) });
+    expect(selected()).toBe('commit-5');
+    const history = readHistory(huge) as Extract<HostMessage, { type: 'history' }>;
+    void receive({ type: 'reveal', repository: 'other', commit: hashOf(3) });
+    void receive(state({ id: 'other' }), { ...history, repository: 'other' });
+    expect(selected()).toBe('commit-4');
+
+    // Back to the first repository: the commit of the other one is not there.
+    void receive(state({}), ...scenarios.changes);
+    expect(selected()).toBe('commit-0');
   });
 
   it('can be compared with each of its parents when it is a merge', () => {

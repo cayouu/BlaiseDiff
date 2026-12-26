@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import type { Locale } from '../core/i18n.ts';
 import { pathIn } from '../git/changes.ts';
-import type { Problem } from '../protocol.ts';
+import type { GitRepository } from '../git/gitExtension.ts';
+import type { Problem, Search } from '../protocol.ts';
 import { Conversation, type ConversationDependencies } from './conversation.ts';
 import { renderHtml } from './html.ts';
 
@@ -48,8 +49,20 @@ export class MainPanel implements vscode.Disposable, vscode.WebviewPanelSerializ
       void vscode.window.showInformationMessage(t('fileHistory.none'));
       return;
     }
+    const path = pathIn(repository, file);
+    this.showHistoryOf(repository, { text: '', author: undefined, path, lines: undefined });
+  }
+
+  /** Opens the tab on the only commits of a repository that the user looks for. */
+  showHistoryOf(repository: GitRepository, search: Search): void {
     this.open();
-    this.#conversation?.showHistoryOf(repository, pathIn(repository, file));
+    this.#conversation?.showHistoryOf(repository, search);
+  }
+
+  /** Opens the tab on a commit of a repository, among all the others. */
+  showCommit(repository: GitRepository, commit: string): void {
+    this.open();
+    this.#conversation?.showCommit(repository, commit);
   }
 
   /** Called by VS Code to bring the tab back after the window reloads. */

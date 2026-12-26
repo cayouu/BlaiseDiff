@@ -61,8 +61,11 @@ export function Panes(props: PanesProps) {
       text,
       author: search?.author,
       path: search?.path,
+      lines: search?.lines,
       ...changed,
     });
+  /** Asks for the commits that changed a file, and for all of them. */
+  const follow = (path: string) => look({ text: '', author: undefined, path, lines: undefined });
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
   const write = (next: string, isDone: boolean) => {
     clearTimeout(pause.current);
@@ -75,6 +78,11 @@ export function Panes(props: PanesProps) {
     // The field follows the list again, as when the extension itself looks for something else.
     if (typed === (search?.text ?? '')) onType(undefined);
   }, [typed, search, onType]);
+  const revealed = about(id, state.revealed)?.commit;
+  useEffect(() => {
+    // The list reads its commits until it has the one that the user asked for elsewhere.
+    if (revealed !== undefined && revealed === selected) seek(true);
+  }, [revealed, selected]);
   useEffect(() => {
     const focus = (event: KeyboardEvent) => {
       if (!isFind(event)) return;
@@ -171,7 +179,7 @@ export function Panes(props: PanesProps) {
           found={about(id, state.fork)}
           answer={about(id, state.files)}
           failure={failure}
-          onHistory={(path) => look({ text: '', author: undefined, path })}
+          onHistory={follow}
           post={post}
           t={t}
         />
@@ -184,6 +192,7 @@ export function Panes(props: PanesProps) {
           isBusy={isBusy}
           sought={search?.path}
           onSearch={look}
+          onHistory={follow}
           hash={selected}
           commit={index === undefined ? undefined : commits?.[index - 1]}
           details={details?.hash === selected ? details : undefined}

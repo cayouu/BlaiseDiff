@@ -18,7 +18,7 @@ interface AppProps {
 
 export function App({ host, locale }: AppProps) {
   const [state, dispatch] = useReducer(receive, initialState);
-  const { repositories, draft, action, problem } = state;
+  const { repositories, draft, action, problem, revealed } = state;
   const t = useMemo(() => createTranslator(locale), [locale]);
   const dates = useMemo(() => createDates(locale), [locale]);
   const [kept, keep] = useState(() => host.readPlace());
@@ -38,6 +38,14 @@ export function App({ host, locale }: AppProps) {
     host.post({ type: 'ready' });
     return unsubscribe;
   }, [host]);
+  useEffect(() => {
+    if (!revealed) return;
+    // The commit that the user asked for elsewhere, whatever they were looking at here.
+    const { repository, commit } = revealed;
+    const next = { repository, selected: commit, comparison: undefined, top: undefined };
+    keep(next);
+    host.keepPlace(next);
+  }, [host, revealed]);
 
   if (repositories.status !== 'ready') {
     return <Placeholder text={t(`repositories.${repositories.status}`)} />;

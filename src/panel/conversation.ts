@@ -56,8 +56,12 @@ export class Conversation implements vscode.Disposable {
   #draft: Draft | undefined;
   /** The one that the page shows. */
   #history: ShownHistory | undefined;
-  /** What to look for in a repository, once the page shows it. */
-  #sought: { id: string; search: Search } | undefined;
+  /** The commits to read in a repository, once the page shows it. */
+  #wanted: { id: string; choose: (commits: History) => void } | undefined;
+  /** Whether the page listens: VS Code discards it while the tab is hidden. */
+  #isPageThere = false;
+  /** The commit that the page will go to, once it listens. */
+  #revealed: { id: string; commit: string } | undefined;
   /** The last question of each type about a commit. */
   readonly #questions = new Map<string, AbortController>();
   /** The last files that the page received: the user then opens them. */
@@ -69,6 +73,9 @@ export class Conversation implements vscode.Disposable {
     this.#dependencies = dependencies;
     this.#subscriptions = vscode.Disposable.from(
       panel.webview.onDidReceiveMessage((data: unknown) => this.#receive(data)),
+      panel.onDidChangeViewState(() => {
+        if (!panel.visible) this.#isPageThere = false;
+      }),
       dependencies.repositories.onDidChange(() => void this.#update()),
       dependencies.queue.onDidChange(() => this.#sendActivity()),
       vscode.workspace.onDidChangeConfiguration((change) => {
@@ -84,18 +91,39 @@ export class Conversation implements vscode.Disposable {
     for (const question of this.#questions.values()) question.abort();
   }
 
-  /** Shows the commits that changed a file or a folder of a repository, and only them. */
-  showHistoryOf(repository: GitRepository, path: string): void {
+  /** Shows the commits of a repository that changed a file, a folder or lines, and only them. */
+  showHistoryOf(repository: GitRepository, search: Search): void {
+    this.#read(repository, (commits) => commits.search(search));
+  }
+
+  /** Shows a commit of a repository among all the others. */
+  showCommit(repository: GitRepository, commit: string): void {
+    this.#read(repository, (commits) => {
+      commits.search(undefined);
+      commits.show(undefined);
+    });
+    this.#revealed = { id: idOf(repository), commit };
+    if (this.#isPageThere) this.#reveal();
+  }
+
+  /** Reads other commits of a repository than those that the page has, and shows them. */
+  #read(repository: GitRepository, choose: (commits: History) => void): void {
     const id = idOf(repository);
-    const search = { text: '', author: undefined, path };
     if (this.#history?.id === id) {
-      this.#history.commits.search(search);
+      choose(this.#history.commits);
       this.#send({ type: 'reading', repository: id });
       this.#refreshHistory(repository);
     } else {
-      this.#sought = { id, search };
+      this.#wanted = { id, choose };
       this.#dependencies.repositories.show(id);
     }
+  }
+
+  #reveal(): void {
+    if (!this.#revealed) return;
+    const { id, commit } = this.#revealed;
+    this.#revealed = undefined;
+    this.#send({ type: 'reveal', repository: id, commit });
   }
 
   #receive(data: unknown): void {
@@ -119,11 +147,13 @@ export class Conversation implements vscode.Disposable {
     switch (message.type) {
       case 'ready':
         // The page is new: VS Code discards it while the tab is hidden.
+        this.#isPageThere = true;
         this.#draft = undefined;
         this.#history?.commits.forget();
         this.#sendSettings();
         void this.#update();
         this.#sendActivity();
+        this.#reveal();
         break;
       case 'closeProblem':
         this.#dependencies.queue.closeProblem();
@@ -330,8 +360,8 @@ export class Conversation implements vscode.Disposable {
     if (this.#history?.id !== id) {
       const git = this.#dependencies.repositories.gitIn(repository);
       this.#history = { id, commits: new History(git) };
-      if (this.#sought?.id === id) this.#history.commits.search(this.#sought.search);
-      this.#sought = undefined;
+      if (this.#wanted?.id === id) this.#wanted.choose(this.#history.commits);
+      this.#wanted = undefined;
     }
     const head = repository.state.HEAD?.commit;
     void this.#sendHistory(this.#history, this.#history.commits.refresh(head));

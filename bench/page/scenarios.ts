@@ -84,13 +84,30 @@ const long = 'a-very-long-name-that-does-not-fit-in-the-tab-'.repeat(4);
 
 /** What the tab looks for when it opens, in some of the scenarios. */
 export const searches = {
-  search: { text: 'total', author: undefined, path: undefined },
-  'commits of an author': { text: '', author: 'Grace Hopper', path: undefined },
-  'history of a file': { text: '', author: undefined, path: 'src/cart/total.ts' },
+  search: { text: 'total', author: undefined, path: undefined, lines: undefined },
+  'commits of an author': {
+    text: '',
+    author: 'Grace Hopper',
+    path: undefined,
+    lines: undefined,
+  },
+  'history of a file': {
+    text: '',
+    author: undefined,
+    path: 'src/cart/total.ts',
+    lines: undefined,
+  },
+  'history of lines': {
+    text: '',
+    author: undefined,
+    path: 'src/cart/total.ts',
+    lines: { from: 12, to: 18, commit: hashOf(0) },
+  },
   'search without result': {
     text: 'nothing like this',
     author: 'Ada Lovelace',
     path: `${long}.ts`,
+    lines: { from: 1204, to: 1204, commit: hashOf(0) },
   },
 } satisfies Record<string, Search>;
 
@@ -215,6 +232,7 @@ export const scenarios = {
   search: show({}, {}, usual, searches.search),
   'commits of an author': show({}, {}, usual, searches['commits of an author']),
   'history of a file': show({}, {}, usual, searches['history of a file']),
+  'history of lines': show({}, {}, usual, searches['history of lines']),
   'search without result': show({}, {}, usual, searches['search without result']),
   'details below': [{ type: 'settings', settings: { details: 'below' } }, ...show()],
   'commits on their way': show().slice(0, -1),
@@ -252,6 +270,7 @@ export const selections: Partial<Record<keyof typeof scenarios, string>> = {
   'root commit': hashOf(9),
   'commits of an author': hashOf(1),
   'history of a file': hashOf(3),
+  'history of lines': hashOf(3),
   'details below': hashOf(1),
 };
 

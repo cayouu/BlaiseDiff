@@ -133,7 +133,7 @@ const parseParents = (hashes: string) => (hashes === '' ? [] : hashes.split(' ')
 const LAST_DATE = 8.64e12;
 
 /** Some tools made commits whose date is missing or makes no sense. */
-function parseDate(seconds: string): number {
+export function parseDate(seconds: string): number {
   const date = Number(seconds);
   return date >= 0 && date <= LAST_DATE ? date : 0;
 }

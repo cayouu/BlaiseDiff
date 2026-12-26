@@ -26,6 +26,8 @@ export interface State {
   files: Content<'files'> | undefined;
   /** The last commit that the extension could not read. */
   commitFailure: Content<'unreadable'> | undefined;
+  /** The last commit that the user asked to see from elsewhere in VS Code. */
+  revealed: Content<'reveal'> | undefined;
 }
 
 export const initialState: State = {
@@ -42,6 +44,7 @@ export const initialState: State = {
   details: undefined,
   files: undefined,
   commitFailure: undefined,
+  revealed: undefined,
 };
 
 export function receive(state: State, message: HostMessage): State {
@@ -89,6 +92,8 @@ export function receive(state: State, message: HostMessage): State {
       return message.commit === undefined
         ? { ...state, reading: undefined, historyFailure: message }
         : { ...state, commitFailure: message };
+    case 'reveal':
+      return { ...state, revealed: message };
   }
 }
 

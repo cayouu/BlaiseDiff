@@ -69,6 +69,7 @@ const history: Command = {
     text: '',
     author: undefined,
     path,
+    lines: undefined,
   }),
 };
 

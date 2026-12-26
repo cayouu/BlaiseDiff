@@ -145,6 +145,10 @@ export type Branch = Checked<typeof isBranch>;
 /** What stands for the files on the disk, committed or not, instead of a commit. */
 export const WORKING_TREE = 'workingTree';
 
+/** Lines of a file as a commit has it, from 1: other commits may have them elsewhere. */
+const isLines = isShape({ from: isCount, to: isCount, commit: isHash });
+export type Lines = Checked<typeof isLines>;
+
 /** What the user looks for among the commits. Each part leaves out those that do not match it. */
 const search = {
   /** Words of the message or of the name of the author, or the start of the hash. */
@@ -153,6 +157,8 @@ const search = {
   author: isOptional(isString),
   /** The only file or folder that the commits changed, relative to the repository, with `/`. */
   path: isOptional(isString),
+  /** The only lines of that file that the commits changed. */
+  lines: isOptional(isLines),
 };
 const isSearch = isShape(search);
 export type Search = Checked<typeof isSearch>;
@@ -258,6 +264,8 @@ const hostMessages = {
   fork: isShape({ repository, ...forked, fork: isOptional(isHash) }),
   /** What Git said when it could not read this commit, or else the history. */
   unreadable: isShape({ repository, commit: isOptional(isHash), reason: isString }),
+  /** The user asked elsewhere in VS Code to see this commit: the page goes to it. */
+  reveal: isShape({ repository, commit: isHash }),
 };
 export type HostMessage = MessageOf<typeof hostMessages>;
 

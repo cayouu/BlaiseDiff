@@ -1,5 +1,8 @@
 import * as vscode from 'vscode';
+import { isHash, isString } from './core/checks.ts';
 import { createTranslator, resolveLocale } from './core/i18n.ts';
+import { InlineBlame, SHOW_COMMIT, SHOW_LINE_HISTORY } from './editor/inlineBlame.ts';
+import { showLineHistory } from './editor/lineHistory.ts';
 import { ActionQueue } from './git/actionQueue.ts';
 import { CommittedFiles } from './git/committedFiles.ts';
 import { Drafts } from './git/drafts.ts';
@@ -9,6 +12,7 @@ import { MainPanel } from './panel/mainPanel.ts';
 
 /** What the extension tests can reach. Users of the extension get nothing. */
 export interface TestApi {
+  inlineBlame: InlineBlame;
   mainPanel: MainPanel;
 }
 
@@ -21,6 +25,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   const queue = new ActionQueue(log);
   const repositories = new GitRepositories(await git.activate(), context.workspaceState);
   const files = new CommittedFiles(repositories);
+  const t = createTranslator(locale);
   const mainPanel = new MainPanel({
     drafts: new Drafts(),
     extensionUri: context.extensionUri,
@@ -29,18 +34,29 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     log,
     queue,
     repositories,
-    t: createTranslator(locale),
+    t,
   });
+  const inlineBlame = new InlineBlame({ locale, log, repositories, t });
 
   context.subscriptions.push(
     log,
     queue,
     repositories,
     mainPanel,
+    inlineBlame,
     vscode.commands.registerCommand('blaisediff.open', () => mainPanel.open()),
     vscode.commands.registerCommand('blaisediff.showFileHistory', (file?: vscode.Uri) =>
       mainPanel.showFileHistory(file ?? vscode.window.activeTextEditor?.document.uri),
     ),
+    vscode.commands.registerCommand(SHOW_LINE_HISTORY, () =>
+      showLineHistory({ log, mainPanel, repositories, t }),
+    ),
+    // Not in the palette: the link of a hover runs it, with what it knows of a commit.
+    vscode.commands.registerCommand(SHOW_COMMIT, (id: unknown, commit: unknown) => {
+      const repository = isString(id) ? repositories.find(id) : undefined;
+      if (repository && isHash(commit)) mainPanel.showCommit(repository, commit);
+    }),
+    vscode.commands.registerCommand('blaisediff.toggleInlineBlame', toggleInlineBlame),
     vscode.window.registerWebviewPanelSerializer(MainPanel.viewType, mainPanel),
     vscode.workspace.registerFileSystemProvider(CommittedFiles.scheme, files, {
       isCaseSensitive: true,
@@ -48,5 +64,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     }),
   );
 
-  return context.extensionMode === vscode.ExtensionMode.Test ? { mainPanel } : undefined;
+  const isTested = context.extensionMode === vscode.ExtensionMode.Test;
+  return isTested ? { inlineBlame, mainPanel } : undefined;
+}
+
+/** Turns on or off the commit at the end of the line, where the user set it. */
+async function toggleInlineBlame(): Promise<void> {
+  const settings = vscode.workspace.getConfiguration('blaisediff');
+  const isForWorkspace = settings.inspect('inlineBlame')?.workspaceValue !== undefined;
+  const target = vscode.ConfigurationTarget[isForWorkspace ? 'Workspace' : 'Global'];
+  await settings.update('inlineBlame', settings.get('inlineBlame') !== true, target);
 }

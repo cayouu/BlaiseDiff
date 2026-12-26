@@ -20,10 +20,11 @@ interface SearchBarProps {
   t: Translate;
 }
 
-/** What the user looks for among the commits: words, an author, a file. */
+/** What the user looks for among the commits: words, an author, a file or some of its lines. */
 export function SearchBar(props: SearchBarProps) {
   const { text, found, isBusy, onType, onChange, onLeave, field, t } = props;
-  const { author, path } = found ?? {};
+  const { author, path, lines } = found ?? {};
+  const isOneLine = lines?.from === lines?.to;
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Enter') {
@@ -70,11 +71,17 @@ export function SearchBar(props: SearchBarProps) {
       {path !== undefined && (
         <Criterion
           icon="history"
-          name={t('search.path', { path })}
+          name={
+            lines
+              ? t(isOneLine ? 'search.line' : 'search.lines', { ...lines, path })
+              : t('search.path', { path })
+          }
           text={path}
+          // Lines are written as an editor does: after the file, the first one and the last one.
+          end={lines && `:${lines.from}${isOneLine ? '' : `-${lines.to}`}`}
           dir="ltr"
           remove={t('search.anyPath')}
-          onRemove={() => onChange({ path: undefined })}
+          onRemove={() => onChange({ path: undefined, lines: undefined })}
         />
       )}
     </div>
@@ -86,6 +93,8 @@ interface CriterionProps {
   /** What it leaves in the list, in full. */
   name: string;
   text: string;
+  /** What follows the text, and stays when the text is too long to show whole. */
+  end?: string | undefined;
   /** For a path, which reads from left to right in every language. */
   dir?: 'ltr';
   /** What its button does. */
@@ -94,11 +103,14 @@ interface CriterionProps {
 }
 
 /** A part of what the user looks for, that they did not type. */
-function Criterion({ icon, name, text, dir, remove, onRemove }: CriterionProps) {
+function Criterion({ icon, name, text, end, dir, remove, onRemove }: CriterionProps) {
   return (
     <span class="criterion" role="group" aria-label={name} title={name}>
       <Icon name={icon} />
-      <bdi dir={dir}>{text}</bdi>
+      <span class="value" dir={dir}>
+        <bdi dir={dir}>{text}</bdi>
+        {end}
+      </span>
       <Button class="icon" title={remove} label={remove} onPress={onRemove}>
         <Icon name="close" />
       </Button>

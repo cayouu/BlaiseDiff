@@ -59,6 +59,7 @@ suite('What the user looks for', () => {
       text: '',
       author: undefined,
       path: undefined,
+      lines: undefined,
       ...search,
     });
 

@@ -1,3 +1,4 @@
+import { readdir } from 'node:fs/promises';
 import { describe, it } from 'vitest';
 import { History } from '../../src/git/history.ts';
 import type { Search } from '../../src/protocol.ts';
@@ -114,7 +115,7 @@ describe.concurrent('the history', () => {
     const { git: read } = await makeRepository('merge', context);
     const history = new History(read);
     const find = async (search: Partial<Search>) => {
-      history.search({ text: '', author: undefined, path: undefined, ...search });
+      history.search({ text: '', author: undefined, path: undefined, lines: undefined, ...search });
       const page = await history.refresh(main);
       return page?.commits.map(({ subject }) => subject);
     };
@@ -138,10 +139,10 @@ describe.concurrent('the history', () => {
     context.expect(await find({ path: 'unknown.js' })).toEqual([]);
 
     // The page knows what it has the commits of.
-    history.search({ text: 'total', author: undefined, path: undefined });
+    history.search({ text: 'total', author: undefined, path: undefined, lines: undefined });
     context.expect(await history.refresh(main)).toMatchObject({
       isComplete: true,
-      search: { text: 'total', author: undefined, path: undefined },
+      search: { text: 'total', author: undefined, path: undefined, lines: undefined },
     });
     history.search(undefined);
     const all = await history.refresh(main);
@@ -152,7 +153,12 @@ describe.concurrent('the history', () => {
   it('looks for words in the whole message of the commits', async (context) => {
     const { git: read, run } = await makeRepository('linear', context);
     const history = new History(read);
-    history.search({ text: 'subtraction first user', author: undefined, path: undefined });
+    history.search({
+      text: 'subtraction first user',
+      author: undefined,
+      path: undefined,
+      lines: undefined,
+    });
     const page = await history.refresh(await run('rev-parse', 'main'));
     context.expect(page?.commits.map(({ subject }) => subject)).toEqual(['Fix the addition']);
   });
@@ -162,7 +168,7 @@ describe.concurrent('the history', () => {
     const history = new History(read);
     const head = await run('rev-parse', 'main');
     const find = async (path: string) => {
-      history.search({ text: '', author: undefined, path });
+      history.search({ text: '', author: undefined, path, lines: undefined });
       return (await history.refresh(head))?.commits.map(({ subject }) => subject);
     };
     const all = ['Rename and change the notes', 'Move the notes', 'Start the project'];
@@ -181,18 +187,87 @@ describe.concurrent('the history', () => {
     context.expect(await find('notes.txt')).toEqual(all.slice(1));
   });
 
+  it('only has the commits that changed some lines of a file', async (context) => {
+    const { directory, git: read, run } = await makeRepository('rename', context);
+    const history = new History(read);
+    const head = await run('rev-parse', 'main');
+    const path = 'docs/été 2026.txt';
+    const find = async (from: number, to: number, changed: Partial<Search> = {}) => {
+      const lines = { from, to, commit: head };
+      history.search({ text: '', author: undefined, path, lines, ...changed });
+      const page = await history.refresh(head);
+      // Git writes nothing between the commits: by itself, it would write how the lines changed.
+      for (const { hash } of page?.commits ?? []) context.expect(hash).toMatch(/^[0-9a-f]{40}$/);
+      return page?.commits.map(({ subject }) => subject);
+    };
+    const all = ['Rename and change the notes', 'Start the project'];
+    context.expect(await find(10, 10)).toEqual(all);
+    context.expect(await find(1, 9)).toEqual(all.slice(1));
+    context.expect(await find(9, 11)).toEqual(all);
+    context.expect(await find(9, 11, { text: 'START' })).toEqual(all.slice(1));
+
+    // As an older commit has them, under the name that the file had then.
+    const lines = { from: 10, to: 10, commit: await run('rev-parse', 'main~1') };
+    context.expect(await find(0, 0, { path: 'docs/notes.txt', lines })).toEqual(all.slice(1));
+    // The page knows what it has the commits of.
+    const search = { text: '', author: undefined, path: 'docs/notes.txt', lines };
+    history.forget();
+    context.expect(await history.refresh(head)).toMatchObject({ isComplete: true, search });
+
+    // Git says which lines the file does not have, and which file the commit does not have.
+    await context.expect(find(21, 22)).rejects.toThrow(/has only 20 lines/);
+    // Lines that go on after the last one stop there.
+    context.expect(await find(20, 25)).toEqual(all.slice(1));
+    for (const name of ['--all', 'unknown.txt', '*.txt', ':(glob)**', `${path}\n--all`]) {
+      await context.expect(find(1, 1, { path: name })).rejects.toThrow(/There is no path/);
+    }
+    // A name that would end the lines too early, and write a file.
+    await context.expect(find(1, 1, { path: `${path} --output=stolen.txt` })).rejects.toThrow();
+    context.expect(await run('status', '--porcelain')).toBe('');
+    context.expect(await readdir(directory)).toEqual(['.git', 'docs']);
+  });
+
+  it('follows lines from their commit, whatever the branch that the user chose', async (context) => {
+    const { git: read } = await makeRepository('merge', context);
+    const history = new History(read);
+    const lines = { from: 2, to: 2, commit: main };
+    const look = { text: '', author: undefined, path: 'cart.js', lines };
+    const subjectsOf = (page: Awaited<ReturnType<History['refresh']>>) =>
+      page?.commits.map(({ subject }) => subject);
+
+    history.show('refs/heads/feature/export');
+    context.expect(subjectsOf(await history.refresh(main))).toHaveLength(3);
+    history.search(look);
+    const found = await history.refresh(main);
+    context.expect(subjectsOf(found)).toEqual(['Fix the total', 'Compute the total']);
+    context.expect(found?.search).toEqual(look);
+    context.expect(history.shown).toBeUndefined();
+
+    // The branch does not have these lines: the file remains.
+    history.show('refs/heads/feature/export');
+    const kept = await history.refresh(main);
+    context.expect(subjectsOf(kept)).toEqual(['Add the cart']);
+    context.expect(kept?.search).toEqual({ ...look, lines: undefined });
+    context.expect(history.shown).toBe('refs/heads/feature/export');
+
+    // All the branches have the commit of the lines.
+    history.search(look);
+    history.show(undefined);
+    context.expect((await history.refresh(main))?.search).toEqual(look);
+  });
+
   it('gives the commits that the user looks for page after page', async (context) => {
     const { git: read, run } = await makeRepository('large', context);
     const history = new History(read);
     const head = await run('rev-parse', 'main');
     // One commit out of ten: Git has to list many to find a page of them.
-    history.search({ text: '', author: undefined, path: 'src/file7.txt' });
+    history.search({ text: '', author: undefined, path: 'src/file7.txt', lines: undefined });
     const first = await history.refresh(head);
     context.expect(first?.commits).toHaveLength(200);
     context.expect(first?.isComplete).toBe(true);
 
     // Every commit whose number has a 1: 3,439 of them, the most recent ones first.
-    history.search({ text: 'commit 1', author: undefined, path: undefined });
+    history.search({ text: 'commit 1', author: undefined, path: undefined, lines: undefined });
     const subjects: string[] = [];
     let page = await history.refresh(head);
     const sizes: number[] = [];
@@ -232,7 +307,8 @@ describe.concurrent('the history', () => {
       return read(args, options);
     });
     const head = await run('rev-parse', 'main');
-    const look = (text: string) => history.search({ text, author: undefined, path: undefined });
+    const look = (text: string) =>
+      history.search({ text, author: undefined, path: undefined, lines: undefined });
     const subjectsOf = (page: Awaited<ReturnType<History['refresh']>>) =>
       page?.commits.map(({ subject }) => subject);
     await history.refresh(head);
