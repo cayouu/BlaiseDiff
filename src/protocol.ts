@@ -59,6 +59,8 @@ const isRepository = isShape({
   /** The hash of the current commit. Missing before the first one. */
   commit: isOptional(isString),
   hasRemote: isBoolean,
+  /** Whether one of its remotes is there: the commits then have a page. */
+  isOnGitHub: isBoolean,
   /** The remote branch that the current one follows. */
   upstream: isOptional(isShape({ name: isString, ahead: isCount, behind: isCount })),
   /** What Git started and that the user has to finish. */
@@ -186,6 +188,12 @@ const search = {
   path: isOptional(isString),
   /** The only lines of that file that the commits changed. */
   lines: isOptional(isLines),
+  /** Text that the commits added to a file or removed from it. */
+  content: isOptional(isString),
+  /** The authors wrote the commits from this time, in seconds since 1970, */
+  since: isOptional(isCount),
+  /** and before this one. */
+  until: isOptional(isCount),
 };
 const isSearch = isShape(search);
 export type Search = Checked<typeof isSearch>;
@@ -216,6 +224,7 @@ const isAction = isOneOf(
   'pull',
   'push',
   'pushTag',
+  'rebase',
   'reset',
   'resume',
   'revert',
@@ -234,12 +243,14 @@ const isProblem = isShape({
   reason: isOptional(
     isOneOf(
       'authentication',
+      'baseRewritten',
       'behind',
       'identity',
       'localChanges',
       'locked',
       'mergeCommit',
       'notFinished',
+      'overtaken',
       'refGone',
       'refused',
       'remoteBranchMissing',
@@ -333,10 +344,12 @@ const webviewMessages = {
   unstage: isShape({ repository, paths }),
   discard: isShape({ repository, group: isOneOf('unstaged', 'untracked'), paths }),
   draft: isShape({ repository, draft: isDraft }),
-  /** `all` stages every file first. */
-  commit: isShape({ repository, draft: isDraft, all: isBoolean }),
+  /** `all` stages every file first. `push` then sends the branch to the remote. */
+  commit: isShape({ repository, draft: isDraft, all: isBoolean, push: isBoolean }),
   /** Puts the uncommitted changes aside. The message can be empty. */
   stash: isShape({ repository, message: isString, includeUntracked: isBoolean }),
+  /** Puts only some files aside, with all their changes: the extension asks for the message. */
+  stashFiles: isShape({ repository, group: isOneOf('staged', 'unstaged', 'untracked'), paths }),
   /** Brings back the changes of a stash, by its hash: its number may be the one of another. */
   applyStash: isShape({ repository, stash: isHash }),
   /** The same, then deletes the stash. */
@@ -373,6 +386,8 @@ const webviewMessages = {
   cherryPick: isShape({ repository, commit: isHash, other: isOptional(isHash) }),
   /** Makes a commit that undoes another one. */
   revert: isShape({ repository, commit: isHash }),
+  /** Applies the commits of the current branch again on a commit, or on a branch by its `ref`. */
+  rebase: isShape({ repository, onto: isString }),
   /** Moves the current branch to a commit: the extension asks what becomes of the files. */
   reset: isShape({ repository, commit: isHash }),
   /** Goes on with what Git started, once the conflicts are resolved. */
@@ -381,6 +396,10 @@ const webviewMessages = {
   skip: isShape({ repository }),
   /** Gives up what Git started and that the user has not finished. */
   abort: isShape({ repository }),
+  /** Opens Claude Code with a message about the conflicts, that the user reads and sends. */
+  resolveWithClaude: isShape({ repository }),
+  /** Opens the page of a commit in the browser. */
+  openOnGitHub: isShape({ repository, commit: isHash }),
   /** Copies the hash of a commit to the clipboard. */
   copy: isShape({ repository, commit: isHash }),
   /** Copies the name of a branch or of a tag, by its full name. */

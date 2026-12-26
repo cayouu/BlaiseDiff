@@ -27,6 +27,10 @@ interface ButtonProps {
   reason?: string | undefined;
   /** Whether it opens a menu. */
   'aria-haspopup'?: 'menu';
+  /** Whether what it shows is there, */
+  'aria-expanded'?: boolean;
+  /** and its `id`. */
+  'aria-controls'?: string;
   onPress: (event: MouseEvent) => void;
   children: ComponentChildren;
 }

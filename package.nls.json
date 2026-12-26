@@ -14,6 +14,8 @@
   "walkthrough.commit.description": "Your uncommitted changes are the first row of the graph. Review them file by file, then commit and push without leaving the tab.",
   "walkthrough.compare.title": "Compare",
   "walkthrough.compare.description": "See what differs between your branch and the main one, like a pull request, or between any two commits.",
+  "walkthrough.branches.title": "Bring branches together",
+  "walkthrough.branches.description": "Merge, rebase, cherry-pick, revert or reset from the menu of the graph, and go on after a conflict without leaving the tab.",
   "walkthrough.stash.title": "Put changes aside",
   "walkthrough.stash.description": "Stash what you are doing, and find it again in the graph, just above the commit that it was made on.",
   "configuration.baseBranch.description": "The branch to compare yours with, such as `main` or `origin/develop`. When it is empty or missing from the repository, BlaiseDiff takes the default branch of the remote, or else `main` or `master`.",

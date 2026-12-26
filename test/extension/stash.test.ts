@@ -9,7 +9,9 @@ import {
   letUserAnswer,
   openProject,
   Page,
+  pretendClaudeCode,
   readNotices,
+  typeWith,
   type Project,
 } from './tools.ts';
 
@@ -124,6 +126,37 @@ suite('Stashes', () => {
     assert.equal(page.problem, undefined);
   });
 
+  test('can have only the files that the user chose', async () => {
+    await change({ 'cart.js': 'export const cart = null;\n', 'new.txt': 'New\n' });
+    await project.run('mv', 'README.md', 'read me.md');
+    await project.run('add', 'cart.js');
+    await change({ 'cart.js': 'export const cart = 0;\n', 'other.txt': 'Other\n' });
+    const files = { untracked: 'new.txt other.txt', unstaged: 'cart.js' };
+    await showsFiles({ ...files, staged: 'cart.js read me.md' });
+
+    const remarks = typeWith(undefined, 'Only this one', '');
+    const put = (group: 'staged' | 'unstaged' | 'untracked', path: string) =>
+      page.ask({ type: 'stashFiles', repository, group, paths: [path] });
+    put('untracked', 'new.txt');
+    await eventually(() => assert.equal(remarks.length, 1));
+    await eventually(() => assert.equal(page.state.action, undefined));
+    assert.equal(stashes().length, 2);
+
+    put('untracked', 'new.txt');
+    const before = ['Show the total: first try', 'WIP on feature/search'];
+    await showsStashes('Only this one', ...before);
+    await showsFiles({ ...files, untracked: 'other.txt', staged: 'cart.js read me.md' });
+    // With all its changes, whichever list the user chose it in.
+    put('unstaged', 'cart.js');
+    await showsStashes('WIP on main', 'Only this one', ...before);
+    await showsFiles({ untracked: 'other.txt', staged: 'read me.md' });
+
+    act('popStash', 0);
+    await showsFiles({ untracked: 'other.txt', unstaged: 'cart.js', staged: 'read me.md' });
+    assert.equal(await read('cart.js'), 'export const cart = 0;\n');
+    assert.equal(page.problem, undefined);
+  });
+
   test('bring the changes back, and stay or go', async () => {
     act('applyStash', 0);
     await showsFiles({ unstaged: 'cart.js', untracked: 'docs/été.md' });
@@ -190,6 +223,14 @@ suite('Stashes', () => {
     await showsFiles({ conflicts: 'cart.js', untracked: 'docs/été.md' });
     await eventually(() => assert.equal(notices.length, 1));
     assert.match(notices[0] ?? '', /in conflict.+The stash is still there/);
+    const claude = pretendClaudeCode('2.1.358');
+    page.ask({ type: 'resolveWithClaude', repository });
+    await eventually(() =>
+      assert.match(
+        claude.prompts[0] ?? '',
+        /^Changes from a stash are in conflict.+"main" has\.$/m,
+      ),
+    ).finally(() => claude.dispose());
     assert.equal(page.problem, undefined);
     assert.equal(stashes().length, 2);
   });

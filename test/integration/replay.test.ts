@@ -1,13 +1,14 @@
 import { chmod, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it, type TestContext } from 'vitest';
-import { countLost, readSubject } from '../../src/git/commits.ts';
+import { countLost, readRebase, readSubject } from '../../src/git/commits.ts';
 import {
   findOperation,
   findStop,
   forgetPreparedMessage,
   readPreparedMessage,
   readProgress,
+  readSides,
 } from '../../src/git/operation.ts';
 import { explain } from '../../src/git/problems.ts';
 import { createWriter } from '../../src/git/run.ts';
@@ -70,6 +71,35 @@ describe.concurrent('a series of commits', () => {
         'Raise the price',
         'Start the project',
       ]);
+  });
+
+  it('knows both sides of what it stopped on', async (context) => {
+    const { directory, run, write, stop } = await makeSeries(context);
+    const [main, shop, pick] = await Promise.all([
+      run('rev-parse', 'main'),
+      run('rev-parse', BRANCH),
+      run('rev-parse', `${BRANCH}~1`),
+    ]);
+    const sides = async () => readSides(directory, await findOperation(directory));
+    const none = { branch: undefined, other: undefined };
+    context.expect(await sides()).toEqual(none);
+    await stop('cherryPick', ['cherry-pick', pick]);
+    context.expect(await sides()).toEqual(none);
+    await write(['cherry-pick', '--abort']);
+
+    await run('merge', '--quiet', BRANCH).catch(() => undefined);
+    context.expect(await sides()).toEqual({ branch: undefined, other: shop });
+    await run('merge', '--abort');
+
+    await run('switch', '--quiet', BRANCH);
+    for (const backend of ['--merge', '--apply']) {
+      await stop('rebase', ['rebase', backend, 'main']);
+      context.expect(await sides()).toEqual({ branch: BRANCH, other: main });
+      await write(['rebase', '--abort']);
+    }
+    await run('checkout', '--quiet', '--detach');
+    await stop('rebase', ['rebase', 'main']);
+    context.expect(await sides()).toEqual({ branch: undefined, other: main });
   });
 
   it('is still in progress once the user has committed by themselves', async (context) => {
@@ -204,6 +234,30 @@ describe.concurrent('a refusal', () => {
     context.expect(reason).toBeUndefined();
     context.expect(explain(error).reason).toBe('signature');
   });
+});
+
+it('counts what a rebase would change', async (context) => {
+  const { git, run } = await makeSeries(context);
+  await run('checkout', '--quiet', BRANCH);
+  context
+    .expect(await readRebase(git, 'refs/heads/main'))
+    .toEqual({ replayed: 3, merges: 0, pushed: 0 });
+
+  // `main` already has the first commit, under another hash.
+  await run('update-ref', 'refs/remotes/origin/feature/shop', `${BRANCH}~1`);
+  await run('checkout', '--quiet', 'main');
+  await run('cherry-pick', `${BRANCH}~2`);
+  await run('checkout', '--quiet', BRANCH);
+  await run('checkout', '--quiet', '-b', 'side', `${BRANCH}~2`);
+  await run('commit', '--quiet', '--allow-empty', '--message=Aside');
+  await run('checkout', '--quiet', BRANCH);
+  await run('merge', '--quiet', '--no-edit', 'side');
+  const read = () => readRebase(git, 'refs/heads/main', 'origin/feature/shop');
+  context.expect(await read()).toEqual({ replayed: 3, merges: 1, pushed: 2 });
+  await run('config', 'rebase.rebaseMerges', 'rebase-cousins');
+  context.expect(await read()).toMatchObject({ merges: 0 });
+  await run('update-ref', '-d', 'refs/remotes/origin/feature/shop');
+  context.expect(await read()).toMatchObject({ pushed: 0 });
 });
 
 it('counts the commits that a branch would lose if it moved', async (context) => {

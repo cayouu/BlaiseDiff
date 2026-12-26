@@ -15,6 +15,8 @@ interface GitError {
 const reasons: readonly [RegExp, NonNullable<Problem['reason']>][] = [
   [/NoUser(Name|Email)Configured|Please tell me who you are/, 'identity'],
   [/gpg failed to sign|failed to write commit object/, 'signature'],
+  [/BaseRewritten/, 'baseRewritten'],
+  [/\[rejected\].*\((stale info|remote ref updated since checkout)\)/, 'overtaken'],
   [/\[rejected\].*\((fetch first|non-fast-forward)\)/, 'behind'],
   [/\[rejected\].*\(already exists\)/, 'tagExists'],
   [/\[remote rejected\]/, 'refused'],
@@ -50,6 +52,11 @@ export function explain(error: unknown): Pick<Problem, 'reason' | 'details'> {
 /** Whether a pull stopped because the two branches each have new commits. */
 export function areDivergent(error: unknown): boolean {
   return whatGitSaid(error).includes('Need to specify how to reconcile divergent branches');
+}
+
+/** Whether a push was refused only because of commits of the remote that Git already fetched. */
+export function isBehindKnownCommits(error: unknown): boolean {
+  return /\[rejected\].*\(non-fast-forward\)/.test(whatGitSaid(error));
 }
 
 /** Whether Git stopped because the user has conflicts to resolve. */

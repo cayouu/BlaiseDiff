@@ -1,0 +1,89 @@
+import { copyFile, rm } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { readStashes } from './commits.ts';
+import type { Git } from './run.ts';
+
+interface Files {
+  /** The paths to put aside, relative to the repository, with the old one of a renamed file. */
+  paths: readonly string[];
+  /** Whether some of them are untracked. */
+  hasUntracked: boolean;
+}
+
+/**
+ * Puts some files aside, with what they have staged, and leaves the others as they are. Returns
+ * whether there was something to put aside. `write` runs Git at the root of the repository.
+ *
+ * `git stash push` alone would also take what is staged in the other files, which could not come
+ * back while they still have it, and it does not find a file whose deletion is staged. Git
+ * therefore works on a copy of the index, which has neither.
+ */
+export async function stashPaths(
+  write: Git,
+  root: string,
+  { paths, hasUntracked }: Files,
+  message: string,
+): Promise<boolean> {
+  const stash = [
+    ...['stash', 'push', '--quiet'],
+    ...(hasUntracked ? ['--include-untracked'] : []),
+    ...(message === '' ? [] : [`--message=${message}`]),
+  ];
+  const chosen = new Set(paths);
+  const staged = await readStaged(write);
+  const unwanted = staged.filter(({ path, isDeleted }) => isDeleted || !chosen.has(path));
+  const [previous] = await readStashes(write);
+
+  const [name] = String(await write(['rev-parse', '--git-path', 'index'])).split('\n');
+  const index = resolve(root, name ?? '');
+  const copy = `${index}.blaisediff`;
+  try {
+    await copyFile(index, copy);
+    const variables = { GIT_INDEX_FILE: copy };
+    if (unwanted.length > 0) {
+      await runOn(
+        unwanted.map(({ path }) => path),
+        UNSTAGE,
+        write,
+        variables,
+      );
+    }
+    await runOn(paths, stash, write, variables);
+  } finally {
+    await rm(copy, { force: true });
+  }
+  const [last] = await readStashes(write);
+  if (last?.hash === previous?.hash) return false;
+  // The files are back to the last commit, but Git only knows it in its copy of the index.
+  await runOn(paths, UNSTAGE, write);
+  return true;
+}
+
+/** The paths that have something staged. A renamed file has two: the old one is deleted. */
+async function readStaged(git: Git): Promise<{ path: string; isDeleted: boolean }[]> {
+  const output = await git([
+    'diff-index',
+    '--cached',
+    '--name-status',
+    '--no-renames',
+    '-z',
+    'HEAD',
+  ]);
+  const fields = String(output).split('\0');
+  return fields.flatMap((path, index) =>
+    index % 2 === 0 ? [] : [{ path, isDeleted: fields[index - 1] === 'D' }],
+  );
+}
+
+const UNSTAGE = ['reset', '--quiet'];
+
+/** Runs a command on files: they may be too many for a command line, and have any name. */
+async function runOn(
+  paths: readonly string[],
+  command: readonly string[],
+  write: Git,
+  variables?: Readonly<Record<string, string>>,
+): Promise<void> {
+  const args = ['--literal-pathspecs', ...command, '--pathspec-from-file=-', '--pathspec-file-nul'];
+  await write(args, { input: paths.join('\0'), variables });
+}

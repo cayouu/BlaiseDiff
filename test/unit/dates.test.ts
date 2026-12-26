@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createDates } from '../../webview/dates.ts';
+import { createDates, formatDay, startOfDay } from '../../webview/dates.ts';
 
 beforeEach(() => vi.useFakeTimers({ now: new Date(2026, 11, 14, 9, 30) }));
 afterEach(() => vi.useRealTimers());
@@ -25,4 +25,22 @@ it('knows what yesterday was on the first day of the year', () => {
 
 it('writes the day and the time', () => {
   expect(createDates('fr').full(seconds(2026, 11, 14, 8, 5))).toBe('14 décembre 2026 à 08:05');
+});
+
+it('knows when a day starts and when it ends, where the user is', () => {
+  const start = seconds(2026, 2, 29, 0, 0);
+  expect(startOfDay('2026-03-29')).toBe(start);
+  expect(formatDay(start)).toBe('2026-03-29');
+  // In many places, this day has 23 hours.
+  const end = seconds(2026, 2, 30, 0, 0);
+  expect(startOfDay('2026-03-29', 1)).toBe(end);
+  expect(formatDay(end, true)).toBe('2026-03-29');
+  expect(startOfDay('2026-12-31', 1)).toBe(seconds(2027, 0, 1, 0, 0));
+});
+
+it('has no day before the user has typed all of it', () => {
+  for (const day of ['', '0002-12-01', '0202-12-01', '1969-12-31']) {
+    expect(startOfDay(day)).toBeUndefined();
+  }
+  expect(formatDay(undefined)).toBe('');
 });

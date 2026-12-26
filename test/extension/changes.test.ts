@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, rm } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { answerWith, eventually, letUserAnswer, openProject, Page, type Project } from './tools.ts';
@@ -47,8 +47,8 @@ suite('Uncommitted changes', () => {
     await project.refresh();
   }
 
-  function commit(text: string, { all = true, amend = false } = {}): void {
-    page.ask({ type: 'commit', repository, draft: { text, amend }, all });
+  function commit(text: string, { all = true, amend = false, push = false } = {}): void {
+    page.ask({ type: 'commit', repository, draft: { text, amend }, all, push });
   }
 
   test('go from the files to the remote without leaving the tab', async () => {
@@ -150,6 +150,42 @@ suite('Uncommitted changes', () => {
     inputBox.value = 'From the view';
     await change({ 'new.txt': 'New\n' });
     await eventually(() => assert.equal(page.draft.text, 'From the view'));
+  });
+
+  test('can be pushed right after the commit, and never without it', async () => {
+    const onRemote = (branch: string) =>
+      project.run('--git-dir', project.remote, 'log', '-1', '--format=%s', branch);
+    const isPushedTo = (upstream: string) =>
+      eventually(() => {
+        assert.equal(page.state.action, undefined);
+        assert.equal(page.problem, undefined);
+        assert.deepEqual(page.shown?.upstream, { name: upstream, ahead: 0, behind: 0 });
+      });
+    await change({ 'price.js': 'export const price = 13;\n' });
+    await showsFiles({ unstaged: 'price.js' });
+    commit('Raise the price', { push: true });
+    await showsFiles({});
+    await isPushedTo('origin/main');
+    assert.equal(await onRemote('main'), 'Raise the price');
+
+    await project.run('switch', '--quiet', '--create', 'feature/new');
+    await change({ 'price.js': 'export const price = 14;\n' });
+    await showsHead('feature/new');
+    await showsFiles({ unstaged: 'price.js' });
+    // Git refuses the commit: nothing must go to the remote.
+    const hook = join(project.directory, '.git', 'hooks', 'pre-commit');
+    await writeFile(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    commit('Raise it again', { push: true });
+    await eventually(() => {
+      assert.equal(page.state.action, undefined);
+      assert.equal(page.problem?.action, 'commit');
+    });
+    assert.equal(page.shown?.upstream, undefined);
+
+    await rm(hook);
+    commit('Raise it again', { push: true });
+    await isPushedTo('origin/feature/new');
+    assert.equal(await onRemote('feature/new'), 'Raise it again');
   });
 
   test('can start a repository', async () => {

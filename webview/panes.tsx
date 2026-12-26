@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Translate } from '../src/core/i18n.ts';
+import { clean, everything } from '../src/core/search.ts';
 import {
   WORKING_TREE,
   type Branch,
@@ -28,10 +29,10 @@ interface PanesProps {
   state: State;
   place: Place;
   onMove: (changed: Partial<Place>) => void;
-  /** What the user typed in the search field since the extension last looked for commits. */
-  typed: string | undefined;
-  /** When the field must show another text. Without it, what the list has the commits of. */
-  onType: (text: string | undefined) => void;
+  /** What the user changed in their search, and that the list does not have the commits of. */
+  asked: Partial<Search> | undefined;
+  /** When it changes. Without it, the fields show what the list has the commits of. */
+  onAsk: (changed: Partial<Search> | undefined) => void;
   /** Whether an action is running. */
   isBusy: boolean;
   post: (message: WebviewMessage) => void;
@@ -43,7 +44,7 @@ interface PanesProps {
 
 /** The commits of a repository and, beside them, what the selected row is about. */
 export function Panes(props: PanesProps) {
-  const { repository, state, place, onMove: move, typed, onType, isBusy, post } = props;
+  const { repository, state, place, onMove: move, asked, onAsk, isBusy, post } = props;
   const { children, t, dates } = props;
   const { id, groups } = repository;
   /** Whether the user followed a link to the selected commit. */
@@ -55,37 +56,29 @@ export function Panes(props: PanesProps) {
 
   const { selected, comparison } = place;
   const { commits, graph, isComplete = false, search } = about(id, state.history) ?? {};
-  const text = typed ?? search?.text ?? '';
+  const wanted: Search = { ...everything, ...search, ...asked };
   /** Asks for the commits that the user looks for, once these parts of it have changed. */
   const look = (changed: Partial<Search>) =>
-    post({
-      type: 'search',
-      repository: id,
-      text,
-      author: search?.author,
-      path: search?.path,
-      lines: search?.lines,
-      ...changed,
-    });
+    post({ ...wanted, ...changed, type: 'search', repository: id });
   /** Asks for the commits that changed a file, and for all of them. */
-  const follow = (path: string) => look({ text: '', author: undefined, path, lines: undefined });
+  const follow = (path: string) => look({ ...everything, path });
   /** Follows the link to a commit, which may not be loaded. */
   const goTo = (commit: string) => {
     seek(true);
     move({ selected: commit });
   };
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const write = (next: string, isDone: boolean) => {
+  const write = (changed: Partial<Search>, isDone: boolean) => {
     clearTimeout(pause.current);
-    onType(next);
-    if (isDone) look({ text: next });
-    else pause.current = setTimeout(() => look({ text: next }), PAUSE);
+    onAsk({ ...asked, ...changed });
+    if (isDone) look(changed);
+    else pause.current = setTimeout(() => look(changed), PAUSE);
   };
   useEffect(() => () => clearTimeout(pause.current), []);
   useEffect(() => {
-    // The field follows the list again, as when the extension itself looks for something else.
-    if (typed === (search?.text ?? '')) onType(undefined);
-  }, [typed, search, onType]);
+    // The fields follow the list again, as when the extension itself looks for something else.
+    if (asked && isAnswer(search, wanted)) onAsk(undefined);
+  }, [asked, search, onAsk]);
   const revealed = about(id, state.revealed)?.commit;
   useEffect(() => {
     // The list reads its commits until it has the one that the user asked for elsewhere.
@@ -147,11 +140,10 @@ export function Panes(props: PanesProps) {
     >
       <div class="history">
         <SearchBar
-          text={text}
+          wanted={wanted}
           found={search}
           isBusy={about(id, state.reading) !== undefined}
-          onType={write}
-          onChange={look}
+          onChange={write}
           onLeave={focusList}
           field={field}
           t={t}
@@ -283,6 +275,15 @@ export function Panes(props: PanesProps) {
       )}
     </>
   );
+}
+
+/** Whether the list has the commits that the user looks for. */
+function isAnswer(found: Search = everything, wanted: Search): boolean {
+  // Spaces change nothing to what comes, but the user may be typing after them.
+  const isTyped = (['text', 'content'] as const).every(
+    (field) => (wanted[field] ?? '') === (found[field] ?? ''),
+  );
+  return isTyped && JSON.stringify(clean(wanted)) === JSON.stringify(clean(found));
 }
 
 /** Gives the focus to the files that the pane beside the list shows, or else to what comes first. */

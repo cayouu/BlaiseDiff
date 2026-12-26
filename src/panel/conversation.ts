@@ -5,13 +5,17 @@ import type { Difference, Version } from '../core/comparison.ts';
 import type { Translate } from '../core/i18n.ts';
 import type { ActionQueue } from '../git/actionQueue.ts';
 import * as actions from '../git/actions.ts';
-import { groupChanges, idOf, pathIn } from '../git/changes.ts';
+import { describeHead, groupChanges, idOf, pathIn } from '../git/changes.ts';
+import { resolveWithClaude } from '../git/claudeCode.ts';
 import { compare, compareStash, findFork, readDetails } from '../git/commits.ts';
 import type { CommittedFiles } from '../git/committedFiles.ts';
 import type { Drafts } from '../git/drafts.ts';
 import type { GitChange, GitRepository } from '../git/gitExtension.ts';
+import { offerPullRequest, openCommit } from '../git/github.ts';
 import { History, type Page } from '../git/history.ts';
 import { explain } from '../git/problems.ts';
+import { publish, push } from '../git/push.ts';
+import { rebase } from '../git/rebase.ts';
 import * as refs from '../git/refs.ts';
 import * as replay from '../git/replay.ts';
 import type { GitRepositories } from '../git/repositories.ts';
@@ -207,11 +211,16 @@ export class Conversation implements vscode.Disposable {
         await queue.add(id, 'discard', () => actions.discard(repository, changes, t));
         break;
       }
-      case 'commit':
-        await queue.add(id, 'commit', () =>
+      case 'commit': {
+        const isDone = await queue.add(id, 'commit', () =>
           actions.commit(repository, message.draft, message.all, t),
         );
+        if (isDone !== true || !message.push) break;
+        await (describeHead(repository).upstream
+          ? this.#push(repository)
+          : this.#publish(repository));
         break;
+      }
       case 'stash': {
         const { message: text, includeUntracked } = message;
         const git = repositories.gitIn(repository);
@@ -220,6 +229,13 @@ export class Conversation implements vscode.Disposable {
         );
         // The message that the user was writing is now the one of the stash.
         this.#sendDraft();
+        break;
+      }
+      case 'stashFiles': {
+        const { group } = message;
+        const changes = findChanges(repository, group, message.paths);
+        const { write } = this.#toolsFor(repository);
+        await queue.add(id, 'stash', () => actions.stashFiles(repository, write, changes, t));
         break;
       }
       case 'applyStash':
@@ -237,10 +253,10 @@ export class Conversation implements vscode.Disposable {
         await queue.add(id, 'pull', () => actions.pull(repository, t));
         break;
       case 'push':
-        await queue.add(id, 'push', () => actions.push(repository));
+        await this.#push(repository);
         break;
       case 'publish':
-        await queue.add(id, 'publish', () => actions.publish(repository, t));
+        await this.#publish(repository);
         break;
       case 'more':
         if (this.#history?.id !== id) break;
@@ -312,6 +328,18 @@ export class Conversation implements vscode.Disposable {
         await queue.add(id, 'revert', () => replay.revertCommit(repository, tools, message.commit));
         break;
       }
+      case 'rebase': {
+        const tools = this.#toolsFor(repository);
+        const wantsClaude = await queue.add(id, 'rebase', () =>
+          rebase(repository, tools, message.onto),
+        );
+        // Not before the end of the action: Claude Code may take its time to open.
+        if (wantsClaude) await resolveWithClaude(repository, tools.git, t);
+        break;
+      }
+      case 'resolveWithClaude':
+        await resolveWithClaude(repository, repositories.gitIn(repository), t);
+        break;
       case 'reset': {
         const tools = this.#toolsFor(repository);
         await queue.add(id, 'reset', () => reset(repository, tools, message.commit));
@@ -325,6 +353,9 @@ export class Conversation implements vscode.Disposable {
         await queue.add(id, type, () => replay[type](repository, tools));
         break;
       }
+      case 'openOnGitHub':
+        await openCommit(repository, repositories.gitIn(repository), message.commit, t);
+        break;
       case 'copy':
         await this.#copy(message.commit, message.commit.slice(0, 7));
         break;
@@ -379,6 +410,19 @@ export class Conversation implements vscode.Disposable {
         break;
       }
     }
+  }
+
+  async #push(repository: GitRepository): Promise<void> {
+    const { queue, repositories, t } = this.#dependencies;
+    const git = repositories.gitIn(repository);
+    await queue.add(idOf(repository), 'push', () => push(repository, git, t));
+  }
+
+  async #publish(repository: GitRepository): Promise<void> {
+    const { queue, repositories, t } = this.#dependencies;
+    const remote = await queue.add(idOf(repository), 'publish', () => publish(repository, t));
+    if (remote === undefined) return;
+    await offerPullRequest(repository, repositories.gitIn(repository), remote, t);
   }
 
   /** What writes with Git itself, instead of the Git extension. */

@@ -5,6 +5,8 @@ interface Options {
   /** What Git reads on its standard input. */
   input?: string | undefined;
   signal?: AbortSignal | undefined;
+  /** Environment variables, for this command alone. */
+  variables?: Readonly<Record<string, string>> | undefined;
 }
 
 /** Runs Git in a repository, and returns what it writes. */
@@ -19,13 +21,13 @@ export function createGit(
   directory: string,
   variables: Readonly<Record<string, string>> = {},
 ): Git {
-  return async (args, { input = '', ...options } = {}) => {
+  return async (args, { input = '', variables: others, ...options } = {}) => {
     const running = promisify(execFile)(path, args, {
       ...options,
       cwd: directory,
       encoding: 'buffer',
       // The user would not see the questions of Git: it fails instead.
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...variables },
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...variables, ...others },
       maxBuffer: Infinity,
       windowsHide: true,
     });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hashOf, simulate } from '../../bench/page/commits.ts';
 import { scenarios, shop } from '../../bench/page/scenarios.ts';
+import { everything } from '../../src/core/search.ts';
 import { parseHostMessage, parseWebviewMessage } from '../../src/protocol.ts';
 
 const after = hashOf(1);
@@ -20,8 +21,9 @@ describe('parseWebviewMessage', () => {
     { type: 'unstage', repository: 'shop', paths: [] },
     { type: 'discard', repository: 'shop', group: 'untracked', paths: ['a.txt'] },
     { type: 'draft', repository: 'shop', draft },
-    { type: 'commit', repository: 'shop', draft, all: true },
+    { type: 'commit', repository: 'shop', draft, all: true, push: false },
     { type: 'stash', repository: 'shop', message: '', includeUntracked: true },
+    { type: 'stashFiles', repository: 'shop', group: 'staged', paths: ['a.txt'] },
     { type: 'applyStash', repository: 'shop', stash: after },
     { type: 'popStash', repository: 'shop', stash: after },
     { type: 'dropStash', repository: 'shop', stash: after },
@@ -30,6 +32,7 @@ describe('parseWebviewMessage', () => {
     { type: 'filter', repository: 'shop', branch: 'refs/heads/main' },
     { type: 'filter', repository: 'shop' },
     { type: 'search', repository: 'shop', text: 'total' },
+    { type: 'search', repository: 'shop', text: '', content: 'tax', since: 1, until: 86_400 },
     {
       type: 'search',
       repository: 'shop',
@@ -52,8 +55,11 @@ describe('parseWebviewMessage', () => {
     { type: 'deleteTag', repository: 'shop', ref: 'refs/tags/v1.0' },
     { type: 'merge', repository: 'shop', ref: 'refs/heads/feature/export' },
     { type: 'abort', repository: 'shop' },
+    { type: 'resolveWithClaude', repository: 'shop' },
+    { type: 'openOnGitHub', repository: 'shop', commit: after },
     { type: 'cherryPick', repository: 'shop', commit: after, other: undefined },
     { type: 'reset', repository: 'shop', commit: after },
+    { type: 'rebase', repository: 'shop', onto: 'refs/remotes/origin/main' },
     { type: 'copyName', repository: 'shop', ref: 'refs/tags/v1.0' },
     { type: 'copy', repository: 'shop', commit: after },
     { type: 'inspect', repository: 'shop', commit: after },
@@ -89,7 +95,7 @@ describe('parseWebviewMessage', () => {
     { type: 'unstage', repository: 'shop', paths: 'a.txt' },
     { type: 'unstage', repository: 'shop', paths: ['a.txt', 2] },
     { type: 'draft', repository: 'shop', draft: { text: 'Fix the total' } },
-    { type: 'commit', repository: 'shop', draft, all: 'yes' },
+    { type: 'commit', repository: 'shop', draft, all: 'yes', push: false },
     { type: 'stash', repository: 'shop', message: 'Try' },
     { type: 'stash', repository: 'shop', includeUntracked: false },
     // Only a hash: without one, the Git extension would act on another stash, or on all of them.
@@ -157,10 +163,9 @@ describe('parseHostMessage', () => {
       ...answer({
         type: 'search',
         repository: 'shop',
+        ...everything,
         text: 'total',
-        author: undefined,
         path: 'src',
-        lines: undefined,
       }),
     ];
     expect(answers.map(({ type }) => type)).toEqual([

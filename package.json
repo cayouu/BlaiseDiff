@@ -2,7 +2,7 @@
   "name": "blaisediff",
   "displayName": "BlaiseDiff",
   "description": "%extension.description%",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "publisher": "blaise-aftiss",
   "license": "MIT",
@@ -185,6 +185,14 @@
             "description": "%walkthrough.compare.description%",
             "media": {
               "markdown": "media/walkthrough/compare.md"
+            }
+          },
+          {
+            "id": "branches",
+            "title": "%walkthrough.branches.title%",
+            "description": "%walkthrough.branches.description%",
+            "media": {
+              "markdown": "media/walkthrough/branches.md"
             }
           },
           {

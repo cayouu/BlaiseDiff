@@ -12,7 +12,7 @@ export class ActionQueue implements vscode.Disposable {
   readonly onDidFail = this.#failed.event;
 
   readonly #log: vscode.LogOutputChannel;
-  #last = Promise.resolve();
+  #last: Promise<unknown> = Promise.resolve();
   #action: Action | undefined;
   #problem: Problem | undefined;
 
@@ -30,10 +30,15 @@ export class ActionQueue implements vscode.Disposable {
     return this.#problem;
   }
 
-  /** Never rejects: a failure becomes the current problem. */
-  add(repository: string, action: Action, work: () => Promise<void>): Promise<void> {
-    this.#last = this.#last.then(() => this.#do(repository, action, work));
-    return this.#last;
+  /** Never rejects: a failure becomes the current problem, and gives no result. */
+  add<Result>(
+    repository: string,
+    action: Action,
+    work: () => Promise<Result>,
+  ): Promise<Result | undefined> {
+    const done = this.#last.then(() => this.#do(repository, action, work));
+    this.#last = done;
+    return done;
   }
 
   closeProblem(): void {
@@ -46,12 +51,17 @@ export class ActionQueue implements vscode.Disposable {
     this.#failed.dispose();
   }
 
-  async #do(repository: string, action: Action, work: () => Promise<void>): Promise<void> {
+  async #do<Result>(
+    repository: string,
+    action: Action,
+    work: () => Promise<Result>,
+  ): Promise<Result | undefined> {
+    let result: Result | undefined;
     this.#action = action;
     this.#problem = undefined;
     this.#changed.fire();
     try {
-      await work();
+      result = await work();
     } catch (error) {
       this.#log.error(`${action}:`, error);
       this.#problem = { repository, action, ...explain(error) };
@@ -59,5 +69,6 @@ export class ActionQueue implements vscode.Disposable {
     }
     this.#action = undefined;
     this.#changed.fire();
+    return result;
   }
 }

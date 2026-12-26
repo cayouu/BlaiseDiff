@@ -4,8 +4,10 @@ import * as vscode from 'vscode';
 import { parseRefs, REF_FORMAT, type Ref } from '../core/history.ts';
 import type { Translate } from '../core/i18n.ts';
 import type { Draft, Stash } from '../protocol.ts';
+import { pathIn } from './changes.ts';
 import { readStashes } from './commits.ts';
 import { GitStatus, type GitChange, type GitRepository } from './gitExtension.ts';
+import { stashPaths } from './partialStash.ts';
 import { areDivergent, explain, hasConflicts } from './problems.ts';
 import type { Git } from './run.ts';
 
@@ -42,14 +44,15 @@ export async function discard(
   if (isHarmless || (await confirmLoss(changes, t))) await repository.clean(pathsOf(changes));
 }
 
+/** Returns whether there is a new commit: the user can give up. */
 export async function commit(
   repository: GitRepository,
   { text, amend }: Draft,
   all: boolean,
   t: Translate,
-): Promise<void> {
-  if (!(await acceptBranch(repository, t))) return;
-  if (!(await saveFiles(repository, 'commit', all, t))) return;
+): Promise<boolean> {
+  if (!(await acceptBranch(repository, t))) return false;
+  if (!(await saveFiles(repository, 'commit', all, t))) return false;
 
   const settings = settingsOf(repository);
   // The tab does not show the untracked files that the user hides.
@@ -60,6 +63,7 @@ export async function commit(
     signoff: settings.get('alwaysSignOff', false),
     signCommit: settings.get<boolean>('enableCommitSigning') === true || undefined,
   });
+  return true;
 }
 
 /**
@@ -84,6 +88,35 @@ export async function stash(
   }
   const { inputBox } = repository;
   if (inputBox.value === message) inputBox.value = '';
+}
+
+/** Puts only some files aside, with all their changes, once the user has typed a message or not. */
+export async function stashFiles(
+  repository: GitRepository,
+  write: Git,
+  changes: Changes,
+  t: Translate,
+): Promise<void> {
+  if (changes.length === 0) return;
+  const message = await vscode.window.showInputBox({
+    prompt: t('stashFiles.prompt', { count: changes.length }),
+    placeHolder: t('stashFiles.placeholder'),
+  });
+  if (message === undefined) return;
+  const chosen = new Set(changes.map(({ uri }) => pathIn(repository, uri)));
+  if (!(await saveFiles(repository, 'stash', true, t, chosen))) return;
+
+  // Without its old path, a renamed file would still be deleted under this name.
+  const oldPaths = repository.state.indexChanges
+    .filter(({ status, uri }) => {
+      return status === GitStatus.INDEX_RENAMED && chosen.has(pathIn(repository, uri));
+    })
+    .map(({ originalUri }) => pathIn(repository, originalUri));
+  const hasUntracked = changes.some(({ status }) => status === GitStatus.UNTRACKED);
+  const files = { paths: [...chosen, ...oldPaths], hasUntracked };
+  if (!(await stashPaths(write, repository.rootUri.fsPath, files, message.trim()))) {
+    void vscode.window.showInformationMessage(t('stash.nothing'));
+  }
 }
 
 /** Brings back the changes of a stash, and keeps it. */
@@ -151,26 +184,6 @@ export async function pull(repository: GitRepository, t: Translate): Promise<voi
     if (!areDivergent(error)) throw error;
     if (await chooseReconciliation(repository, t)) await pull(repository, t);
   }
-}
-
-export async function push(repository: GitRepository): Promise<void> {
-  const { HEAD } = repository.state;
-  if (HEAD?.name === undefined || HEAD.upstream === undefined) return;
-  await repository.push(HEAD.upstream.remote, `${HEAD.name}:${HEAD.upstream.name}`);
-}
-
-/** Creates on a remote the branch that the current one will follow. */
-export async function publish(repository: GitRepository, t: Translate): Promise<void> {
-  const { HEAD, remotes } = repository.state;
-  if (HEAD?.name === undefined) return;
-  if (remotes.length === 0) {
-    // VS Code can create the remote repository, on GitHub for instance.
-    await vscode.commands.executeCommand('git.publish', repository);
-    return;
-  }
-
-  const remote = await chooseRemote(repository, t('publish.question', { branch: HEAD.name }));
-  if (remote !== undefined) await repository.push(remote, HEAD.name, true);
 }
 
 /** The only remote, or the one that the user chooses. Missing when they give up. */
@@ -456,6 +469,7 @@ async function saveFiles(
   target: 'commit' | 'stash',
   all: boolean,
   t: Translate,
+  chosen?: ReadonlySet<string>,
 ): Promise<boolean> {
   const [name, texts] =
     target === 'commit'
@@ -468,7 +482,8 @@ async function saveFiles(
 
   const unsaved = vscode.workspace.textDocuments
     .filter(({ isDirty, uri }) => isDirty && keyOf(uri).startsWith(root))
-    .filter((document) => (all && setting === 'always') || isStaged(document));
+    .filter((document) => (all && setting === 'always') || isStaged(document))
+    .filter(({ uri }) => chosen?.has(pathIn(repository, uri)) ?? true);
   const [first] = unsaved;
   if (!first || setting === 'never') return true;
 

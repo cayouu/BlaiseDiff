@@ -104,7 +104,21 @@ function describeCommit(props: CommitMenuProps, labels: readonly Label[]): MenuS
       ],
     },
     { items: describeChanges(props) },
-    { items: [...describeComparisons(props), describeCopy(props)] },
+    {
+      items: [
+        ...describeComparisons(props),
+        describeCopy(props),
+        ...(repository.isOnGitHub
+          ? [
+              {
+                name: t('github.open'),
+                icon: 'github',
+                onPress: () => post({ type: 'openOnGitHub', repository: id, commit }),
+              },
+            ]
+          : []),
+      ],
+    },
   ];
 }
 
@@ -155,12 +169,32 @@ function describeChanges(props: CommitMenuProps): MenuItem[] {
       },
       commit,
     ),
+    {
+      ...describeRebase(props, commit),
+      name: t('rebase.ontoCommit', { name: into }),
+    },
     describe({
       name: t('reset.name', { name: into }),
       icon: 'debug-restart',
       onPress: () => post({ type: 'reset', repository: id, commit }),
     }),
   ];
+}
+
+/** What moves the commits of the current branch onto this commit or this branch. */
+function describeRebase(
+  { repository, isBusy, post, t }: CommitMenuProps,
+  onto: string,
+): Omit<MenuItem, 'name'> {
+  const { id, branch, commit } = repository;
+  const isThere = onto === commit ? 'checkout.current' : undefined;
+  const reason = findObstacle(repository) ?? (branch === undefined ? 'rebase.detached' : isThere);
+  return {
+    icon: 'git-branch-changes',
+    disabled: isBusy || reason !== undefined,
+    reason: reason && t(reason),
+    onPress: () => post({ type: 'rebase', repository: id, onto }),
+  };
 }
 
 /** Why Git cannot start anything else for now. */
@@ -244,6 +278,10 @@ function describeRef({ kind, name }: RefLabel, props: CommitMenuProps): MenuSect
       disabled: isBusy || commit === '' || obstacle !== undefined,
       reason: obstacle && t(obstacle),
       onPress: () => post({ type: 'merge', repository: id, ref }),
+    });
+    items.push({
+      ...describeRebase(props, ref),
+      name: t('rebase.name', { name: nameHead(repository), onto: name }),
     });
     const current = branch === undefined ? commit : `refs/heads/${branch}`;
     items.push({

@@ -37,15 +37,13 @@ export function ProblemBanner({ problem, post, t }: BannerProps & { problem: Pro
 
 interface OperationBannerProps extends BannerProps {
   repository: Repository;
-  operation: NonNullable<Repository['operation']>;
   /** Whether an action is running. */
   isBusy: boolean;
 }
 
-/** What Git started and that the user has to finish. */
-export function OperationBanner(props: OperationBannerProps) {
-  const { repository, operation, isBusy, post, t } = props;
-  const { id, groups, progress } = repository;
+/** What Git started and that the user has to finish, or the conflicts that a stash left. */
+export function OperationBanner({ repository, isBusy, post, t }: OperationBannerProps) {
+  const { id, groups, operation, progress } = repository;
   const banner = useRef<HTMLDivElement>(null);
   useFocusReturn(banner);
 
@@ -56,7 +54,7 @@ export function OperationBanner(props: OperationBannerProps) {
     <div class="banner warning" ref={banner}>
       <Icon name="warning" />
       <div class="text" role="status">
-        {t(`operation.${operation}`)}
+        {t(`operation.${operation ?? 'stash'}`)}
         {progress?.commit && (
           <div>
             <code>{progress.commit.hash.slice(0, 7)}</code> <bdi>{progress.commit.subject}</bdi>
@@ -67,8 +65,18 @@ export function OperationBanner(props: OperationBannerProps) {
         )}
       </div>
       <div class="buttons">
+        {isUnresolved && (
+          <Button
+            class="secondary"
+            title={t('claude.title')}
+            disabled={isBusy}
+            onPress={() => post({ type: 'resolveWithClaude', repository: id })}
+          >
+            <Icon name="sparkle" /> {t('claude.name')}
+          </Button>
+        )}
         {/* The commit of the user ends a merge. */}
-        {operation !== 'merge' && (
+        {operation !== undefined && operation !== 'merge' && (
           <Button
             class="primary"
             disabled={isBusy || isUnresolved}
@@ -87,13 +95,15 @@ export function OperationBanner(props: OperationBannerProps) {
             {t('skip.name')}
           </Button>
         )}
-        <Button
-          class="secondary"
-          disabled={isBusy}
-          onPress={() => post({ type: 'abort', repository: id })}
-        >
-          {t('abort.name')}
-        </Button>
+        {operation !== undefined && (
+          <Button
+            class="secondary"
+            disabled={isBusy}
+            onPress={() => post({ type: 'abort', repository: id })}
+          >
+            {t('abort.name')}
+          </Button>
+        )}
       </div>
     </div>
   );

@@ -30,3 +30,23 @@ export function createDates(locale: Locale): Dates {
 }
 
 const isSameDay = (one: Date, other: Date) => one.toDateString() === other.toDateString();
+
+/**
+ * When a day such as `2026-12-31` starts where the user is, in seconds since 1970, or the one that
+ * comes `shift` days later. Missing for what is not a day, or for one before 1970.
+ */
+export function startOfDay(day: string, shift = 0): number | undefined {
+  const [year = 0, month = 0, date = 0] = day.split('-').map(Number);
+  if (!(year >= 1970)) return undefined;
+  // Not `shift` times 24 hours: some days are shorter than others.
+  return Math.max(0, new Date(year, month - 1, date + shift).getTime() / 1000);
+}
+
+/** The day that starts at this time or, for the last one, that ends then. */
+export function formatDay(time: number | undefined, isLast = false): string {
+  if (time === undefined) return '';
+  const date = new Date((isLast ? time - 1 : time) * 1000);
+  const pad = (value: number, length: number) => String(value).padStart(length, '0');
+  const [year, month, day] = [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+  return `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}`;
+}

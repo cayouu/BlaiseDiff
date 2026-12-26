@@ -42,7 +42,7 @@ suite('Commits', () => {
     await project.refresh();
     await eventually(() => assert.deepEqual(page.files, { untracked: 'new.txt' }));
     const draft = { text: 'Add a file', amend: false };
-    page.ask({ type: 'commit', repository, draft, all: true });
+    page.ask({ type: 'commit', repository, draft, all: true, push: false });
     await shows('Add a file', 'main');
     await shows('Fix the total', 'origin/main');
 

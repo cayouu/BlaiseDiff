@@ -39,6 +39,12 @@
   "search.name": "Search the commits",
   "search.placeholder": "Search: message, author or hash",
   "search.title": "Show only the commits that have these words in their message or in the name of their author, or whose hash starts with them (Ctrl+F)",
+  "search.more": "Search by date or in the changes",
+  "search.less": "Do not search by date nor in the changes",
+  "search.since": "From",
+  "search.until": "To",
+  "search.content": "Text added or removed",
+  "search.contentTitle": "Show only the commits that added this text to a file or removed it from one, with the same case. It can take a while in a large repository.",
   "search.loading": "Looking for the commits…",
   "search.none": "No commit matches.",
   "search.author": "Only the commits of {author}",
@@ -77,6 +83,10 @@
 
   "copy.title": "Copy the hash",
   "copy.done": "Copied {name}",
+  "github.open": "Open on GitHub",
+  "github.missing": "No branch of GitHub has {commit}, as far as your last fetch knows: push it, then try again.",
+  "github.published": "“{branch}” is on GitHub.",
+  "github.pullRequest": "Create a pull request",
   "checkout.name": "Checkout",
   "checkout.title": "Move to the branch that is on this commit, or else to the commit itself",
   "checkout.current": "You are already on this commit",
@@ -131,6 +141,43 @@
   },
   "revert.name": "Revert with a new commit",
   "revert.nothing": "There is nothing to revert: the branch no longer has what this commit changed.",
+  "rebase.name": "Rebase {name} onto {onto}…",
+  "rebase.ontoCommit": "Rebase {name} onto this commit…",
+  "rebase.detached": "You are not on a branch",
+  "rebase.nothing": "“{name}” already has all the commits of “{onto}”: there is nothing to rebase.",
+  "rebase.question": "Rebase “{name}” onto “{onto}”?",
+  "rebase.replayed": {
+    "one": "{count} commit will be applied again on “{onto}”, with a new hash.",
+    "other": "{count} commits will be applied again on “{onto}”, with new hashes."
+  },
+  "rebase.forward": "The branch has no commit of its own: it will go to where “{onto}” is.",
+  "rebase.merges": {
+    "one": "{count} merge commit will go away: only the other commits stay.",
+    "other": "{count} merge commits will go away: only the other commits stay."
+  },
+  "rebase.pushed": {
+    "one": "{count} commit of the branch is already on “{upstream}”: the next push will have to be forced, and whoever works on this branch will have to take it again.",
+    "other": "{count} commits of the branch are already on “{upstream}”: the next push will have to be forced, and whoever works on this branch will have to take it again."
+  },
+  "rebase.pushedBase": {
+    "one": "{count} commit of the branch is already on “{upstream}”, which the others are merged into: BlaiseDiff will not push the branch any more, because it never forces a push there.",
+    "other": "{count} commits of the branch are already on “{upstream}”, which the others are merged into: BlaiseDiff will not push the branch any more, because it never forces a push there."
+  },
+  "rebase.aside": {
+    "one": "{count} file has changes that are not committed: Git will put them aside, then bring them back at the end.",
+    "other": "{count} files have changes that are not committed: Git will put them aside, then bring them back at the end."
+  },
+  "rebase.confirm": "Rebase",
+  "rebase.confirmAside": "Put aside and rebase",
+  "rebase.withClaude": "Rebase with Claude Code",
+  "rebase.asideWithClaude": "Put aside and rebase with Claude Code",
+  "rebase.claude": "With Claude Code: if the rebase stops on conflicts, Claude Code opens with a message ready to send. Nothing goes before you send it.",
+  "force.question": "Force the push of “{branch}” to “{upstream}”?",
+  "force.detail": {
+    "one": "You rebased or amended “{branch}” since its last push. {count} commit of “{upstream}” will be replaced with yours, and whoever works on this branch will have to take it again.\n\nGit will refuse if someone has pushed in the meantime.",
+    "other": "You rebased or amended “{branch}” since its last push. {count} commits of “{upstream}” will be replaced with yours, and whoever works on this branch will have to take it again.\n\nGit will refuse if someone has pushed in the meantime."
+  },
+  "force.confirm": "Force the push",
   "reset.name": "Reset {name} to this commit…",
   "reset.question": "“{name}” will go to {commit}. What do you want to do with the files?",
   "reset.soft": "Keep everything, staged (soft)",
@@ -149,6 +196,24 @@
   "reset.confirm": "Reset",
   "resume.name": "Continue",
   "resume.conflicts": "Resolve the conflicts and stage the files first",
+  "claude.name": "Resolve with Claude Code",
+  "claude.title": "Opens Claude Code with a message about these conflicts, which you read before you send it",
+  "claude.missing": "Claude Code is not installed, or it is disabled. This extension of Anthropic can resolve conflicts, with your own account.",
+  "claude.outdated": "This version of Claude Code cannot receive a message from BlaiseDiff: update it, then try again.",
+  "claude.show": "Show Claude Code",
+  "claude.merge": "The merge of {other} into {branch} stopped on conflicts.",
+  "claude.rebase": "The rebase of {branch} onto {other} stopped on conflicts, at the commit {commit}.",
+  "claude.cherryPick": "The cherry-pick of the commit {commit} onto {branch} stopped on conflicts.",
+  "claude.revert": "The revert of the commit {commit} on {branch} stopped on conflicts.",
+  "claude.stash": "Changes from a stash are in conflict with what {branch} has.",
+  "claude.folder": "The repository is in {folder}.",
+  "claude.files": {
+    "one": "{count} file is in conflict:",
+    "other": "{count} files are in conflict:"
+  },
+  "claude.list": "`git diff --name-only --diff-filter=U` lists them.",
+  "claude.task": "Resolve the conflicts in these files, so that they keep what each side wanted to do. Then explain each choice in a few words. If you cannot tell what a side wanted, ask me before you choose.",
+  "claude.limits": "Do not stage anything, do not commit, and neither continue nor abort what Git started: I will read your changes first, and go on by myself.",
   "skip.name": "Skip this commit",
   "skip.question": "Skip this commit?",
   "skip.detail": "The branch will not have what it changes, and what you did to resolve its conflicts will be lost.",
@@ -253,6 +318,10 @@
   "discard.detail": "You cannot undo this.",
   "discard.confirm": "Discard",
 
+  "action.stash": {
+    "one": "Stash this file only",
+    "other": "Stash these {count} files only"
+  },
   "action.delete": {
     "one": "Delete this file",
     "other": "Delete {count} files"
@@ -284,14 +353,23 @@
   "commit.staged": "Commit staged ({count})",
   "commit.all": "Commit all ({count})",
   "commit.wording": "Change only the message",
+  "commit.more": "Commit, then push",
+  "commit.thenPush": "{commit}, then push",
+  "commit.thenPublish": "{commit}, then publish the branch",
   "commit.conflicts": "Resolve the conflicts and stage the files before you commit.",
   "commit.rebase": "The rebase makes the commits itself: stage the files, then continue it.",
   "commit.detached": "HEAD is detached: a commit made here is on no branch.",
-  "commit.pushed": "This commit is already on {upstream}. To push it again once amended needs a forced push, which BlaiseDiff does not do.",
+  "commit.pushed": "This commit is already on {upstream}. Once it is amended, the next push will have to be forced: BlaiseDiff will ask you first.",
+  "commit.pushedBase": "This commit is already on {upstream}. BlaiseDiff never forces a push on this branch, which the others are merged into.",
 
   "stash.name": "Stash ({count})",
   "stash.title": "Put these changes aside, to bring them back later. The message is optional.",
   "stash.untracked": "Stash the untracked files too",
+  "stashFiles.prompt": {
+    "one": "Put this file aside, with all its changes. What do you want to call the stash?",
+    "other": "Put these {count} files aside, with all their changes. What do you want to call the stash?"
+  },
+  "stashFiles.placeholder": "Message (optional)",
   "stash.nothing": "Git found nothing to put aside.",
   "stash.inConflict": "The changes of the stash are back, but some files are in conflict: resolve them, then stage them. The stash is still there, until you drop it.",
   "stash.conflicts": "Resolve the conflicts first",
@@ -339,6 +417,7 @@
   "operation.merge": "A merge is in progress. Resolve its conflicts, then commit to finish it, or abort it.",
   "operation.rebase": "A rebase is in progress. Resolve its conflicts and stage the files, then continue.",
   "operation.revert": "A revert is in progress. Resolve its conflicts and stage the files, then continue.",
+  "operation.stash": "Some files are in conflict. Resolve them, then stage them.",
   "operation.left": {
     "one": "{count} more commit after this one",
     "other": "{count} more commits after this one"
@@ -362,6 +441,7 @@
   "activity.merge": "Merging…",
   "activity.cherryPick": "Cherry-picking…",
   "activity.revert": "Reverting…",
+  "activity.rebase": "Rebasing…",
   "activity.reset": "Resetting…",
   "activity.resume": "Continuing…",
   "activity.skip": "Skipping the commit…",
@@ -388,6 +468,7 @@
   "failure.merge": "The merge failed.",
   "failure.cherryPick": "The cherry-pick failed.",
   "failure.revert": "The revert failed.",
+  "failure.rebase": "The rebase failed.",
   "failure.reset": "The reset failed.",
   "failure.resume": "The operation in progress could not continue.",
   "failure.skip": "The commit could not be skipped.",
@@ -398,6 +479,8 @@
 
   "problem.authentication": "The remote refused your account. Check that you are signed in and allowed to use this repository.",
   "problem.behind": "The remote branch has commits that you do not have. Pull them, then push again.",
+  "problem.baseRewritten": "You rebased or amended commits that the remote already has, on the branch that the others are merged into. BlaiseDiff never forces a push there.",
+  "problem.overtaken": "Someone has pushed in the meantime: nothing was replaced. Fetch, then look at what they did.",
   "problem.identity": "Git does not know who you are. Set user.name and user.email in Git, then try again.",
   "problem.localChanges": "Git stopped because it would overwrite changes that you have not committed. Commit, stash or discard them, then try again.",
   "problem.locked": "Another Git command is running in this repository. Try again when it is done.",

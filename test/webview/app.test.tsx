@@ -9,6 +9,9 @@ import {
   doubleClick,
   find,
   iconNames,
+  isMenuOpen,
+  menuItem,
+  menuItems,
   messageBox,
   open,
   reasonOf,
@@ -56,7 +59,7 @@ it('gives up a merge from its banner', () => {
 });
 
 describe('an operation in progress', () => {
-  const names = ['Continue', 'Skip this commit', 'Abort'];
+  const names = ['Resolve with Claude Code', 'Continue', 'Skip this commit', 'Abort'];
   const banner = () => find('.banner.warning');
   const buttons = () => textsOf('.banner.warning button');
 
@@ -73,12 +76,21 @@ describe('an operation in progress', () => {
     expect(reasonOf(button('Continue'))).toBe('Resolve the conflicts and stage the files first');
     for (const name of names) void click(button(name));
     expect(takeAsked()).toEqual([
+      { type: 'resolveWithClaude', repository: 'shop' },
       { type: 'skip', repository: 'shop' },
       { type: 'abort', repository: 'shop' },
     ]);
     void receive({ type: 'activity', action: 'skip' });
     for (const name of names) void click(button(name));
     expect(takeAsked()).toEqual([]);
+  });
+
+  it('has nothing to go on with after a stash, only conflicts to resolve', () => {
+    const { receive } = open(scenarios['stash in conflict']);
+    expect(banner().textContent).toContain('Some files are in conflict.');
+    expect(buttons()).toEqual(['Resolve with Claude Code']);
+    void receive(state({}));
+    expect(document.querySelector('.banner')).toBeNull();
   });
 
   it('goes on, then gives the focus back to the commits', () => {
@@ -144,6 +156,24 @@ describe('the files', () => {
     void click(find('[data-path="d"] [data-command="discard"]'));
     expect(takeAsked()).toEqual([{ type: 'discard', ...target, paths: ['d'] }]);
     expect(selected()).toEqual(['a', 'c']);
+  });
+
+  it('are put aside without the others, when Git can do it', () => {
+    const groups = modified('a', 'b', 'c');
+    const { takeAsked, receive } = open([state({ groups })]);
+    void click(file('a'));
+    void click(file('b'), { shiftKey: true });
+    takeAsked();
+    void click(button('Stash these 2 files only'));
+    void click(find('[data-path="c"] [data-command="stash"]'));
+    expect(takeAsked()).toEqual([
+      { type: 'stashFiles', ...target, paths: ['a', 'b'] },
+      { type: 'stashFiles', ...target, paths: ['c'] },
+    ]);
+    for (const changed of [{ operation: 'merge' }, { commit: undefined }] as const) {
+      void receive(state({ groups, ...changed }));
+      expect(document.querySelector('[data-command="stash"]')).toBeNull();
+    }
   });
 
   it('are staged and unstaged all at once', () => {
@@ -247,7 +277,7 @@ describe('the commit', () => {
     void click(button('Commit all (2)'));
     expect(takeAsked()).toEqual([
       { type: 'draft', ...draft('Fix the total') },
-      { type: 'commit', ...draft('Fix the total'), all: true },
+      { type: 'commit', ...draft('Fix the total'), all: true, push: false },
     ]);
 
     void receive({ type: 'draft', ...draft('') });
@@ -261,7 +291,47 @@ describe('the commit', () => {
     void press('Enter');
     expect(takeAsked()).toEqual([]);
     void press('Enter', { ctrlKey: true });
-    expect(takeAsked()).toEqual([{ type: 'commit', ...draft('Round the total'), all: false }]);
+    expect(takeAsked()).toEqual([
+      { type: 'commit', ...draft('Round the total'), all: false, push: false },
+    ]);
+  });
+
+  it('can go to the remote at once', () => {
+    const { takeAsked, receive } = open(scenarios.changes);
+    takeAsked();
+    const more = button('Commit, then push');
+    more.focus();
+    void click(more);
+    expect(menuItems()).toEqual(['Commit staged (3), then push', 'Commit all (7), then push']);
+    expect(document.activeElement).toBe(menuItem('Commit staged (3), then push'));
+    void click(menuItem('Commit all (7), then push'));
+    expect(takeAsked()).toEqual([
+      { type: 'commit', ...draft('Round the total'), all: true, push: true },
+    ]);
+    expect(isMenuOpen()).toBe(false);
+    expect(document.activeElement).toBe(more);
+
+    void click(more);
+    void receive({ type: 'activity', action: 'commit' });
+    void click(menuItem('Commit staged (3), then push'));
+    expect(takeAsked()).toEqual([]);
+
+    void receive({ type: 'activity', action: undefined }, state({ upstream: undefined }));
+    expect(document.querySelector('.split [aria-haspopup]')).not.toBeNull();
+    for (const changed of [
+      { hasRemote: false },
+      { branch: undefined },
+      { operation: 'revert' },
+    ] as const) {
+      void receive(state({ ...changed, groups: modified('a') }));
+      expect(document.querySelector('.split [aria-haspopup]')).toBeNull();
+    }
+  });
+
+  it('publishes a branch that the remote does not have', () => {
+    open([...scenarios.changes, state({ upstream: undefined, groups: modified('a') })]);
+    void click(button('Commit, then push'));
+    expect(menuItems()).toEqual(['Commit all (1), then publish the branch']);
   });
 
   it('can replace the last one', () => {
@@ -269,9 +339,21 @@ describe('the commit', () => {
     takeAsked();
     expect(document.body.textContent).toContain('This commit is already on origin/main.');
     void click(button('Change only the message'));
-    expect(takeAsked()).toMatchObject([{ type: 'commit', draft: { amend: true }, all: false }]);
+    expect(takeAsked()).toMatchObject([
+      { type: 'commit', draft: { amend: true }, all: false, push: false },
+    ]);
     void click(find('[type="checkbox"]'));
     expect(takeAsked()).toMatchObject([{ type: 'draft', draft: { amend: false } }]);
+  });
+
+  it('warns that the next push will have to be forced, except where it never is', () => {
+    const { receive } = open(scenarios['commit to amend']);
+    expect(document.body.textContent).toContain('BlaiseDiff never forces a push on this branch');
+    void receive({
+      ...{ type: 'branches', repository: 'shop', all: [], shown: undefined },
+      base: 'refs/heads/develop',
+    });
+    expect(document.body.textContent).toContain('the next push will have to be forced');
   });
 
   it('ends a merge that starts while the user wants to amend', () => {
@@ -280,7 +362,9 @@ describe('the commit', () => {
     expect(document.querySelector('[type="checkbox"]')).toBeNull();
     messageBox().focus();
     void press('Enter', { ctrlKey: true });
-    expect(takeAsked()).toMatchObject([{ type: 'commit', draft: { amend: false }, all: false }]);
+    expect(takeAsked()).toMatchObject([
+      { type: 'commit', draft: { amend: false }, all: false, push: false },
+    ]);
   });
 
   it('tells a screen reader why it is impossible, on the buttons that would make it', () => {

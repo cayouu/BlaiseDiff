@@ -37,6 +37,23 @@ describe.concurrent('a push', () => {
     context.expect(reasonOf(await push())).toBe('behind');
   });
 
+  it('is not forced over what someone else pushed', async (context) => {
+    const { directory, run } = await makeTeam(context);
+    await run('commit', '--quiet', '--amend', '--message=Mine');
+    const force = (...more: string[]) =>
+      fail(directory, 'push', '--force-with-lease', ...more, 'origin', 'main:main');
+    // Git has not fetched the commit of the other one.
+    const stale = await force();
+    context.expect(stale.stderr).toContain('(stale info)');
+    context.expect(reasonOf(stale)).toBe('overtaken');
+
+    // Git has it, but the user never had it on their branch.
+    await run('fetch', '--quiet');
+    const unseen = await force('--force-if-includes');
+    context.expect(unseen.stderr).toContain('(remote ref updated since checkout)');
+    context.expect(reasonOf(unseen)).toBe('overtaken');
+  });
+
   it('is refused by a rule of the remote', async (context) => {
     const { directory, remote } = await makeTeam(context);
     const hook = '#!/bin/sh\necho "This branch is protected."\nexit 1\n';

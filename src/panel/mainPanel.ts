@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import type { Locale } from '../core/i18n.ts';
+import { everything } from '../core/search.ts';
 import { pathIn } from '../git/changes.ts';
 import type { GitRepository } from '../git/gitExtension.ts';
 import type { Problem, Search } from '../protocol.ts';
@@ -78,7 +79,7 @@ export class MainPanel implements vscode.Disposable, vscode.WebviewPanelSerializ
       return;
     }
     const path = pathIn(repository, file);
-    this.showHistoryOf(repository, { text: '', author: undefined, path, lines: undefined });
+    this.showHistoryOf(repository, { ...everything, path });
   }
 
   /** Opens the tab on the only commits of a repository that the user looks for. */

@@ -5,7 +5,7 @@
 import * as vscode from 'vscode';
 import type { Translate } from '../core/i18n.ts';
 import { ask } from './actions.ts';
-import { isAncestor } from './commits.ts';
+import { isAncestor, readStashes } from './commits.ts';
 import type { GitRepository } from './gitExtension.ts';
 import { findOperation, findStop, forgetPreparedMessage } from './operation.ts';
 import type { Git } from './run.ts';
@@ -94,23 +94,25 @@ export async function abort(repository: GitRepository, { write, t }: Tools): Pro
   else await write([commands[operation], '--abort']);
 }
 
-async function start(
+/** Returns whether Git stopped on conflicts. */
+export async function start(
   repository: GitRepository,
   tools: Tools,
   operation: Replay,
   args: readonly string[],
   input?: string,
-): Promise<void> {
+): Promise<boolean> {
   if (await findOperation(repository.rootUri.fsPath)) {
     // The page did not know it yet. Afterwards, nothing would tell it from the new one.
     throw Object.assign(new Error('Git has not finished.'), { gitErrorCode: 'NotFinished' });
   }
-  await replay(repository, tools, operation, args, input);
+  return replay(repository, tools, operation, args, input);
 }
 
 /**
  * Runs Git until it ends, or until it needs the user: the tab then shows the conflicts. Leaves out
- * the commits that change nothing, on which Git stops too, and says how many there were.
+ * the commits that change nothing, on which Git stops too, and says how many there were. Returns
+ * whether Git stopped on conflicts.
  */
 async function replay(
   repository: GitRepository,
@@ -118,27 +120,38 @@ async function replay(
   operation: Replay,
   args: readonly string[],
   input?: string,
-): Promise<void> {
+): Promise<boolean> {
   const root = repository.rootUri.fsPath;
+  const [previous] = await readStashes(git);
   let count = 0;
+  let hasConflicts = false;
   for (let next = args; ; next = ['--skip']) {
     try {
       await write([commands[operation], ...next], { input });
       break;
     } catch (error) {
       const stop = await findStop(root, git, operation, error);
-      if (stop === 'conflicts') break;
+      hasConflicts = stop === 'conflicts';
+      if (hasConflicts) break;
       if (stop !== 'nothing') throw error;
       count++;
       if ((await findOperation(root)) === undefined) {
-        // Git has already given up, and only forgot this.
+        // Git has already given up, and only forgot this. The tab may already show it.
         await forgetPreparedMessage(root);
+        await repository.status();
         break;
       }
     }
   }
-  if (count === 0) return;
-  void vscode.window.showInformationMessage(
-    operation === 'revert' ? t('revert.nothing') : t('pick.nothing', { count }),
-  );
+  if (count > 0) {
+    void vscode.window.showInformationMessage(
+      operation === 'revert' ? t('revert.nothing') : t('pick.nothing', { count }),
+    );
+  }
+  // At the end of a rebase, Git keeps what it had put aside when it cannot bring it all back.
+  const [last] = await readStashes(git);
+  if (operation === 'rebase' && last !== undefined && last.hash !== previous?.hash) {
+    void vscode.window.showInformationMessage(t('stash.inConflict'));
+  }
+  return hasConflicts;
 }

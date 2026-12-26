@@ -22,6 +22,15 @@ body {
   font-size: var(--vscode-font-size);
 }
 
+/* What the browser itself draws, such as a calendar: VS Code does not tell it. */
+body:is(.vscode-dark, .vscode-high-contrast) {
+  color-scheme: dark;
+}
+
+body:is(.vscode-light, .vscode-high-contrast-light) {
+  color-scheme: light;
+}
+
 #root {
   display: contents;
 }
@@ -74,6 +83,7 @@ pre {
 button,
 select,
 textarea,
+[type='date'],
 [type='search'] {
   border: 1px solid transparent;
   border-radius: 4px;
@@ -142,6 +152,7 @@ select {
 }
 
 textarea,
+[type='date'],
 [type='search'] {
   padding: 5px 8px;
   border-color: var(--vscode-input-border);
@@ -156,6 +167,7 @@ textarea {
   resize: none;
 }
 
+[type='date'],
 [type='search'] {
   padding-block: 3px;
 }
@@ -184,7 +196,7 @@ textarea {
     sans-serif;
 }
 
-:is(button, select, textarea, summary, [type='checkbox'], [type='search']):focus-visible {
+:is(button, select, textarea, summary, input):focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: -1px;
 }
@@ -509,6 +521,22 @@ button:is(.primary, .secondary):focus-visible {
   min-inline-size: 0;
 }
 
+.search .more {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.search .more[hidden] {
+  display: none;
+}
+
+.search .more label {
+  white-space: nowrap;
+}
+
 .criterion {
   display: inline-flex;
   align-items: center;
@@ -758,6 +786,24 @@ button:is(.primary, .secondary):focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* A button and, against it, the one that has other ways to do the same */
+
+.commit .split {
+  display: flex;
+  gap: 1px;
+}
+
+.commit .split > :not(:last-child) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.commit .split > :not(:first-child) {
+  padding-inline: 4px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
 }
 
 .changes {

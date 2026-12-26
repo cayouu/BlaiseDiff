@@ -23,9 +23,10 @@ export async function createTeam(name: FixtureName, parent: string) {
     run,
     /** Changes a file in the repository, without staging it. */
     write: (path: string, content: string) => writeFile(join(directory, path), content),
-    /** The colleague changes a file and pushes. */
-    async receive(path: string, content: string): Promise<void> {
+    /** The colleague changes a file of a branch and pushes. */
+    async receive(path: string, content: string, branch = 'main'): Promise<void> {
       const identity = ['-c', 'user.name=Luc', '-c', 'user.email=luc@example.com'];
+      await git(colleague, ['checkout', '--quiet', branch]);
       await writeFile(join(colleague, path), content);
       await git(colleague, ['add', path]);
       await git(colleague, [...identity, 'commit', '--quiet', `--message=Change ${path}`]);

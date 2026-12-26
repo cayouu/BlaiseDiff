@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Translate } from '../src/core/i18n.ts';
+import { everything } from '../src/core/search.ts';
 import {
   groupNames,
   type FileChange,
@@ -7,6 +8,7 @@ import {
   type Repository,
   type WebviewMessage,
 } from '../src/protocol.ts';
+import { findStashObstacle } from './commitChoices.ts';
 import { Button, Icon } from './controls.tsx';
 import { FileList, focusRow, locate, pathsOf, type RowState } from './files.tsx';
 import { follow, type Selection } from './selection.ts';
@@ -18,7 +20,9 @@ interface ChangesProps {
 }
 
 /** The changed files that are not committed. */
-export function Changes({ repository: { id, groups }, post, t }: ChangesProps) {
+export function Changes({ repository, post, t }: ChangesProps) {
+  const { id, groups } = repository;
+  const canStash = findStashObstacle(repository) === undefined;
   /** The selected files are all in the same group. */
   const [chosen, choose] = useState<{ group: GroupName; selection: Selection }>();
   const selection = chosen && follow(chosen.selection, pathsOf(groups[chosen.group]));
@@ -34,6 +38,7 @@ export function Changes({ repository: { id, groups }, post, t }: ChangesProps) {
           key={group}
           repository={id}
           group={group}
+          canStash={canStash}
           files={groups[group]}
           selection={chosen?.group === group ? selection : undefined}
           onSelect={(next) => choose({ group, selection: next })}
@@ -46,7 +51,9 @@ export function Changes({ repository: { id, groups }, post, t }: ChangesProps) {
 }
 
 /** What the user can do to files. */
-interface Command<Name = 'delete' | 'discard' | 'history' | 'resolve' | 'stage' | 'unstage'> {
+interface Command<
+  Name = 'delete' | 'discard' | 'history' | 'resolve' | 'stage' | 'stash' | 'unstage',
+> {
   name: Name;
   icon: string;
   /** `paths` are the files to act on, and `path` the one whose button the user pressed. */
@@ -66,12 +73,17 @@ const history: Command = {
   ask: ({ repository }, path) => ({
     type: 'search',
     repository,
-    text: '',
-    author: undefined,
+    ...everything,
     path,
-    lines: undefined,
   }),
 };
+
+/** Puts the files aside, and not the others. */
+const stash = (group: Exclude<GroupName, 'conflicts'>): Command => ({
+  name: 'stash',
+  icon: 'git-stash',
+  ask: (files) => ({ type: 'stashFiles', group, ...files }),
+});
 
 const commands: Readonly<Record<GroupName, Commands>> = {
   conflicts: {
@@ -84,7 +96,7 @@ const commands: Readonly<Record<GroupName, Commands>> = {
   },
   staged: {
     main: { name: 'unstage', icon: 'remove', ask: (files) => ({ type: 'unstage', ...files }) },
-    others: [history],
+    others: [history, stash('staged')],
   },
   unstaged: {
     main: {
@@ -94,6 +106,7 @@ const commands: Readonly<Record<GroupName, Commands>> = {
     },
     others: [
       history,
+      stash('unstaged'),
       {
         name: 'discard',
         icon: 'discard',
@@ -108,6 +121,7 @@ const commands: Readonly<Record<GroupName, Commands>> = {
       ask: (files) => ({ type: 'stage', group: 'untracked', ...files }),
     },
     others: [
+      stash('untracked'),
       {
         name: 'delete',
         icon: 'trash',
@@ -120,6 +134,8 @@ const commands: Readonly<Record<GroupName, Commands>> = {
 interface ChangedFilesProps {
   repository: string;
   group: GroupName;
+  /** Whether Git can put files aside now. */
+  canStash: boolean;
   files: readonly FileChange[];
   /** What is selected in this list. */
   selection: Selection | undefined;
@@ -129,7 +145,7 @@ interface ChangedFilesProps {
 }
 
 function ChangedFiles(props: ChangedFilesProps) {
-  const { repository, group, files, selection, onSelect, post, t } = props;
+  const { repository, group, canStash, files, selection, onSelect, post, t } = props;
   const { main, others } = commands[group];
   const all = t(`${main.name}.all`);
 
@@ -141,8 +157,10 @@ function ChangedFiles(props: ChangedFilesProps) {
   };
 
   const renderEnd = useCallback(
-    (file: FileChange, row: RowState) => <FileActions file={file} group={group} row={row} t={t} />,
-    [group, t],
+    (file: FileChange, row: RowState) => (
+      <FileActions file={file} group={group} canStash={canStash} row={row} t={t} />
+    ),
+    [group, canStash, t],
   );
 
   return (
@@ -173,13 +191,16 @@ function ChangedFiles(props: ChangedFilesProps) {
 interface FileActionsProps {
   file: FileChange;
   group: GroupName;
+  canStash: boolean;
   row: RowState;
   t: Translate;
 }
 
 /** The buttons of a file and, if it is in conflict, what each side did to it. */
-function FileActions({ file, group, row: { count, tabIndex }, t }: FileActionsProps) {
+function FileActions({ file, group, canStash, row, t }: FileActionsProps) {
   const { main, others } = commands[group];
+  const { count, tabIndex } = row;
+  const shown = [...others, main].filter(({ name }) => canStash || name !== 'stash');
   return (
     <>
       {group === 'conflicts' && (
@@ -188,7 +209,7 @@ function FileActions({ file, group, row: { count, tabIndex }, t }: FileActionsPr
         </span>
       )}
       <span role="gridcell" class="actions">
-        {[...others, main].map(({ name, icon }) => {
+        {shown.map(({ name, icon }) => {
           const title =
             name === 'history' ? t('fileHistory.title') : t(`action.${name}`, { count });
           return (
