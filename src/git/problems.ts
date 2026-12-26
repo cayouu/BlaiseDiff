@@ -16,6 +16,7 @@ const reasons: readonly [RegExp, NonNullable<Problem['reason']>][] = [
   [/NoUser(Name|Email)Configured|Please tell me who you are/, 'identity'],
   [/gpg failed to sign|failed to write commit object/, 'signature'],
   [/\[rejected\].*\((fetch first|non-fast-forward)\)/, 'behind'],
+  [/\[rejected\].*\(already exists\)/, 'tagExists'],
   [/\[remote rejected\]/, 'refused'],
   [
     /Authentication failed|Permission denied \(|Permission to .+ denied|could not read (Username|Password)|returned error: 40[13]/,

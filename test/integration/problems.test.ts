@@ -47,6 +47,17 @@ describe.concurrent('a push', () => {
   });
 });
 
+describe.concurrent('a tag', () => {
+  it('does not replace the one of the remote', async (context) => {
+    const { directory, run } = await makeTeam(context);
+    await run('tag', 'v1.0');
+    await run('push', '--quiet', 'origin', 'refs/tags/v1.0');
+    await run('tag', '--force', 'v1.0', 'feature/discount');
+    const error = await fail(directory, 'push', 'origin', 'refs/tags/v1.0');
+    context.expect(reasonOf(error)).toBe('tagExists');
+  });
+});
+
 describe.concurrent('a pull', () => {
   it('asks how to bring the branches together', async (context) => {
     const { directory, run } = await makeTeam(context);

@@ -35,15 +35,28 @@ export function ProblemBanner({ problem, post, t }: BannerProps & { problem: Pro
 }
 
 interface OperationBannerProps extends BannerProps {
+  repository: string;
   operation: NonNullable<Repository['operation']>;
+  /** Whether an action is running. */
+  isBusy: boolean;
 }
 
 /** What Git started and that the user has to finish. */
-export function OperationBanner({ operation, post, t }: OperationBannerProps) {
+export function OperationBanner(props: OperationBannerProps) {
+  const { repository, operation, isBusy, post, t } = props;
   return (
     <div class="banner warning" role="status">
       <Icon name="warning" />
       <div class="text">{t(`operation.${operation}`)}</div>
+      {operation === 'merge' && (
+        <Button
+          class="secondary"
+          disabled={isBusy}
+          onPress={() => post({ type: 'abort', repository })}
+        >
+          {t('abort.name')}
+        </Button>
+      )}
       {operation === 'rebase' && (
         <Button class="secondary" onPress={() => post({ type: 'openSourceControl' })}>
           {t('operation.openSourceControl')}

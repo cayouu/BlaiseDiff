@@ -12,6 +12,7 @@ import type { Drafts } from '../git/drafts.ts';
 import type { GitChange, GitRepository } from '../git/gitExtension.ts';
 import { History, type Page } from '../git/history.ts';
 import { explain } from '../git/problems.ts';
+import * as refs from '../git/refs.ts';
 import type { GitRepositories } from '../git/repositories.ts';
 import {
   parseWebviewMessage,
@@ -279,12 +280,35 @@ export class Conversation implements vscode.Disposable {
         );
         break;
       }
+      case 'createTag': {
+        const git = repositories.gitIn(repository);
+        const { commit } = message;
+        await queue.add(id, 'createTag', () => refs.createTag(repository, git, commit, t));
+        break;
+      }
+      case 'deleteBranch':
+      case 'deleteTag': {
+        const git = repositories.gitIn(repository);
+        const { type, ref } = message;
+        await queue.add(id, type, () => refs.deleteRef(repository, git, ref, t));
+        break;
+      }
+      case 'merge':
+      case 'pushTag': {
+        const git = repositories.gitIn(repository);
+        const { type, ref } = message;
+        await queue.add(id, type, () => refs[type](repository, git, ref, t));
+        break;
+      }
+      case 'abort':
+        await queue.add(id, 'abort', () => refs.abortMerge(repository, t));
+        break;
       case 'copy':
         await this.#copy(message.commit, message.commit.slice(0, 7));
         break;
       case 'copyName': {
-        const { refs = [] } = this.#history?.id === id ? this.#history.commits : {};
-        const name = refs.find(({ ref }) => ref === message.ref)?.label.name;
+        const { refs: known = [] } = this.#history?.id === id ? this.#history.commits : {};
+        const name = known.find(({ ref }) => ref === message.ref)?.label.name;
         if (name !== undefined) await this.#copy(name, name);
         break;
       }

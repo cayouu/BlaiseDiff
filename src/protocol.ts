@@ -189,17 +189,23 @@ const isSettings = isShape({
 export type Settings = Checked<typeof isSettings>;
 
 const isAction = isOneOf(
+  'abort',
   'applyStash',
   'checkout',
   'commit',
   'createBranch',
+  'createTag',
+  'deleteBranch',
+  'deleteTag',
   'discard',
   'dropStash',
   'fetch',
+  'merge',
   'popStash',
   'publish',
   'pull',
   'push',
+  'pushTag',
   'stage',
   'stash',
   'unstage',
@@ -224,6 +230,7 @@ const isProblem = isShape({
       'remoteNotFound',
       'signature',
       'stashGone',
+      'tagExists',
       'unreachable',
     ),
   ),
@@ -335,6 +342,16 @@ const webviewMessages = {
   checkoutBranch: isShape({ repository, branch: isString }),
   /** Creates a branch on a commit: the extension asks for its name. */
   createBranch: isShape({ repository, commit: isHash }),
+  /** The same for a tag. */
+  createTag: isShape({ repository, commit: isHash }),
+  deleteBranch: isShape({ repository, ref: isString }),
+  deleteTag: isShape({ repository, ref: isString }),
+  /** Sends a tag to the remote. */
+  pushTag: isShape({ repository, ref: isString }),
+  /** Merges a branch into the current one, by its `ref`. */
+  merge: isShape({ repository, ref: isString }),
+  /** Gives up what Git started and that the user has not finished. */
+  abort: isShape({ repository }),
   /** Copies the hash of a commit to the clipboard. */
   copy: isShape({ repository, commit: isHash }),
   /** Copies the name of a branch or of a tag, by its full name. */
