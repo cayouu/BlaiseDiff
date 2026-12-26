@@ -188,6 +188,12 @@ const search = {
   path: isOptional(isString),
   /** The only lines of that file that the commits changed. */
   lines: isOptional(isLines),
+  /** Text that the commits added to a file or removed from it. */
+  content: isOptional(isString),
+  /** The authors wrote the commits from this time, in seconds since 1970, */
+  since: isOptional(isCount),
+  /** and before this one. */
+  until: isOptional(isCount),
 };
 const isSearch = isShape(search);
 export type Search = Checked<typeof isSearch>;

@@ -3,6 +3,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashOf, simulate, usual } from '../../bench/page/commits.ts';
 import { scenarios, searches } from '../../bench/page/scenarios.ts';
+import { everything } from '../../src/core/search.ts';
 import type { Search } from '../../src/protocol.ts';
 import type { Place } from '../../webview/host.ts';
 import { button, click, find, open, press, textsOf } from './tools.tsx';
@@ -20,10 +21,7 @@ const criteria = () => textsOf('.criterion');
 const look = (search: Partial<Search>) => ({
   type: 'search' as const,
   repository,
-  text: '',
-  author: undefined,
-  path: undefined,
-  lines: undefined,
+  ...everything,
   ...search,
 });
 /** Where the user is when a commit is selected. */
@@ -409,5 +407,106 @@ describe('the details', () => {
 
     openAnswered('details below');
     expect(find('main').className).toBe('panes stacked');
+  });
+});
+
+describe('the search by date and in the changes', () => {
+  const more = () => button('Search by date or in the changes');
+  const isOpen = () => more().getAttribute('aria-expanded') === 'true';
+  const input = (name: string) => {
+    const found = [...document.querySelectorAll<HTMLInputElement>('.more input')].find(
+      (each) =>
+        (each.getAttribute('aria-label') ?? each.parentElement?.textContent.trim()) === name,
+    );
+    if (!found) throw new Error(`No field ${name}`);
+    return found;
+  };
+  /** What the user has in a field after each key. */
+  const fill = (name: string, value: string) => {
+    input(name).value = value;
+    void act(() => void input(name).dispatchEvent(new InputEvent('input', { bubbles: true })));
+  };
+  const start = (year: number, month: number, day: number) =>
+    new Date(year, month - 1, day).getTime() / 1000;
+
+  it('waits in a second row, which goes away with what it looks for', () => {
+    const { answerAll, takeAsked } = openAnswered();
+    expect(isOpen()).toBe(false);
+    expect(find('.more').hidden).toBe(true);
+    void click(more());
+    expect(isOpen()).toBe(true);
+    expect(find('.more').hidden).toBe(false);
+    void click(more());
+    expect(isOpen()).toBe(false);
+    // There was nothing to look for.
+    expect(takeAsked()).toEqual([]);
+
+    void click(more());
+    fill('Text added or removed', 'tax');
+    void wait(PAUSE);
+    expect(answerAll()).toEqual([look({ content: 'tax' })]);
+    expect(input('Text added or removed').value).toBe('tax');
+    void click(more());
+    expect(answerAll()).toEqual([look({})]);
+    expect(isOpen()).toBe(false);
+    expect(input('Text added or removed').value).toBe('');
+  });
+
+  it('keeps all that the user asked for while Git looks for it', () => {
+    const { answerAll, takeAsked } = openAnswered();
+    type('total');
+    void wait(PAUSE);
+    void click(more());
+    fill('Text added or removed', 'tax');
+    void wait(PAUSE);
+    fill('From', '2026-12-01');
+    void wait(PAUSE);
+    fill('To', '2026-12-31');
+    input('Text added or removed').focus();
+    void press('Enter');
+    const [since, until] = [start(2026, 12, 1), start(2027, 1, 1)];
+    // Not one of them has its answer yet.
+    expect(takeAsked()).toEqual([
+      look({ text: 'total' }),
+      look({ text: 'total', content: 'tax' }),
+      look({ text: 'total', content: 'tax', since }),
+      look({ text: 'total', content: 'tax', since, until }),
+    ]);
+    void wait(PAUSE);
+    expect(answerAll()).toEqual([]);
+    void press('Escape');
+    expect(answerAll()).toEqual([look({ text: 'total', since, until, content: '' })]);
+    expect(document.activeElement).toBe(list());
+    expect([input('From').value, input('To').value]).toEqual(['2026-12-01', '2026-12-31']);
+    expect(field().value).toBe('total');
+  });
+
+  it('waits for a whole year', () => {
+    const { takeAsked } = openAnswered();
+    void click(more());
+    for (const year of ['0002', '0020', '0202']) {
+      fill('From', `${year}-12-01`);
+      void wait(PAUSE);
+      expect(input('From').value).toBe(`${year}-12-01`);
+    }
+    expect(takeAsked()).toEqual([]);
+    fill('From', '2026-12-01');
+    void wait(PAUSE);
+    expect(takeAsked()).toEqual([look({ since: start(2026, 12, 1) })]);
+    // The key that erases a part of the date.
+    fill('From', '');
+    void wait(PAUSE);
+    expect(takeAsked()).toEqual([look({})]);
+  });
+
+  it('shows what the extension looks for by itself', () => {
+    const { receive } = openAnswered();
+    const search = { ...everything, since: start(2026, 3, 29), until: start(2026, 3, 30) };
+    void receive({
+      ...{ type: 'history', repository, from: 0, commits: [], isComplete: true, head: undefined },
+      search,
+    });
+    expect(isOpen()).toBe(true);
+    expect([input('From').value, input('To').value]).toEqual(['2026-03-29', '2026-03-29']);
   });
 });

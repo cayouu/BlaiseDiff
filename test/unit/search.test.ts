@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clean, createMatcher } from '../../src/core/search.ts';
+import { clean, createMatcher, everything } from '../../src/core/search.ts';
 import type { Commit, Search } from '../../src/protocol.ts';
 
 const commit: Commit = {
@@ -13,10 +13,7 @@ const commit: Commit = {
 const body = 'The discount was counted twice.\n\nFound by Zoë.';
 
 const look = (search: Partial<Search>) => ({
-  text: '',
-  author: undefined,
-  path: undefined,
-  lines: undefined,
+  ...everything,
   ...search,
 });
 const isSought = (search: Partial<Search>, sought = commit) =>
@@ -58,6 +55,15 @@ describe('what the user looks for', () => {
     expect(isSought({ author: 'Léa Dupont', text: 'refund' })).toBe(false);
   });
 
+  it('can be from a day to another one, by the date that the list shows', () => {
+    const dated = { ...commit, date: 1000 };
+    expect(isSought({ since: 1000 }, dated)).toBe(true);
+    expect(isSought({ since: 1001 }, dated)).toBe(false);
+    expect(isSought({ until: 1001 }, dated)).toBe(true);
+    expect(isSought({ until: 1000 }, dated)).toBe(false);
+    expect(isSought({ since: 900, until: 1100, text: 'refund' }, dated)).toBe(false);
+  });
+
   it('is every commit when there is neither a word nor an author', () => {
     // Git finds by itself the commits that changed a file.
     expect(isSought({ text: '  ', path: 'src/cart.ts' })).toBe(true);
@@ -94,6 +100,16 @@ describe('clean', () => {
         look({ path: 'src/cart.ts' }),
       );
     }
+  });
+
+  it('keeps a text and dates, but not lines with a text', () => {
+    const lines = { from: 3, to: 5, commit: 'a'.repeat(40) };
+    expect(clean(look({ content: ' tax' }))).toEqual(look({ content: ' tax' }));
+    expect(clean(look({ content: '  ' }))).toBeUndefined();
+    expect(clean(look({ since: 0 }))).toEqual(look({ since: 0 }));
+    expect(clean(look({ path: 'src/cart.ts', lines, content: 'tax' }))).toEqual(
+      look({ path: 'src/cart.ts', content: 'tax' }),
+    );
   });
 
   it('leaves out what does not belong to a search', () => {

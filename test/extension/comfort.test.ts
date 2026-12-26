@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
+import { everything } from '../../src/core/search.ts';
 import type { Search } from '../../src/protocol.ts';
 import {
   answerWith,
@@ -56,10 +57,7 @@ suite('What the user looks for', () => {
     page.ask({
       type: 'search',
       repository,
-      text: '',
-      author: undefined,
-      path: undefined,
-      lines: undefined,
+      ...everything,
       ...search,
     });
 

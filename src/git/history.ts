@@ -9,7 +9,7 @@ import {
   type Ref,
 } from '../core/history.ts';
 import { clean, createMatcher } from '../core/search.ts';
-import type { Commit, Label, Lines, Search, Stash } from '../protocol.ts';
+import type { Commit, Label, Search, Stash } from '../protocol.ts';
 import { isAncestor, readStashes } from './commits.ts';
 import type { Git } from './run.ts';
 
@@ -208,11 +208,15 @@ export class History {
     for (let wanted = size; commits.length < size && !isComplete; wanted *= 2) {
       const count = search ? Math.min(wanted, LARGEST_LIST) : wanted;
       const found = await this.#list(listed, count, search, signal);
+      const kept = await this.#keepChanging(
+        search,
+        found.filter(([commit, body]) => isSought(commit, body)).map(([commit]) => commit),
+        signal,
+      );
       let used = 0;
       while (used < found.length && commits.length < size) {
-        const [commit, body] = found[used++] ?? [];
-        if (commit && isSought(commit, body ?? ''))
-          commits.push(...this.#takeStashes(commit), commit);
+        const [commit] = found[used++] ?? [];
+        if (commit && kept.has(commit)) commits.push(...this.#takeStashes(commit), commit);
       }
       listed += used;
       isComplete = used === found.length && found.length < count;
@@ -224,6 +228,31 @@ export class History {
     this.#count = from + commits.length;
     this.#listed = listed;
     return { from, commits, isComplete, head: this.#head, search };
+  }
+
+  /**
+   * Those of these commits that added or removed the text that the user looks for. Git compares all
+   * their files: it is slow, so the other criteria come first.
+   */
+  async #keepChanging(
+    search: Search | undefined,
+    commits: readonly Commit[],
+    signal: AbortSignal,
+  ): Promise<ReadonlySet<Commit>> {
+    const { content, path } = search ?? {};
+    // In a single file, Git has already done it.
+    if (content === undefined || path !== undefined || commits.length === 0) {
+      return new Set(commits);
+    }
+    const output = await this.#git(
+      [
+        ...['-c', 'log.showSignature=false', 'log', '--no-walk=unsorted', '--stdin'],
+        ...['--format=%H', ...lookFor(content)],
+      ],
+      { input: commits.map(({ hash }) => hash).join('\n'), signal },
+    );
+    const found = new Set(String(output).split('\n'));
+    return new Set(commits.filter(({ hash }) => found.has(hash)));
   }
 
   /** The stashes to show just before a commit: those whose changes were on it. */
@@ -251,7 +280,7 @@ export class History {
   ): Promise<[Commit, string][]> {
     // Git refuses to list the commits of a repository that has none.
     if (this.#tips.length === 0) return [];
-    const { text = '', path, lines } = search ?? {};
+    const { text = '', path } = search ?? {};
     const hasBody = text !== '';
     const output = await this.#git(
       [
@@ -261,7 +290,7 @@ export class History {
         '--encoding=UTF-8',
         // The graph needs each commit after its children. What the user looks for has no graph.
         ...(search ? [] : ['--date-order']),
-        ...this.#limit(from, size, path, lines),
+        ...this.#limit(from, size, search),
       ],
       { input: this.#tips.join('\n'), signal },
     );
@@ -270,16 +299,23 @@ export class History {
   }
 
   /** What tells Git which commits to list, and from which ones. */
-  #limit(from: number, size: number, path: string | undefined, lines: Lines | undefined): string[] {
+  #limit(from: number, size: number, search: Search | undefined): string[] {
+    const { path, lines, content } = search ?? {};
     if (path === undefined) return [`--skip=${from}`, `--max-count=${size}`, '--stdin'];
     // Git only follows a file under its old names from the first commit that it lists.
     const count = `--max-count=${from + size}`;
     return lines
       ? // Without the changes of the lines, which Git would write after each commit.
         ['--no-patch', count, `-L${lines.from},${lines.to}:${path}`, lines.commit]
-      : ['--follow', count, '--stdin', '--', `:(literal)${path}`];
+      : [
+          ...(content === undefined ? [] : lookFor(content)),
+          ...['--follow', count, '--stdin', '--', `:(literal)${path}`],
+        ];
   }
 }
+
+/** Tells Git to only list the commits that add or remove a text, in the files as it has them. */
+const lookFor = (content: string) => ['--no-textconv', `-S${content}`];
 
 const nameStash = ({ index, hash }: Stash): Ref => ({
   ref: 'refs/stash',

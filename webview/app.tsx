@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useState } from 'preact/hooks';
 import { isBaseBranch } from '../src/core/branches.ts';
 import { createTranslator, type Locale } from '../src/core/i18n.ts';
-import type { WebviewMessage } from '../src/protocol.ts';
+import type { Search, WebviewMessage } from '../src/protocol.ts';
 import { OperationBanner, ProblemBanner } from './banners.tsx';
 import { Changes } from './changes.tsx';
 import { CommitForm } from './commitForm.tsx';
@@ -23,12 +23,14 @@ export function App({ host, locale }: AppProps) {
   const t = useMemo(() => createTranslator(locale), [locale]);
   const dates = useMemo(() => createDates(locale), [locale]);
   const [kept, keep] = useState(() => host.readPlace());
-  /** What the search field shows, when it is not what the list has the commits of. */
-  const [typed, type] = useState<{ repository: string; text: string }>();
+  /** What the user changed in their search, until the list has the commits that they look for. */
+  const [asked, ask] = useState<{ repository: string; changed: Partial<Search> }>();
   const post = useMemo(
     () => (message: WebviewMessage) => {
-      // Whatever asks for other commits, the field shows the words that they must have.
-      if (message.type === 'search') type(message);
+      // Whatever asks for other commits, the fields show what they must have.
+      if (message.type === 'search') {
+        ask({ repository: message.repository, changed: message });
+      }
       host.post(message);
     },
     [host],
@@ -92,8 +94,8 @@ export function App({ host, locale }: AppProps) {
         state={state}
         place={place}
         onMove={move}
-        typed={about(shown.id, typed)?.text}
-        onType={(text) => type(text === undefined ? undefined : { repository: shown.id, text })}
+        asked={about(shown.id, asked)?.changed}
+        onAsk={(changed) => ask(changed && { repository: shown.id, changed })}
         isBusy={action !== undefined}
         post={post}
         t={t}

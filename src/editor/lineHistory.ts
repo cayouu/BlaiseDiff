@@ -7,6 +7,7 @@ import type { GitRepository } from '../git/gitExtension.ts';
 import type { GitRepositories } from '../git/repositories.ts';
 import type { Git } from '../git/run.ts';
 import type { MainPanel } from '../panel/mainPanel.ts';
+import { everything } from '../core/search.ts';
 import type { Search } from '../protocol.ts';
 
 interface Dependencies {
@@ -54,5 +55,5 @@ async function findSelection(
   // Git reads the file on the disk, unless the editor has changes that are not saved.
   const contents = document.isDirty ? document.getText() : undefined;
   const found = await findLines(git, pathIn(repository, document.uri), selected, contents);
-  return found && { text: '', author: undefined, ...found };
+  return found && { ...everything, ...found };
 }

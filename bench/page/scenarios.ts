@@ -1,4 +1,5 @@
 import { dictionaries } from '../../src/core/i18n.ts';
+import { everything } from '../../src/core/search.ts';
 import type {
   FileChange,
   FileStatus,
@@ -8,6 +9,7 @@ import type {
   Search,
 } from '../../src/protocol.ts';
 import type { Comparison } from '../../webview/comparison.ts';
+import { startOfDay } from '../../webview/dates.ts';
 import {
   aside,
   branchesOf,
@@ -88,26 +90,28 @@ const long = 'a-very-long-name-that-does-not-fit-in-the-tab-'.repeat(4);
 
 /** What the tab looks for when it opens, in some of the scenarios. */
 export const searches = {
-  search: { text: 'total', author: undefined, path: undefined, lines: undefined },
+  search: { ...everything, text: 'total' },
   'commits of an author': {
-    text: '',
+    ...everything,
     author: 'Grace Hopper',
-    path: undefined,
-    lines: undefined,
   },
   'history of a file': {
-    text: '',
-    author: undefined,
+    ...everything,
     path: 'src/cart/total.ts',
-    lines: undefined,
   },
   'history of lines': {
-    text: '',
-    author: undefined,
+    ...everything,
     path: 'src/cart/total.ts',
     lines: { from: 12, to: 18, commit: hashOf(0) },
   },
+  'search by date and in the changes': {
+    ...everything,
+    content: 'computeTotal(',
+    since: startOfDay('2026-01-05'),
+    until: startOfDay('2027-12-31', 1),
+  },
   'search without result': {
+    ...everything,
     text: 'nothing like this',
     author: 'Ada Lovelace',
     path: `${long}.ts`,
@@ -254,6 +258,12 @@ export const scenarios = {
   'commits of an author': show({}, {}, usual, searches['commits of an author']),
   'history of a file': show({}, {}, usual, searches['history of a file']),
   'history of lines': show({}, {}, usual, searches['history of lines']),
+  'search by date and in the changes': show(
+    {},
+    {},
+    usual,
+    searches['search by date and in the changes'],
+  ),
   'search without result': show({}, {}, usual, searches['search without result']),
   'details below': [{ type: 'settings', settings: { details: 'below' } }, ...show()],
   'commits on their way': show().slice(0, -1),

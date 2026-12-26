@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Translate } from '../src/core/i18n.ts';
+import { everything } from '../src/core/search.ts';
 import {
   groupNames,
   type FileChange,
@@ -66,10 +67,8 @@ const history: Command = {
   ask: ({ repository }, path) => ({
     type: 'search',
     repository,
-    text: '',
-    author: undefined,
+    ...everything,
     path,
-    lines: undefined,
   }),
 };
 

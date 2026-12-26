@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import * as vscode from 'vscode';
+import { everything } from '../../src/core/search.ts';
 import type { InlineBlame } from '../../src/editor/inlineBlame.ts';
 import type { Search } from '../../src/protocol.ts';
 import {
@@ -250,7 +251,7 @@ suite('In an editor', () => {
     const commit = await hashOf('main~3');
     const reveals = () => page.received.filter(({ type }) => type === 'reveal');
     page.ask({ type: 'filter', repository, branch: 'refs/heads/feature/export' });
-    const words = { text: 'CART', author: undefined, path: undefined, lines: undefined };
+    const words = { ...everything, text: 'CART' };
     page.ask({ type: 'search', repository, ...words });
     await shows({ text: 'CART' }, 'Add the cart');
     assert.equal(branch(), 'refs/heads/feature/export');

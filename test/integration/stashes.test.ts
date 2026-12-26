@@ -2,12 +2,12 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'vitest';
 import type { Difference } from '../../src/core/comparison.ts';
+import { everything } from '../../src/core/search.ts';
 import { compareStash, readStashes } from '../../src/git/commits.ts';
 import { History } from '../../src/git/history.ts';
 import { makeRepository } from './temporary.ts';
 
 const main = '51484941f952d4e37e587852712e5edd61144299';
-const withoutSearch = { author: undefined, path: undefined, lines: undefined };
 
 const describeAll = (differences: readonly Difference[]) =>
   differences.map(({ file: { status, path } }) => `${status} ${path}`);
@@ -140,7 +140,7 @@ describe.concurrent('the history with stashes', () => {
 
     // What the user looks for is a commit.
     history.show(undefined);
-    history.search({ text: 'total', ...withoutSearch });
+    history.search({ ...everything, text: 'total' });
     context.expect(await read(history)).toEqual(['Fix the total', 'Compute the total']);
     // The others are still there for the page to list them.
     context.expect(history.stashes).toHaveLength(2);

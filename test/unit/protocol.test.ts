@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hashOf, simulate } from '../../bench/page/commits.ts';
 import { scenarios, shop } from '../../bench/page/scenarios.ts';
+import { everything } from '../../src/core/search.ts';
 import { parseHostMessage, parseWebviewMessage } from '../../src/protocol.ts';
 
 const after = hashOf(1);
@@ -30,6 +31,7 @@ describe('parseWebviewMessage', () => {
     { type: 'filter', repository: 'shop', branch: 'refs/heads/main' },
     { type: 'filter', repository: 'shop' },
     { type: 'search', repository: 'shop', text: 'total' },
+    { type: 'search', repository: 'shop', text: '', content: 'tax', since: 1, until: 86_400 },
     {
       type: 'search',
       repository: 'shop',
@@ -160,10 +162,9 @@ describe('parseHostMessage', () => {
       ...answer({
         type: 'search',
         repository: 'shop',
+        ...everything,
         text: 'total',
-        author: undefined,
         path: 'src',
-        lines: undefined,
       }),
     ];
     expect(answers.map(({ type }) => type)).toEqual([
