@@ -1,5 +1,6 @@
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import manifest from '../../package.json' with { type: 'json' };
 
 const FOLDER = '.github/workflows';
@@ -30,6 +31,37 @@ it('publishes the package that the tests made, under the name of the manifest', 
   expect(release).toContain('uses: ./.github/workflows/ci.yml');
   expect(release).toContain(`--packagePath "dist/${name}-\${GITHUB_REF_NAME#v}.vsix"`);
   expect(release).toContain(`itemName=${publisher}.${name}\n`);
+});
+
+it('makes a GitHub release of what the Marketplace has, and lets nothing else write', () => {
+  const job = release.slice(release.indexOf('\n  github-release:\n'));
+
+  expect(job).toContain('needs: publish\n');
+  expect(job).toContain('contents: write\n');
+  expect(workflows.flatMap(({ text }) => text.match(/contents: write/g) ?? [])).toHaveLength(1);
+});
+
+describe('the notes of a release', () => {
+  const readNotes = (...given: string[]) =>
+    spawnSync(process.execPath, ['scripts/releaseNotes.ts', ...given], { encoding: 'utf8' });
+
+  it('are what the changelog says of the version, without its title', () => {
+    const { status, stdout } = readNotes('1.0.0');
+
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/^The first version\. /);
+    expect(stdout).toMatch(/the colours of your theme\.\n$/);
+    // From the version of the package to the one before it.
+    expect(readNotes(manifest.version).stdout).not.toMatch(/^(## |The first version)/m);
+  });
+
+  it.each([['9.9.9'], ['1.0'], []])('are missing for %s, which stops the release', (...given) => {
+    const { status, stdout, stderr } = readNotes(...given);
+
+    expect(status).toBe(1);
+    expect(stdout).toBe('');
+    expect(stderr).toContain('CHANGELOG.md says nothing of');
+  });
 });
 
 it('lets only the release ask GitHub who it is, and only to publish', () => {
