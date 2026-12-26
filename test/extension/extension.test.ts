@@ -255,14 +255,21 @@ suite('BlaiseDiff', () => {
   });
 
   test('brings the tab back after the window reloads', async () => {
-    // What VS Code does: it opens an empty tab, then hands it over to the extension.
-    const panel = vscode.window.createWebviewPanel(VIEW_TYPE, '', vscode.ViewColumn.One);
-    const firstMessage = new Promise((resolve) => panel.webview.onDidReceiveMessage(resolve));
-    await extension.exports.mainPanel.deserializeWebviewPanel(panel);
-
-    // The page sends it once its script has run, which its security policy must allow.
-    assert.deepEqual(await firstMessage, { type: 'ready' });
-    assert.match(panel.webview.html, new RegExp(`<html lang="${vscode.env.language}"`));
+    /** Returns the first message of the page, or nothing if the tab stays blank. */
+    const bringBack = async () => {
+      // What VS Code does: it opens an empty tab, then hands it over to the extension.
+      const panel = vscode.window.createWebviewPanel(VIEW_TYPE, '', vscode.ViewColumn.One);
+      const firstMessage = new Promise((resolve) => panel.webview.onDidReceiveMessage(resolve));
+      await extension.exports.mainPanel.deserializeWebviewPanel(panel);
+      assert.match(panel.webview.html, new RegExp(`<html lang="${vscode.env.language}"`));
+      const message = await Promise.race([firstMessage, delay(15_000)]);
+      if (message === undefined) panel.dispose();
+      return message;
+    };
+    // The page sends it once its script has run, which its security policy must allow. VS Code can
+    // leave a tab blank when a previous one closed while it was loading: only then, another try.
+    const message = (await bringBack()) ?? (await bringBack()) ?? (await bringBack());
+    assert.deepEqual(message, { type: 'ready' });
   });
 });
 
