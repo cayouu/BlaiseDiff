@@ -1,7 +1,7 @@
 import { mkdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it } from 'vitest';
-import { compare, findFork, readDetails } from '../../src/git/commits.ts';
+import { compare, countLost, findFork, readDetails } from '../../src/git/commits.ts';
 import type { Difference } from '../../src/core/comparison.ts';
 import { GitObjects } from '../../src/git/objects.ts';
 import { makeRepository, showSignatures } from './temporary.ts';
@@ -18,6 +18,26 @@ const describeAll = (differences: readonly Difference[]) =>
   );
 
 const never = new AbortController().signal;
+
+describe.concurrent('countLost', () => {
+  it('counts the commits that nothing else has', async (context) => {
+    const { git, run } = await makeRepository('merge', context);
+    const lost = (ref: string) => countLost(git, `refs/${ref}`);
+    // Merged into `main`, which has them too.
+    context.expect(await lost('heads/feature/export')).toBe(0);
+    context.expect(await lost('tags/v1.0')).toBe(0);
+    context.expect(await lost('heads/feature/search')).toBe(1);
+
+    // A tag that has the name of the branch is another way to its commits.
+    await run('tag', 'feature/search', 'feature/search');
+    context.expect(await lost('heads/feature/search')).toBe(0);
+    context.expect(await lost('tags/feature/search')).toBe(0);
+    await run('branch', '--quiet', '-D', 'feature/search');
+    context.expect(await lost('tags/feature/search')).toBe(1);
+    await run('update-ref', 'refs/remotes/origin/search', 'refs/tags/feature/search');
+    context.expect(await lost('tags/feature/search')).toBe(0);
+  });
+});
 
 describe.concurrent('readDetails', () => {
   it('reads the message, the author and who applied the commit', async (context) => {

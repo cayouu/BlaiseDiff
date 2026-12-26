@@ -54,6 +54,15 @@ export async function isAncestor(git: Git, commit: string, descendant: string): 
   }
 }
 
+/** How many commits no other branch and no other tag has than this one, given by its full name. */
+export async function countLost(git: Git, ref: string): Promise<number> {
+  const [, folder, ...name] = ref.split('/');
+  const folders = folder === 'tags' ? ['--tags', '--branches'] : ['--branches', '--tags'];
+  // Git leaves out the name from the first folder that follows it, and only from that one.
+  const others = [`--exclude=${name.join('/')}`, ...folders, '--remotes', 'HEAD'];
+  return Number(await git(['rev-list', '--count', ref, '--not', ...others]));
+}
+
 /** Whether Git ended with the code that answers no to a question, and not with a failure. */
 const isNo = (error: unknown) => error instanceof Error && 'code' in error && error.code === 1;
 

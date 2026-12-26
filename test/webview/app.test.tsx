@@ -44,6 +44,16 @@ it('says that it is ready, then why it has nothing to show', () => {
   expect(root.textContent).toBe('No Git repository is open.');
 });
 
+it('gives up a merge from its banner', () => {
+  const { takeAsked, receive } = open(scenarios['merge in conflict']);
+  takeAsked();
+  void click(button('Abort'));
+  expect(takeAsked()).toEqual([{ type: 'abort', repository: 'shop' }]);
+  void receive({ type: 'activity', action: 'abort' });
+  void click(button('Abort'));
+  expect(takeAsked()).toEqual([]);
+});
+
 it('shows what comes from the repository as text', () => {
   const html = '<img src="x">';
   const { root } = open([

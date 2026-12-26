@@ -169,16 +169,18 @@ export async function publish(repository: GitRepository, t: Translate): Promise<
     return;
   }
 
-  const remote =
-    remotes.length === 1
-      ? remotes[0]?.name
-      : await vscode.window
-          .showQuickPick(
-            remotes.map(({ name, pushUrl = '' }) => ({ label: name, description: pushUrl })),
-            { placeHolder: t('publish.question', { branch: HEAD.name }) },
-          )
-          .then((picked) => picked?.label);
+  const remote = await chooseRemote(repository, t('publish.question', { branch: HEAD.name }));
   if (remote !== undefined) await repository.push(remote, HEAD.name, true);
+}
+
+/** The only remote, or the one that the user chooses. Missing when they give up. */
+export async function chooseRemote(
+  { state: { remotes } }: GitRepository,
+  question: string,
+): Promise<string | undefined> {
+  if (remotes.length === 1) return remotes[0]?.name;
+  const choices = remotes.map(({ name, pushUrl = '' }) => ({ label: name, description: pushUrl }));
+  return (await vscode.window.showQuickPick(choices, { placeHolder: question }))?.label;
 }
 
 /** What a checkout can move HEAD to. */
@@ -291,8 +293,8 @@ async function follow(
   await repository.setBranchUpstream(name, upstream);
 }
 
-/** The page may show a branch that has just been deleted elsewhere. */
-function findRef(refs: readonly Ref[], ref: string): Ref {
+/** The page may show a branch or a tag that has just been deleted elsewhere. */
+export function findRef(refs: readonly Ref[], ref: string): Ref {
   const found = refs.find((each) => each.ref === ref);
   if (found) return found;
   throw Object.assign(new Error(`There is no ${ref}.`), { gitErrorCode: 'NoRefFound' });
@@ -305,30 +307,42 @@ export async function createBranch(
   commit: string,
   t: Translate,
 ): Promise<void> {
-  const taken = new Set((await readBranches(git)).filter(isLocal).map(({ label }) => label.name));
+  const name = await askName('branch', await readRefs(git, 'refs/heads'), commit, t);
+  if (name !== undefined) await repository.createBranch(name, true, commit);
+}
+
+/** Asks for a name that none of these branches or tags has. Missing when the user gives up. */
+export async function askName(
+  kind: 'branch' | 'tag',
+  others: readonly Ref[],
+  commit: string,
+  t: Translate,
+): Promise<string | undefined> {
+  const taken = new Set(others.map(({ label }) => label.name));
   // Like VS Code: Git refuses the spaces.
   const clean = (typed: string) => typed.trim().replace(/\s+/g, '-');
   const typed = await vscode.window.showInputBox({
-    prompt: t('branch.prompt', { commit: shorten(commit) }),
-    placeHolder: t('branch.placeholder'),
+    prompt: t(`${kind}.prompt`, { commit: shorten(commit) }),
+    placeHolder: t(`${kind}.placeholder`),
     validateInput(value) {
       const name = clean(value);
-      if (taken.has(name)) return t('branch.taken', { name });
+      if (taken.has(name)) return t(`${kind}.taken`, { name });
       if (name === value) return undefined;
       const severity = vscode.InputBoxValidationSeverity.Info;
-      return { message: t('branch.cleaned', { name }), severity };
+      return { message: t(`${kind}.cleaned`, { name }), severity };
     },
   });
-  const name = clean(typed ?? '');
-  if (name !== '') await repository.createBranch(name, true, commit);
+  return clean(typed ?? '') || undefined;
 }
 
-const shorten = (hash: string) => hash.slice(0, 7);
+export const shorten = (hash: string) => hash.slice(0, 7);
 
 const isLocal = ({ label: { kind } }: Ref) => kind === 'branch' || kind === 'currentBranch';
 
-async function readBranches(git: Git): Promise<Ref[]> {
-  const folders = ['refs/heads', 'refs/remotes'];
+const readBranches = (git: Git) => readRefs(git, 'refs/heads', 'refs/remotes');
+
+/** Reads the branches and the tags, or only those of some folders. */
+export async function readRefs(git: Git, ...folders: string[]): Promise<Ref[]> {
   return parseRefs(String(await git(['for-each-ref', `--format=${REF_FORMAT}`, ...folders])));
 }
 

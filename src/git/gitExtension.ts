@@ -50,6 +50,14 @@ export interface GitRepository {
   createBranch(name: string, checkout: boolean, ref?: string): Promise<void>;
   /** Makes a branch follow another one, such as `origin/main`. */
   setBranchUpstream(name: string, upstream: string): Promise<void>;
+  /** Without `force`, Git refuses when the current branch does not have the commits. */
+  deleteBranch(name: string, force?: boolean): Promise<void>;
+  /** Merges a branch into the current one. */
+  merge(ref: string): Promise<void>;
+  mergeAbort(): Promise<void>;
+  /** An empty message makes a tag that has none. */
+  tag(name: string, message: string, ref?: string): Promise<void>;
+  deleteTag(name: string): Promise<void>;
 
   /** Without a message, Git names the commit that the changes were on. */
   createStash(options: { message?: string; includeUntracked: boolean }): Promise<void>;

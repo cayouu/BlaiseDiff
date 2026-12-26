@@ -119,7 +119,7 @@ const nothing = { label: 'commit.staged', all: false, count: 0 } as const;
 function findStashObstacle({ commit, groups, operation }: Repository) {
   if (groups.conflicts.length > 0) return 'stash.conflicts';
   // Git would forget the merge.
-  if (operation !== undefined) return 'stash.operation';
+  if (operation !== undefined) return 'operation.first';
   // Git needs a commit to go back to.
   if (commit === undefined) return 'stash.noCommit';
   return undefined;

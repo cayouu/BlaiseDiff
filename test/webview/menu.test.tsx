@@ -39,9 +39,10 @@ describe('the menu of a commit', () => {
       `Actions on ${hashOf(2).slice(0, 7)}`,
     );
     expect(menuItems()).toEqual([
-      ...['Checkout', 'New branch…', 'Compare with the working tree', 'Copy the hash'],
-      ...['Checkout', 'Compare with main', 'Show only this branch', 'Copy the name'],
+      ...['Checkout', 'New branch…', 'New tag…', 'Compare with the working tree', 'Copy the hash'],
+      ...['Checkout', 'Merge into main', 'Compare with main', 'Show only this branch'],
       'Copy the name',
+      ...['Copy the name', 'Push the tag', 'Delete the tag…'],
     ]);
     expect(textsOf('.menu .heading')).toEqual(['origin/main', 'v1.0']);
     // The row stays marked: it is not always the selected one.
@@ -52,7 +53,7 @@ describe('the menu of a commit', () => {
   it('does what the user chooses, then closes', () => {
     const { takeAsked } = openQuiet();
     const commit = hashOf(1);
-    for (const name of ['Checkout', 'New branch…', 'Copy the hash']) {
+    for (const name of ['Checkout', 'New branch…', 'New tag…', 'Copy the hash']) {
       void rightClick(find('#commit-2'));
       void click(menuItem(name));
       expect(isMenuOpen()).toBe(false);
@@ -60,6 +61,7 @@ describe('the menu of a commit', () => {
     expect(takeAsked()).toEqual([
       { type: 'checkout', repository, commit },
       { type: 'createBranch', repository, commit },
+      { type: 'createTag', repository, commit },
       { type: 'copy', repository, commit },
     ]);
   });
@@ -134,7 +136,7 @@ describe('the menu of a branch or of a tag', () => {
     ]);
 
     void rightClick(label(3, 'v1.0'));
-    expect(menuItems()).toEqual(['Copy the name']);
+    expect(menuItems()).toEqual(['Copy the name', 'Push the tag', 'Delete the tag…']);
     void click(menuItem('Copy the name'));
     void rightClick(label(3, 'origin/main'));
     void click(menuItem('Checkout'));
@@ -144,7 +146,47 @@ describe('the menu of a branch or of a tag', () => {
     ]);
   });
 
-  it('does not offer to check out the current branch', () => {
+  it('merges it into the current one, or deletes it', () => {
+    const { takeAsked, receive } = openQuiet();
+    const target = { repository, ref: 'refs/heads/feature/export' };
+    void rightClick(label(5, 'feature/export'));
+    void click(menuItem('Merge into main'));
+    void rightClick(label(5, 'feature/export'));
+    void click(menuItem('Delete the branch…'));
+    expect(takeAsked()).toEqual([
+      { type: 'merge', ...target },
+      { type: 'deleteBranch', ...target },
+    ]);
+
+    // The remote keeps its own branches: BlaiseDiff only merges them.
+    void rightClick(label(5, 'origin/feature/export'));
+    expect(menuItems()).not.toContain('Delete the branch…');
+    void press('Escape');
+
+    void receive(state({ operation: 'rebase', branch: undefined }));
+    void rightClick(label(5, 'feature/export'));
+    const merge = menuItem(`Merge into ${hashOf(0).slice(0, 7)}`);
+    expect(isDisabled(merge)).toBe(true);
+    expect(reasonOf(merge)).toBe('Finish or abort the operation in progress first');
+  });
+
+  it('pushes or deletes a tag', () => {
+    const { takeAsked, receive } = openQuiet();
+    const target = { repository, ref: 'refs/tags/v1.0' };
+    void rightClick(label(3, 'v1.0'));
+    void click(menuItem('Push the tag'));
+    void rightClick(label(3, 'v1.0'));
+    void click(menuItem('Delete the tag…'));
+    expect(takeAsked()).toEqual([
+      { type: 'pushTag', ...target },
+      { type: 'deleteTag', ...target },
+    ]);
+    void receive(state({ hasRemote: false }));
+    void rightClick(label(3, 'v1.0'));
+    expect(menuItems()).toEqual(['Copy the name', 'Delete the tag…']);
+  });
+
+  it('neither checks out nor deletes the current branch', () => {
     openQuiet();
     void rightClick(label(1, 'main'));
     expect(menuItems()).toEqual(['Show only this branch', 'Copy the name']);
@@ -219,6 +261,7 @@ describe('the menu', () => {
     void press('ArrowUp');
     expect(document.activeElement).toBe(menuItem('Copy the hash'));
     void press('Home');
+    void press('ArrowDown');
     // A letter goes to the next item that starts with it.
     void press('c');
     expect(document.activeElement).toBe(menuItem('Compare with the working tree'));

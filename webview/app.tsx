@@ -82,7 +82,15 @@ export function App({ host, locale }: AppProps) {
         <div class="progress" role="progressbar" aria-label={t(`activity.${action}`)} />
       )}
       {problem?.repository === shown.id && <ProblemBanner problem={problem} post={post} t={t} />}
-      {shown.operation && <OperationBanner operation={shown.operation} post={post} t={t} />}
+      {shown.operation && (
+        <OperationBanner
+          repository={shown.id}
+          operation={shown.operation}
+          isBusy={action !== undefined}
+          post={post}
+          t={t}
+        />
+      )}
       <Panes
         key={shown.id}
         repository={shown}

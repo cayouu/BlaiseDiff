@@ -93,6 +93,12 @@ function describeCommit(props: CommitMenuProps, labels: readonly Label[]): MenuS
           disabled: isBusy,
           onPress: () => post({ type: 'createBranch', repository: id, commit }),
         },
+        {
+          name: t('tag.name'),
+          icon: 'tag',
+          disabled: isBusy,
+          onPress: () => post({ type: 'createTag', repository: id, commit }),
+        },
       ],
     },
     { items: [...describeComparisons(props), describeCopy(props)] },
@@ -155,6 +161,7 @@ function describeRef({ kind, name }: RefLabel, props: CommitMenuProps): MenuSect
   const { id } = repository;
   const ref = `${folders[kind]}/${name}`;
   const items: MenuItem[] = [];
+  const { branch, commit = '', operation } = repository;
   if (kind === 'branch' || kind === 'remoteBranch') {
     items.push({
       name: t('checkout.name'),
@@ -162,10 +169,17 @@ function describeRef({ kind, name }: RefLabel, props: CommitMenuProps): MenuSect
       disabled: isBusy,
       onPress: () => post({ type: 'checkoutBranch', repository: id, branch: ref }),
     });
-    const { branch, commit = '' } = repository;
+    const head = branch ?? commit.slice(0, 7);
+    items.push({
+      name: t('merge.name', { into: head }),
+      icon: 'git-merge',
+      disabled: isBusy || commit === '' || operation !== undefined,
+      reason: operation && t('operation.first'),
+      onPress: () => post({ type: 'merge', repository: id, ref }),
+    });
     const current = branch === undefined ? commit : `refs/heads/${branch}`;
     items.push({
-      name: t('menu.compareWith', { name: branch ?? commit.slice(0, 7) }),
+      name: t('menu.compareWith', { name: head }),
       icon: 'git-compare',
       disabled: commit === '',
       // What the branch brings since it left the current one, as in a pull request.
@@ -185,5 +199,22 @@ function describeRef({ kind, name }: RefLabel, props: CommitMenuProps): MenuSect
     icon: 'copy',
     onPress: () => post({ type: 'copyName', repository: id, ref }),
   });
+  if (kind === 'tag' && repository.hasRemote) {
+    items.push({
+      name: t('pushTag.name'),
+      icon: 'repo-push',
+      disabled: isBusy,
+      onPress: () => post({ type: 'pushTag', repository: id, ref }),
+    });
+  }
+  if (kind === 'tag' || kind === 'branch') {
+    const type = kind === 'tag' ? 'deleteTag' : 'deleteBranch';
+    items.push({
+      name: t(`${type}.name`),
+      icon: 'trash',
+      disabled: isBusy,
+      onPress: () => post({ type, repository: id, ref }),
+    });
+  }
   return { heading: { icon: labelIcons[kind], kind: t(`label.${kind}`), name }, items };
 }
