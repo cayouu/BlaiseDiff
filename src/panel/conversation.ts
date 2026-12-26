@@ -91,6 +91,12 @@ export class Conversation implements vscode.Disposable {
     for (const question of this.#questions.values()) question.abort();
   }
 
+  /** Shows a repository. The page then needs the message that the user was writing for it. */
+  showRepository(repository: GitRepository): void {
+    this.#draft = undefined;
+    this.#dependencies.repositories.show(idOf(repository));
+  }
+
   /** Shows the commits of a repository that changed a file, a folder or lines, and only them. */
   showHistoryOf(repository: GitRepository, search: Search): void {
     this.#read(repository, (commits) => commits.search(search));
@@ -170,8 +176,7 @@ export class Conversation implements vscode.Disposable {
 
     switch (message.type) {
       case 'show':
-        this.#draft = undefined;
-        repositories.show(id);
+        this.showRepository(repository);
         break;
       case 'open': {
         const { group, path, pin } = message;

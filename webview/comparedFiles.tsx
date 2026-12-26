@@ -52,6 +52,13 @@ export function ComparedFiles(props: ComparedFilesProps) {
     },
     [t],
   );
+  const describeEnd = useCallback(
+    ({ lines, status }: ComparedFile) => {
+      if (status === 'untracked') return '';
+      return lines ? sayLines(lines, t).join(', ') : t('files.binary');
+    },
+    [t],
+  );
   if (files.length === 0) return <p>{t('files.none')}</p>;
 
   const total = { added: 0, removed: 0 };
@@ -79,6 +86,7 @@ export function ComparedFiles(props: ComparedFilesProps) {
       onOpen={onOpen}
       onCommand={(_, path) => onHistory(path)}
       renderEnd={renderEnd}
+      describeEnd={describeEnd}
       t={t}
     />
   );
@@ -89,6 +97,12 @@ interface LinesProps {
   removed: number;
   t: Translate;
 }
+
+/** How many lines changed, in words. */
+const sayLines = ({ added, removed }: Omit<LinesProps, 't'>, t: Translate) => [
+  ...(added > 0 ? [t('files.added', { count: added })] : []),
+  ...(removed > 0 ? [t('files.removed', { count: removed })] : []),
+];
 
 /** How many lines changed. */
 function Lines({ added, removed, t }: LinesProps) {

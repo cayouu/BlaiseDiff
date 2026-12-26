@@ -5,13 +5,25 @@ import { pathIn } from '../git/changes.ts';
 import type { GitRepository } from '../git/gitExtension.ts';
 import type { Problem, Search } from '../protocol.ts';
 import { Conversation, type ConversationDependencies } from './conversation.ts';
-import { renderHtml } from './html.ts';
+import { renderHtml, TAB_ICON } from './html.ts';
 
 const TITLE = 'BlaiseDiff';
 
 interface Dependencies extends ConversationDependencies {
   extensionUri: vscode.Uri;
   locale: Locale;
+}
+
+/** VS Code shows a tab of BlaiseDiff: when no panel has it, VS Code is about to hand it over. */
+function isComingBack(): boolean {
+  return vscode.window.tabGroups.all
+    .flatMap((group) => group.tabs)
+    .some(
+      ({ input, isActive }) =>
+        isActive &&
+        input instanceof vscode.TabInputWebview &&
+        input.viewType.endsWith(MainPanel.viewType),
+    );
 }
 
 /** The BlaiseDiff tab. There is at most one per window. */
@@ -30,15 +42,31 @@ export class MainPanel implements vscode.Disposable, vscode.WebviewPanelSerializ
     this.#failures = dependencies.queue.onDidFail((problem) => this.#notify(problem));
   }
 
-  /** Opens the tab, or brings it to the front when it is already open. */
-  open(): void {
+  /**
+   * Opens the tab, or brings it to the front when it is already open. The tab takes the focus,
+   * unless what the user is in keeps it.
+   */
+  open({ preserveFocus = false } = {}): void {
     if (this.#panel) {
-      this.#panel.reveal();
+      this.#panel.reveal(undefined, preserveFocus);
       return;
     }
-    this.#attach(
-      vscode.window.createWebviewPanel(MainPanel.viewType, TITLE, vscode.ViewColumn.Active),
-    );
+    const where = { viewColumn: vscode.ViewColumn.Active, preserveFocus };
+    this.#attach(vscode.window.createWebviewPanel(MainPanel.viewType, TITLE, where));
+  }
+
+  /**
+   * Opens the tab with the list of the activity bar, which keeps the focus. After a reload, VS Code
+   * shows the tab of before, then hands it over: that tab is the one, and no other is opened.
+   */
+  accompany(): void {
+    if (this.#panel || !isComingBack()) this.open({ preserveFocus: true });
+  }
+
+  /** Opens the tab on a repository. */
+  showRepository(repository: GitRepository): void {
+    this.open();
+    this.#conversation?.showRepository(repository);
   }
 
   /** Opens the tab on the commits that changed a file or a folder, and only on them. */
@@ -95,7 +123,7 @@ export class MainPanel implements vscode.Disposable, vscode.WebviewPanelSerializ
       this.#conversation = undefined;
     });
 
-    panel.iconPath = new vscode.ThemeIcon('git-commit');
+    panel.iconPath = vscode.Uri.joinPath(this.#dependencies.extensionUri, TAB_ICON);
     webview.options = {
       enableScripts: true,
       enableForms: false,

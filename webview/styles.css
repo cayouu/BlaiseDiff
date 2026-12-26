@@ -791,7 +791,7 @@ button:is(.primary, .secondary):focus-visible {
   color: var(--vscode-gitDecoration-untrackedResourceForeground);
 }
 
-/* These colours are for the background of the tab. */
-:focus-within > .file[aria-selected='true'] :is(.status, .added, .removed) {
+/* These colours are for the background of the tab: a selected row has its own. */
+.file[aria-selected='true'] :is(.status, .added, .removed) {
   color: inherit;
 }

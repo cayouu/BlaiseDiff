@@ -44,6 +44,12 @@ export function pathIn(repository: GitRepository, file: Uri): string {
   return relative(repository.rootUri.fsPath, file.fsPath).replaceAll(sep, '/');
 }
 
+/** The folder of a repository, written the way VS Code writes a folder. */
+export function pathOf(repository: GitRepository): string {
+  // VS Code gives the drive of Windows in lower case, and writes it in upper case.
+  return repository.rootUri.fsPath.replace(/^[a-z](?=:)/, (drive) => drive.toUpperCase());
+}
+
 /**
  * What the tab lists for the user to choose a repository, always in the same order: VS Code opens
  * several at the same time. When two folders have the same name, the one of their parent helps.
@@ -74,16 +80,30 @@ export function groupChanges(state: GitRepositoryState): Record<GroupName, reado
   };
 }
 
+/** Where a repository is: on a branch, which may follow a remote one, or else on a commit. */
+export function describeHead({
+  state: { HEAD },
+}: GitRepository): Pick<Repository, 'branch' | 'tag' | 'commit' | 'upstream'> {
+  const attached = HEAD?.type === 0;
+  // A branch can follow another local one, whose remote is `.`: there is nothing to push then.
+  const upstream = HEAD?.upstream?.remote === '.' ? undefined : HEAD?.upstream;
+  return {
+    branch: attached ? HEAD.name : undefined,
+    tag: attached ? undefined : HEAD?.name,
+    commit: HEAD?.commit,
+    upstream: upstream && {
+      name: `${upstream.remote}/${upstream.name}`,
+      ahead: HEAD?.ahead ?? 0,
+      behind: HEAD?.behind ?? 0,
+    },
+  };
+}
+
 /** What the tab shows of a repository. */
 export function describeRepository(
   repository: GitRepository,
   operation: Repository['operation'],
 ): Repository {
-  const { HEAD, remotes } = repository.state;
-  const attached = HEAD?.type === 0;
-  // A branch can follow another local one, whose remote is `.`: there is nothing to push then.
-  const upstream = HEAD?.upstream?.remote === '.' ? undefined : HEAD?.upstream;
-
   const groups = groupChanges(repository.state);
   const describe = (changes: readonly GitChange[]) =>
     changes.map((change): FileChange => {
@@ -98,15 +118,8 @@ export function describeRepository(
 
   return {
     id: idOf(repository),
-    branch: attached ? HEAD.name : undefined,
-    tag: attached ? undefined : HEAD?.name,
-    commit: HEAD?.commit,
-    hasRemote: remotes.length > 0,
-    upstream: upstream && {
-      name: `${upstream.remote}/${upstream.name}`,
-      ahead: HEAD?.ahead ?? 0,
-      behind: HEAD?.behind ?? 0,
-    },
+    ...describeHead(repository),
+    hasRemote: repository.state.remotes.length > 0,
     operation,
     groups: {
       conflicts: describe(groups.conflicts),

@@ -4,6 +4,7 @@
   "command.showFileHistory.title": "Show File History",
   "command.showLineHistory.title": "Show Line History",
   "command.toggleInlineBlame.title": "Toggle Inline Blame",
+  "view.repositories.name": "Repositories",
   "configuration.baseBranch.description": "The branch to compare yours with, such as `main` or `origin/develop`. When it is empty or missing from the repository, BlaiseDiff takes the default branch of the remote, or else `main` or `master`.",
   "configuration.detailsPosition.description": "Where the tab shows what the selected row is about: the files to commit, a commit or a comparison.",
   "configuration.detailsPosition.beside": "Beside the list of commits. In a narrow tab, below it.",

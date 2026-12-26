@@ -6,6 +6,7 @@
   "private": true,
   "publisher": "blaise-aftiss",
   "license": "MIT",
+  "icon": "media/icon.png",
   "type": "module",
   "repository": {
     "type": "git",
@@ -36,10 +37,29 @@
     }
   },
   "activationEvents": [
+    "onStartupFinished",
     "onFileSystem:blaisediff",
     "onWebviewPanel:blaisediff.main"
   ],
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "blaisediff",
+          "title": "BlaiseDiff",
+          "icon": "media/activity-bar.svg"
+        }
+      ]
+    },
+    "views": {
+      "blaisediff": [
+        {
+          "id": "blaisediff.repositories",
+          "name": "%view.repositories.name%",
+          "icon": "media/activity-bar.svg"
+        }
+      ]
+    },
     "commands": [
       {
         "command": "blaisediff.open",

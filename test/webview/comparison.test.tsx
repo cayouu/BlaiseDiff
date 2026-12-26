@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { branches, hashOf, simulate } from '../../bench/page/commits.ts';
 import { comparisons, scenarios } from '../../bench/page/scenarios.ts';
-import { button, choose, click, find, open, press, state, textsOf } from './tools.tsx';
+import { button, choose, click, find, open, press, rowNames, state, textsOf } from './tools.tsx';
 
 const repository = 'shop';
 const disk = 'workingTree';
@@ -67,6 +67,10 @@ describe('two rows', () => {
     expect(answerAll()).toContainEqual(compare);
     expect(selected()).toEqual(['commit-0', 'commit-4']);
     expect(textsOf('.comparison [data-path]')).toEqual(['MREADME.md +4−2', 'Unotes.txt']);
+    expect(rowNames('.comparison')).toEqual([
+      'README.md, Modified, 4 lines added, 2 lines removed',
+      'notes.txt, Untracked',
+    ]);
     expect(button('Swap the two sides').getAttribute('aria-disabled')).toBe('true');
 
     void receive(state({}));

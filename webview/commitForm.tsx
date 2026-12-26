@@ -59,13 +59,18 @@ export function CommitForm({ repository, draft: received, action, post, t }: Com
           {t('commit.amend')}
         </label>
       )}
-      {warning !== undefined && <p class="hint">{warning}</p>}
+      {warning !== undefined && (
+        <p id={HINT} class="hint">
+          {warning}
+        </p>
+      )}
       <div class="buttons">
         {(choices.length > 0 ? choices : [nothing]).map(({ label, all, count }, index) => (
           <Button
             key={label}
             class={index === 0 ? 'primary' : 'secondary'}
             disabled={!isReady || choices.length === 0}
+            describedBy={warning === undefined ? undefined : HINT}
             onPress={() => commit(all)}
           >
             {t(label, { count })}
@@ -77,6 +82,9 @@ export function CommitForm({ repository, draft: received, action, post, t }: Com
 }
 
 const nothing = { label: 'commit.staged', all: false, count: 0 } as const;
+
+/** The `id` of what the user should know before they commit, which the buttons refer to. */
+const HINT = 'commit-hint';
 
 /** Why the user cannot commit, or what they should know before. */
 function findWarning(

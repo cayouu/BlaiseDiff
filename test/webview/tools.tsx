@@ -58,6 +58,18 @@ export function find(selector: string): HTMLElement {
 export const textsOf = (selector: string) =>
   [...document.querySelectorAll(selector)].map(({ textContent }) => textContent.trim());
 
+/** What a screen reader says of each file, in the part of the page that this selector matches. */
+export const rowNames = (within: string) =>
+  [...document.querySelectorAll(`${within} [role="row"]`)].map((row) =>
+    row.getAttribute('aria-label'),
+  );
+
+/** What a screen reader says of each icon that stands for a word, there. */
+export const iconNames = (within: string) =>
+  [...document.querySelectorAll(`${within} .codicon[role="img"]`)].map((icon) =>
+    icon.getAttribute('aria-label'),
+  );
+
 export const messageBox = () => find('textarea') as HTMLTextAreaElement;
 
 export function button(name: string): HTMLElement {

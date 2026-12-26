@@ -8,9 +8,11 @@ import {
   click,
   doubleClick,
   find,
+  iconNames,
   messageBox,
   open,
   press,
+  rowNames,
   state,
   textsOf,
   type,
@@ -136,6 +138,30 @@ describe('the files', () => {
     expect(document.activeElement).toBe(find('[data-path="a"] [data-command="stage"]'));
   });
 
+  it('have a name for a screen reader, which leaves their buttons out', () => {
+    const { receive } = open(scenarios.changes);
+    expect(rowNames('[data-list="staged"]')).toEqual([
+      'total.ts, src/cart, Modified',
+      'export.ts, src/cart, Renamed from src/export.ts',
+      'été 2026.md, docs, Added',
+    ]);
+    expect(rowNames('[data-list="untracked"]')).toEqual([
+      'discount.ts, src/cart, Untracked',
+      'notes.txt, Untracked',
+    ]);
+    // On the row, a screen reader would read the tooltip after the name: the cells have it.
+    const notes = '[data-list="untracked"] [data-path="notes.txt"]';
+    expect(find(notes).title).toBe('');
+    expect(find(`${notes} .path`).title).toBe('notes.txt\nUntracked');
+    expect(find(`${notes} .status`).title).toBe('Untracked');
+
+    void receive(...scenarios['merge in conflict']);
+    expect(rowNames('[data-list="conflicts"]')).toEqual([
+      'total.ts, src/cart, Changed on both sides',
+      'cart.js, src/legacy, Deleted on their side',
+    ]);
+  });
+
   it('leave the focus where the user put it', () => {
     const { receive } = open([state({ groups: modified('a', 'b') })]);
     file('a').focus();
@@ -195,6 +221,21 @@ describe('the commit', () => {
     expect(takeAsked()).toMatchObject([{ type: 'commit', draft: { amend: false }, all: false }]);
   });
 
+  it('tells a screen reader why it is impossible, on the buttons that would make it', () => {
+    const { receive } = open(scenarios.changes);
+    const reasons = () =>
+      [...document.querySelectorAll('.commit button')].map((choice) => {
+        const hint = choice.getAttribute('aria-describedby');
+        return hint === null ? undefined : document.getElementById(hint)?.textContent;
+      });
+    expect(reasons()).toEqual([undefined, undefined]);
+
+    void receive(...scenarios['merge in conflict']);
+    const why = 'Resolve the conflicts and stage the files before you commit.';
+    expect(find('.commit .hint').textContent).toBe(why);
+    expect(reasons()).toEqual([why]);
+  });
+
   it.each<[string, HostMessage[]]>([
     ['without a message', [{ type: 'draft', ...draft(' \n') }]],
     ['while another action runs', [{ type: 'activity', action: 'stage' }]],
@@ -233,6 +274,13 @@ describe('the toolbar', () => {
   ])('disables what makes no sense with %s', (_situation, differences, disabled) => {
     open([state(differences)]);
     expect(textsOf('.sync button').filter(isDisabled)).toEqual(disabled);
+  });
+
+  it('says what the icons of the repository and of the branch stand for', () => {
+    open([state({})]);
+    expect(iconNames('.toolbar .repository')).toEqual(['Repository']);
+    expect(iconNames('.toolbar .head')).toEqual(['Current branch']);
+    expect(find('.toolbar .head').textContent).toContain('main');
   });
 
   it('switches to another repository', () => {
