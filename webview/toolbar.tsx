@@ -92,7 +92,7 @@ function RepositoryName({ all, id, onChoose, t }: RepositoryNameProps) {
   if (all.length === 1) {
     return (
       <span class="repository">
-        <Icon name="repo" /> <bdi>{all[0]?.name}</bdi>
+        <Icon name="repo" label={t('repositories.choose')} /> <bdi>{all[0]?.name}</bdi>
       </span>
     );
   }
@@ -123,7 +123,7 @@ function Head({ repository, t }: { repository: Repository; t: Translate }) {
   }
   return (
     <span class="head">
-      <Icon name="git-branch" />{' '}
+      <Icon name="git-branch" label={t('head.branch')} />{' '}
       <bdi dir="ltr" title={t('head.branch')}>
         {branch}
       </bdi>

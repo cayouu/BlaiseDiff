@@ -10,9 +10,11 @@ import {
   click,
   doubleClick,
   find,
+  iconNames,
   messageBox,
   open,
   press,
+  rowNames,
   state,
   textsOf,
   type,
@@ -66,6 +68,9 @@ describe('the commits', () => {
     expect(textsOf('#commit-1 .label')).toEqual(['main']);
     expect(textsOf('#commit-3 .label')).toEqual(['origin/main', 'v1.0']);
     expect(find('#commit-3 .labels').title).toBe('origin/main (Remote branch)\nv1.0 (Tag)');
+    // A screen reader says what the icon of a label shows.
+    expect(iconNames('#commit-1 .label')).toEqual(['Current branch']);
+    expect(iconNames('#commit-3 .label')).toEqual(['Remote branch', 'Tag']);
     expect(textsOf('#commit-2 .author, #commit-2 .date')).toEqual(['Grace Hopper', 'yesterday']);
   });
 
@@ -186,6 +191,26 @@ describe('a commit', () => {
 
     void click(row(3));
     expect(textsOf('.details h1, .details h2, .details .message')).toEqual(['Compute the total']);
+  });
+
+  it('names its files for a screen reader, with the lines that changed', () => {
+    const { answerAll } = openAnswered(scenarios.changes);
+    void click(row(1));
+    answerAll();
+    expect(rowNames('.details')).toEqual([
+      'cart.ts, src/cart, Modified, 48 lines added, 12 lines removed',
+      'discount.ts, src/cart, Added, 120 lines added',
+      'discount.js, src/legacy, Deleted, 1,240 lines removed',
+    ]);
+    expect(iconNames('.details .label')).toEqual([]);
+
+    void click(row(5));
+    answerAll();
+    expect(rowNames('.details').slice(0, 2)).toEqual([
+      'logo.png, images, Modified, Binary',
+      'item.ts, src/cart, Renamed from src/item.ts',
+    ]);
+    expect(iconNames('.details .label')).toEqual(['Branch', 'Remote branch', 'Tag', 'Tag']);
   });
 
   it('opens the changes of a file, or of all of them', () => {

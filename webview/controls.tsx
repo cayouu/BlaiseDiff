@@ -1,7 +1,18 @@
 import type { ComponentChildren } from 'preact';
 
-export function Icon({ name }: { name: string }) {
-  return <span class={`codicon codicon-${name}`} aria-hidden="true" />;
+interface IconProps {
+  name: string;
+  /** What a screen reader says of an icon that stands for a word. Without it, it says nothing. */
+  label?: string;
+}
+
+export function Icon({ name, label }: IconProps) {
+  const shape = `codicon codicon-${name}`;
+  return label === undefined ? (
+    <span class={shape} aria-hidden="true" />
+  ) : (
+    <span class={shape} role="img" aria-label={label} />
+  );
 }
 
 interface ButtonProps {
@@ -9,18 +20,22 @@ interface ButtonProps {
   title?: string;
   /** Read aloud instead of the content, for a button that only has an icon. */
   label?: string;
+  /** The `id` of a text that a screen reader says after the name: why it is disabled, for one. */
+  describedBy?: string | undefined;
   disabled?: boolean;
   onPress: () => void;
   children: ComponentChildren;
 }
 
 /** Unlike with the `disabled` attribute, a disabled button keeps the focus. */
-export function Button({ disabled = false, label, onPress, children, ...others }: ButtonProps) {
+export function Button(props: ButtonProps) {
+  const { disabled = false, label, describedBy, onPress, children, ...others } = props;
   return (
     <button
       type="button"
       {...others}
       aria-label={label}
+      aria-describedby={describedBy}
       aria-disabled={disabled}
       onClick={() => {
         if (!disabled) onPress();

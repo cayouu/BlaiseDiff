@@ -19,15 +19,21 @@ BlaiseDiff has its own entry in the activity bar: it opens the tab, and lists th
 
 Changes open in the diff editor of VS Code. The details of a commit are beside the list, or below it with the `blaisediff.detailsPosition` setting. The tab speaks English and French. No account, no telemetry.
 
-| Key                                      | What it does                                               |
-| ---------------------------------------- | ---------------------------------------------------------- |
-| <kbd>Ctrl</kbd>+<kbd>F</kbd>             | Goes to the search field (<kbd>Cmd</kbd> on a Mac)         |
-| <kbd>Enter</kbd> in the search field     | Searches at once                                           |
-| <kbd>Esc</kbd> in the search field       | Clears the words, and goes back to the list                |
-| <kbd>↑</kbd> <kbd>↓</kbd> in the list    | Goes to the next commit; with Shift, compares the two ends |
-| <kbd>Enter</kbd> in the list             | Goes to the files of the commit                            |
-| <kbd>Esc</kbd> in the files              | Goes back to the list                                      |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> in the list | Copies the hash of the commit                              |
+| Key                                             | What it does                                                            |
+| ----------------------------------------------- | ----------------------------------------------------------------------- |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd>                    | Goes to the search field (<kbd>Cmd</kbd> on a Mac)                      |
+| <kbd>Enter</kbd> in the search field            | Searches at once                                                        |
+| <kbd>Esc</kbd> in the search field              | Clears the words, and goes back to the list                             |
+| <kbd>↑</kbd> <kbd>↓</kbd> in the list           | Goes to the next commit; with Shift, compares the two ends              |
+| <kbd>Enter</kbd> in the list                    | Goes to the files of the commit                                         |
+| <kbd>↑</kbd> <kbd>↓</kbd> in the files          | Goes to the next file; with Shift, selects up to it                     |
+| <kbd>Enter</kbd> in the files                   | Opens the changes of the file, to stay open                             |
+| <kbd>Space</kbd> in the files                   | Opens them until another file opens; with Ctrl, selects the file or not |
+| <kbd>Esc</kbd> in the files                     | Goes back to the list                                                   |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> in the list        | Copies the hash of the commit                                           |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in the message | Commits, like the first button under it                                 |
+
+The Tab key reaches everything else: nothing in the tab needs a mouse. Its colours are those of your theme, high contrast included.
 
 ## Development
 
@@ -53,6 +59,12 @@ The extension has two halves, which only exchange the messages of [`src/protocol
 | `l10n/`    | The messages, in each language                                                                                                |
 | `media/`   | The logo, and its drop for the activity bar and for the tab                                                                   |
 | `bench/`   | The test bench                                                                                                                |
+
+### Release
+
+A tag such as `v1.0.0`, on a commit of `main` and with the version of `package.json`, starts the [release workflow](.github/workflows/release.yml). It runs the jobs of the CI on that commit, then publishes the package that they made to the Visual Studio Marketplace.
+
+No token is stored. The workflow uses [trusted publishing](https://code.visualstudio.com/api/working-with-extensions/publishing-extension): GitHub signs which workflow runs, and the Marketplace accepts it if the `blaise-aftiss` publisher has a policy for this repository, the `release.yml` workflow and the `marketplace` environment.
 
 ## License
 

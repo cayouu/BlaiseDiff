@@ -15,7 +15,7 @@ export function Labels({ labels, t }: LabelsProps) {
     <span class="labels" title={names.join('\n')}>
       {labels.map(({ kind, name }) => (
         <span key={`${kind} ${name}`} class="label" data-kind={kind}>
-          <Icon name={icons[kind]} />
+          <Icon name={icons[kind]} label={t(`label.${kind}`)} />
           <bdi dir="ltr">{name}</bdi>
         </span>
       ))}

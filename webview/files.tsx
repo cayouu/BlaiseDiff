@@ -20,6 +20,8 @@ interface FileListProps<File extends FileChange> {
   onCommand?: (command: string, path: string) => void;
   /** What comes after the name of a file. A new function makes the list draw every row again. */
   renderEnd: (file: File, row: RowState) => ComponentChildren;
+  /** What a screen reader says of it, when it is more than the status. As stable as `renderEnd`. */
+  describeEnd?: ((file: File) => string) | undefined;
   t: Translate;
 }
 
@@ -43,6 +45,7 @@ export function FileList<File extends FileChange>({
   onOpen,
   onCommand,
   renderEnd,
+  describeEnd,
   t,
 }: FileListProps<File>) {
   const paths = pathsOf(files);
@@ -122,6 +125,7 @@ export function FileList<File extends FileChange>({
               count={isSelected && selection ? selection.paths.size : 1}
               tabIndex={file.path === active ? 0 : -1}
               renderEnd={renderEnd}
+              describeEnd={describeEnd}
               t={t}
             />
           );
@@ -135,31 +139,35 @@ interface FileRowProps<File> extends RowState {
   file: File;
   isSelected: boolean;
   renderEnd: (file: File, row: RowState) => ComponentChildren;
+  describeEnd: ((file: File) => string) | undefined;
   t: Translate;
 }
 
 function FileRow<File extends FileChange>(props: FileRowProps<File>) {
-  const { file, isSelected, count, tabIndex, renderEnd, t } = props;
+  const { file, isSelected, count, tabIndex, renderEnd, describeEnd, t } = props;
   // Preact skips what does not change: a click changes two rows, among thousands sometimes.
   return useMemo(() => {
     const { path, from = '', status } = file;
     const name = path.slice(path.lastIndexOf('/') + 1);
     const folder = path.slice(0, -name.length - 1);
     const label = t(`status.${status}`, { from });
+    // Without a name of its own, the row would be read with every button that it has.
+    const spoken = [name, folder, label, describeEnd?.(file) ?? ''].filter((part) => part !== '');
     return (
       <div
         role="row"
         class="row file"
+        aria-label={spoken.join(', ')}
         aria-selected={isSelected}
         tabIndex={tabIndex}
-        title={`${path}\n${label}`}
         data-path={path}
         data-status={status}
       >
-        <span role="gridcell" class="status" aria-label={label}>
+        {/* The tooltips are on the cells: on the row, they would be read after its name. */}
+        <span role="gridcell" class="status" aria-label={label} title={label}>
           {letters[status]}
         </span>
-        <span role="gridcell" class="path">
+        <span role="gridcell" class="path" title={`${path}\n${label}`}>
           <bdi dir="ltr" class="name">
             {name}
           </bdi>{' '}
@@ -170,7 +178,7 @@ function FileRow<File extends FileChange>(props: FileRowProps<File>) {
         {renderEnd(file, { count, tabIndex })}
       </div>
     );
-  }, [file, isSelected, count, tabIndex, renderEnd, t]);
+  }, [file, isSelected, count, tabIndex, renderEnd, describeEnd, t]);
 }
 
 /** The letters of Git and of VS Code. */
