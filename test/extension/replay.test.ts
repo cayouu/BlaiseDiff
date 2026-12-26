@@ -161,7 +161,7 @@ suite('A commit applied again', () => {
     await stopsOn('cherryPick', 'Add a discount', 1);
     await resolve();
     const draft = { text: 'My discount', amend: false };
-    page.ask({ type: 'commit', repository, draft, all: false });
+    page.ask({ type: 'commit', repository, draft, all: false, push: false });
     await stopsOn('cherryPick', undefined, 1);
     ask('resume');
     await has('Add the currency', 'My discount', 'Add the stock');

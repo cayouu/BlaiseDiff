@@ -20,7 +20,7 @@ describe('parseWebviewMessage', () => {
     { type: 'unstage', repository: 'shop', paths: [] },
     { type: 'discard', repository: 'shop', group: 'untracked', paths: ['a.txt'] },
     { type: 'draft', repository: 'shop', draft },
-    { type: 'commit', repository: 'shop', draft, all: true },
+    { type: 'commit', repository: 'shop', draft, all: true, push: false },
     { type: 'stash', repository: 'shop', message: '', includeUntracked: true },
     { type: 'applyStash', repository: 'shop', stash: after },
     { type: 'popStash', repository: 'shop', stash: after },
@@ -91,7 +91,7 @@ describe('parseWebviewMessage', () => {
     { type: 'unstage', repository: 'shop', paths: 'a.txt' },
     { type: 'unstage', repository: 'shop', paths: ['a.txt', 2] },
     { type: 'draft', repository: 'shop', draft: { text: 'Fix the total' } },
-    { type: 'commit', repository: 'shop', draft, all: 'yes' },
+    { type: 'commit', repository: 'shop', draft, all: 'yes', push: false },
     { type: 'stash', repository: 'shop', message: 'Try' },
     { type: 'stash', repository: 'shop', includeUntracked: false },
     // Only a hash: without one, the Git extension would act on another stash, or on all of them.

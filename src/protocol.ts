@@ -336,8 +336,8 @@ const webviewMessages = {
   unstage: isShape({ repository, paths }),
   discard: isShape({ repository, group: isOneOf('unstaged', 'untracked'), paths }),
   draft: isShape({ repository, draft: isDraft }),
-  /** `all` stages every file first. */
-  commit: isShape({ repository, draft: isDraft, all: isBoolean }),
+  /** `all` stages every file first. `push` then sends the branch to the remote. */
+  commit: isShape({ repository, draft: isDraft, all: isBoolean, push: isBoolean }),
   /** Puts the uncommitted changes aside. The message can be empty. */
   stash: isShape({ repository, message: isString, includeUntracked: isBoolean }),
   /** Brings back the changes of a stash, by its hash: its number may be the one of another. */

@@ -42,14 +42,15 @@ export async function discard(
   if (isHarmless || (await confirmLoss(changes, t))) await repository.clean(pathsOf(changes));
 }
 
+/** Returns whether there is a new commit: the user can give up. */
 export async function commit(
   repository: GitRepository,
   { text, amend }: Draft,
   all: boolean,
   t: Translate,
-): Promise<void> {
-  if (!(await acceptBranch(repository, t))) return;
-  if (!(await saveFiles(repository, 'commit', all, t))) return;
+): Promise<boolean> {
+  if (!(await acceptBranch(repository, t))) return false;
+  if (!(await saveFiles(repository, 'commit', all, t))) return false;
 
   const settings = settingsOf(repository);
   // The tab does not show the untracked files that the user hides.
@@ -60,6 +61,7 @@ export async function commit(
     signoff: settings.get('alwaysSignOff', false),
     signCommit: settings.get<boolean>('enableCommitSigning') === true || undefined,
   });
+  return true;
 }
 
 /**

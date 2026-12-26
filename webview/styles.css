@@ -760,6 +760,24 @@ button:is(.primary, .secondary):focus-visible {
   gap: 8px;
 }
 
+/* A button and, against it, the one that has other ways to do the same */
+
+.commit .split {
+  display: flex;
+  gap: 1px;
+}
+
+.commit .split > :not(:last-child) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.commit .split > :not(:first-child) {
+  padding-inline: 4px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
 .changes {
   flex: 1;
   min-block-size: 120px;

@@ -9,6 +9,9 @@ import {
   doubleClick,
   find,
   iconNames,
+  isMenuOpen,
+  menuItem,
+  menuItems,
   messageBox,
   open,
   reasonOf,
@@ -256,7 +259,7 @@ describe('the commit', () => {
     void click(button('Commit all (2)'));
     expect(takeAsked()).toEqual([
       { type: 'draft', ...draft('Fix the total') },
-      { type: 'commit', ...draft('Fix the total'), all: true },
+      { type: 'commit', ...draft('Fix the total'), all: true, push: false },
     ]);
 
     void receive({ type: 'draft', ...draft('') });
@@ -270,7 +273,47 @@ describe('the commit', () => {
     void press('Enter');
     expect(takeAsked()).toEqual([]);
     void press('Enter', { ctrlKey: true });
-    expect(takeAsked()).toEqual([{ type: 'commit', ...draft('Round the total'), all: false }]);
+    expect(takeAsked()).toEqual([
+      { type: 'commit', ...draft('Round the total'), all: false, push: false },
+    ]);
+  });
+
+  it('can go to the remote at once', () => {
+    const { takeAsked, receive } = open(scenarios.changes);
+    takeAsked();
+    const more = button('Commit, then push');
+    more.focus();
+    void click(more);
+    expect(menuItems()).toEqual(['Commit staged (3), then push', 'Commit all (7), then push']);
+    expect(document.activeElement).toBe(menuItem('Commit staged (3), then push'));
+    void click(menuItem('Commit all (7), then push'));
+    expect(takeAsked()).toEqual([
+      { type: 'commit', ...draft('Round the total'), all: true, push: true },
+    ]);
+    expect(isMenuOpen()).toBe(false);
+    expect(document.activeElement).toBe(more);
+
+    void click(more);
+    void receive({ type: 'activity', action: 'commit' });
+    void click(menuItem('Commit staged (3), then push'));
+    expect(takeAsked()).toEqual([]);
+
+    void receive({ type: 'activity', action: undefined }, state({ upstream: undefined }));
+    expect(document.querySelector('.split [aria-haspopup]')).not.toBeNull();
+    for (const changed of [
+      { hasRemote: false },
+      { branch: undefined },
+      { operation: 'revert' },
+    ] as const) {
+      void receive(state({ ...changed, groups: modified('a') }));
+      expect(document.querySelector('.split [aria-haspopup]')).toBeNull();
+    }
+  });
+
+  it('publishes a branch that the remote does not have', () => {
+    open([...scenarios.changes, state({ upstream: undefined, groups: modified('a') })]);
+    void click(button('Commit, then push'));
+    expect(menuItems()).toEqual(['Commit all (1), then publish the branch']);
   });
 
   it('can replace the last one', () => {
@@ -278,7 +321,9 @@ describe('the commit', () => {
     takeAsked();
     expect(document.body.textContent).toContain('This commit is already on origin/main.');
     void click(button('Change only the message'));
-    expect(takeAsked()).toMatchObject([{ type: 'commit', draft: { amend: true }, all: false }]);
+    expect(takeAsked()).toMatchObject([
+      { type: 'commit', draft: { amend: true }, all: false, push: false },
+    ]);
     void click(find('[type="checkbox"]'));
     expect(takeAsked()).toMatchObject([{ type: 'draft', draft: { amend: false } }]);
   });
@@ -299,7 +344,9 @@ describe('the commit', () => {
     expect(document.querySelector('[type="checkbox"]')).toBeNull();
     messageBox().focus();
     void press('Enter', { ctrlKey: true });
-    expect(takeAsked()).toMatchObject([{ type: 'commit', draft: { amend: false }, all: false }]);
+    expect(takeAsked()).toMatchObject([
+      { type: 'commit', draft: { amend: false }, all: false, push: false },
+    ]);
   });
 
   it('tells a screen reader why it is impossible, on the buttons that would make it', () => {
