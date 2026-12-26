@@ -35,6 +35,40 @@ it('ships the logo and the icons of the activity bar and of the tab', () => {
   }
 });
 
+it('has a button in the Source Control view, with the icon of the tab', () => {
+  const { commands, menus } = manifest.contributes;
+  const [button] = menus['scm/title'];
+  const command = commands.find(({ command }) => command === button?.command);
+
+  // Other extensions have source controls of their own.
+  expect(button).toMatchObject({ when: 'scmProvider == git', group: 'navigation' });
+  expect(command?.icon).toBe(TAB_ICON);
+  // The palette already has the command that opens the tab.
+  expect(menus.commandPalette).toContainEqual({ command: button?.command, when: 'false' });
+});
+
+it('ships the first steps, in each language', () => {
+  const { commands, walkthroughs } = manifest.contributes;
+  const [walkthrough] = walkthroughs;
+  const outlineOf = (file: string) => readFileSync(file, 'utf8').match(/^(#+|-)(?= )/gm);
+
+  expect(shipped).toContain('!media/walkthrough/**');
+  expect(walkthrough?.steps).not.toHaveLength(0);
+  for (const { description, media } of walkthrough?.steps ?? []) {
+    // VS Code finds the page of its language by its name, and else shows the English one.
+    const translated = media.markdown.replace(/\.md$/, '.nls.fr.md');
+    expect(media.markdown).toMatch(/^media\/walkthrough\/\w+\.md$/);
+    expect(outlineOf(translated), translated).toEqual(outlineOf(media.markdown));
+
+    for (const texts of [en, fr]) {
+      const text = texts[description.slice(1, -1) as keyof typeof texts];
+      for (const [, link] of text.matchAll(/\(command:(.+?)\)/g)) {
+        expect(commands.map(({ command }) => command)).toContain(link);
+      }
+    }
+  }
+});
+
 it('shows pictures that the repository has, and says what is in each one', () => {
   const readme = readFileSync('README.md', 'utf8');
   const pictures = [...readme.matchAll(/!\[(.*?)\]\((?!https:)(.+?)\)/g)];
