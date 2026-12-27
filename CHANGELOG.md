@@ -7,6 +7,7 @@
 - **新增日语和简体中文。** 如果发现翻译不当之处，欢迎提交 issue。
 - Fixed, for those who type with an input method: the Enter key that accepts a word no longer starts a search or a commit before the word is finished.
 - Fixed in the search: Japanese letters that only differ by a mark, such as ハ and バ, are no longer taken for the same one. Wide and narrow letters now match each other.
+- Fixed, on Linux and macOS: a stash of the files that you choose could fail when one of them changed again just after you staged it. Nothing was lost.
 - BlaiseDiff now works from VS Code 1.104 instead of 1.108, for the editors made from an older VS Code.
 
 ## 1.1.0 - 2026-12-27

@@ -1,4 +1,4 @@
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it, type TestContext } from 'vitest';
 import { createWriter } from '../../src/git/run.ts';
@@ -82,6 +82,26 @@ describe.concurrent('a stash of some files', () => {
     context.expect(await read('two.txt')).toBe('22\n');
     context.expect(await read('é 1.txt')).toBe('this one\n');
     context.expect(await run('show', ':one.txt')).toBe('10');
+  });
+
+  it('sees a change as old as the index, which leaves the size of the file', async (context) => {
+    const { directory, git, run, write, read, status } = await makeFiles(context);
+    // Git only looks inside such a file because the index is not newer than the file.
+    await run('config', 'core.trustctime', 'false');
+    const date = new Date('2026-01-01T12:00:00Z');
+    const setDate = (path: string) => utimes(join(directory, path), date, date);
+    await write('two.txt', '20\n');
+    await setDate('two.txt');
+    await run('add', 'two.txt');
+    await write('two.txt', '22\n');
+    await setDate('two.txt');
+    await setDate('.git/index');
+
+    const files = { paths: ['two.txt'], hasUntracked: false };
+    context.expect(await stashPaths(git, directory, files, '')).toBe(true);
+    context.expect(await status()).toEqual(['']);
+    await run('stash', 'pop', '--quiet');
+    context.expect(await read('two.txt')).toBe('22\n');
   });
 
   it('takes the files that are renamed or deleted, staged or not', async (context) => {

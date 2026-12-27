@@ -1,4 +1,4 @@
-import { copyFile, rm } from 'node:fs/promises';
+import { copyFile, rm, stat, utimes } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { readStashes } from './commits.ts';
 import type { Git } from './run.ts';
@@ -45,7 +45,7 @@ export async function stashPaths(
   const copy = `${index}.blaisediff`;
   const isDone = await addsStash(write, async () => {
     try {
-      await copyFile(index, copy);
+      await copyIndex(index, copy);
       const variables = { GIT_INDEX_FILE: copy };
       if (unwanted.length > 0) {
         await runOn(
@@ -64,6 +64,18 @@ export async function stashPaths(
   // The files are back to the last commit, but Git only knows it in its copy of the index.
   await runOn(paths, UNSTAGE, write);
   return true;
+}
+
+/**
+ * Git looks inside a file that is as recent as the index, since its date and its size may not tell
+ * that it changed. Outside Windows, a copy is more recent: it takes the date of the index, or
+ * Git would miss a change made just after the file was staged.
+ */
+async function copyIndex(index: string, copy: string): Promise<void> {
+  await copyFile(index, copy);
+  // Never rounded up: Git only looks inside more files when the index is older.
+  const seconds = Math.floor((await stat(index)).mtimeMs / 1000);
+  await utimes(copy, seconds, seconds);
 }
 
 /** Without a message, Git names the commit that the changes were on. */
