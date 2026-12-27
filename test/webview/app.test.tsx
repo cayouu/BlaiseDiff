@@ -289,6 +289,8 @@ describe('the commit', () => {
     takeAsked();
     messageBox().focus();
     void press('Enter');
+    // The input method that writes Japanese or Chinese has not finished the word yet.
+    void press('Enter', { ctrlKey: true, isComposing: true });
     expect(takeAsked()).toEqual([]);
     void press('Enter', { ctrlKey: true });
     expect(takeAsked()).toEqual([

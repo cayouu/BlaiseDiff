@@ -1,19 +1,27 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import manifest from '../../package.json' with { type: 'json' };
-import fr from '../../package.nls.fr.json' with { type: 'json' };
 import en from '../../package.nls.json' with { type: 'json' };
+import { dictionaries } from '../../src/core/i18n.ts';
 import { TAB_ICON } from '../../src/panel/html.ts';
 
 const used = [...JSON.stringify(manifest).matchAll(/"%([^%"]+)%"/g)].map((match) => match[1]);
 const shipped = readFileSync('.vscodeignore', 'utf8').split(/\r?\n/);
 
-it.each([
-  ['English', en],
-  ['French', fr],
-])('has every text of the manifest in %s, and no other', (_language, texts) => {
-  expect(Object.keys(texts).sort()).toEqual([...new Set(used)].sort());
-});
+/** The texts of the manifest in each language of the tab, but English. */
+const translations = Object.keys(dictionaries)
+  .filter((locale) => locale !== 'en')
+  .map((locale) => {
+    const texts = readFileSync(`package.nls.${locale}.json`, 'utf8');
+    return [locale, JSON.parse(texts) as typeof en] as const;
+  });
+
+it.each([['en', en] as const, ...translations])(
+  'has the texts of the manifest in "%s"',
+  (_, texts) => {
+    expect(Object.keys(texts).sort()).toEqual([...new Set(used)].sort());
+  },
+);
 
 it('starts with VS Code', () => {
   // The commit at the end of the line needs no command of BlaiseDiff to show, and the list of the
@@ -56,11 +64,13 @@ it('ships the first steps, in each language', () => {
   expect(walkthrough?.steps).not.toHaveLength(0);
   for (const { description, media } of walkthrough?.steps ?? []) {
     // VS Code finds the page of its language by its name, and else shows the English one.
-    const translated = media.markdown.replace(/\.md$/, '.nls.fr.md');
     expect(media.markdown).toMatch(/^media\/walkthrough\/\w+\.md$/);
-    expect(outlineOf(translated), translated).toEqual(outlineOf(media.markdown));
+    for (const [locale] of translations) {
+      const translated = media.markdown.replace(/\.md$/, `.nls.${locale}.md`);
+      expect(outlineOf(translated), translated).toEqual(outlineOf(media.markdown));
+    }
 
-    for (const texts of [en, fr]) {
+    for (const texts of [en, ...translations.map(([, texts]) => texts)]) {
       const text = texts[description.slice(1, -1) as keyof typeof texts];
       for (const [, link] of text.matchAll(/\(command:(.+?)\)/g)) {
         expect(commands.map(({ command }) => command)).toContain(link);

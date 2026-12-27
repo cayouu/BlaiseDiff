@@ -2,7 +2,7 @@ import type { Event, Uri } from 'vscode';
 
 /**
  * The part of the built-in Git extension that BlaiseDiff uses.
- * Full definition: https://github.com/microsoft/vscode/blob/1.108.0/extensions/git/src/api/git.d.ts
+ * Full definition: https://github.com/microsoft/vscode/blob/1.104.0/extensions/git/src/api/git.d.ts
  */
 export interface GitExtension {
   /** False when the user turned Git off, and also when Git is not installed. */
@@ -61,8 +61,6 @@ export interface GitRepository {
   tag(name: string, message: string, ref?: string): Promise<void>;
   deleteTag(name: string): Promise<void>;
 
-  /** Without a message, Git names the commit that the changes were on. */
-  createStash(options: { message?: string; includeUntracked: boolean }): Promise<void>;
   /** `index` is the number of the stash. What was staged no longer is, except new files. */
   applyStash(index: number): Promise<void>;
   popStash(index: number): Promise<void>;

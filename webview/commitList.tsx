@@ -262,7 +262,9 @@ const nameOf = (commit: Commit | undefined) => commit?.hash ?? WORKING_TREE;
 /** What the graph shows of a commit, for those who cannot see it. */
 function describe({ parents }: Commit, { lane }: GraphRow, t: Translate): string {
   const line = t('graph.lane', { number: lane + 1 });
-  return parents.length > 1 ? `${line}, ${t('graph.merge', { count: parents.length })}` : line;
+  return parents.length > 1
+    ? [line, t('graph.merge', { count: parents.length })].join(t('list.separator'))
+    : line;
 }
 
 /** Only two rows can be selected: Shift goes from one to the other, without those between them. */

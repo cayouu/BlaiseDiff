@@ -4,11 +4,15 @@
 
 A VS Code extension that shows your Git changes before and after each commit, with the branch graph, in a single tab. Inspired by the _Git Changes_ and _Git Repository_ windows of Visual Studio.
 
+**日本語**: ブランチのグラフ、コミット前後の変更、ステージ、コミット、プッシュ、スタッシュ、リベースを 1 つのタブで行える VS Code 拡張機能です。無料で、アカウント登録もテレメトリもありません。VS Code の表示言語が日本語なら、BlaiseDiff も日本語で表示されます。不自然な訳を見つけたら、[issue](https://github.com/cayouu/BlaiseDiff/issues) でお知らせください。
+
+**简体中文**：这是一个 VS Code 扩展，在一个标签页中即可查看分支图形和每次提交前后的更改，并完成暂存、提交、推送、储藏和变基。免费，私有存储库也不例外；无需帐户，没有遥测。VS Code 的显示语言为简体中文时，BlaiseDiff 也会显示简体中文。如果发现翻译不当之处，欢迎提交 [issue](https://github.com/cayouu/BlaiseDiff/issues)。
+
 ![A tour of the tab: the changes of a file, their commit, a commit of another branch, then the current branch compared with main](docs/tour.gif)
 
 ## Install
 
-From the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=blaise-aftiss.blaisediff), or in VS Code: press <kbd>Ctrl</kbd>+<kbd>P</kbd> (<kbd>Cmd</kbd>+<kbd>P</kbd> on a Mac) and run `ext install blaise-aftiss.blaisediff`. You need VS Code 1.108 or later, and [Git](https://git-scm.com).
+From the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=blaise-aftiss.blaisediff), or in VS Code: press <kbd>Ctrl</kbd>+<kbd>P</kbd> (<kbd>Cmd</kbd>+<kbd>P</kbd> on a Mac) and run `ext install blaise-aftiss.blaisediff`. You need VS Code 1.104 or later, and [Git](https://git-scm.com).
 
 A question, a bug or an idea? Open an [issue](https://github.com/cayouu/BlaiseDiff/issues).
 
@@ -25,7 +29,7 @@ A question, a bug or an idea? Open an [issue](https://github.com/cayouu/BlaiseDi
 
 BlaiseDiff has its own entry in the activity bar: it opens the tab, and lists the repositories that are open, each with its branch. A click on one shows it in the tab. The blue drop in the title of the Source Control view opens the tab too, and so does <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>. The _First Steps with BlaiseDiff_ page, among the walkthroughs of the Welcome page, shows the rest.
 
-Changes open in the diff editor of VS Code. The details of a commit are beside the list, or below it with the `blaisediff.detailsPosition` setting. The tab speaks English and French. No account, no telemetry.
+Changes open in the diff editor of VS Code. The details of a commit are beside the list, or below it with the `blaisediff.detailsPosition` setting. BlaiseDiff speaks English, French, Japanese and simplified Chinese: it follows the display language of VS Code. No account, no telemetry.
 
 Right-click a commit, a branch, a tag or a stash of the graph to find what you can do with it.
 
@@ -55,6 +59,14 @@ Your branch compared with `main`, like a pull request. The colours of the tab ar
 
 ![In a light theme. On the left, the two branches to compare and the four files that differ. On the right, the changes of one of these files](docs/compare.png)
 
+In Japanese, then in simplified Chinese:
+
+![The tab in Japanese. On the left, the graph of the branches. On the right, the message of the commit, then the staged, changed and untracked files](docs/japanese.png)
+
+![The same tab in simplified Chinese, with the changes of a similar repository](docs/chinese.png)
+
+These two translations have not been read by a native speaker yet. If one sounds wrong, please open an [issue](https://github.com/cayouu/BlaiseDiff/issues): the messages are in [`l10n/`](l10n).
+
 ## Keyboard
 
 | Key                                             | What it does                                                                                           |
@@ -77,18 +89,18 @@ The Tab key reaches everything else: nothing in the tab needs a mouse.
 
 ## Development
 
-You need Git, [Node.js](https://nodejs.org) 24.5 or later and VS Code 1.108 or later. Run `npm install`, then press F5 in VS Code: a new window opens a test repository with the BlaiseDiff tab.
+You need Git, [Node.js](https://nodejs.org) 24.5 or later and VS Code 1.104 or later. Run `npm install`, then press F5 in VS Code: a new window opens a test repository with the BlaiseDiff tab.
 
 | Command                  | What it does                                                           |
 | ------------------------ | ---------------------------------------------------------------------- |
 | `npm run check`          | Checks the format, the code, the styles and the types                  |
 | `npm test`               | Runs the tests of the code and of the page, with real Git repositories |
-| `npm run test:extension` | Runs the tests inside VS Code, in English then in French               |
+| `npm run test:extension` | Runs the tests inside VS Code, in each of its four languages           |
 | `npm run bench`          | Shows the tab in a browser, with simulated data                        |
 | `npm run fixtures`       | Makes test repositories in `.fixtures/`, to try the extension on them  |
 | `npm run package`        | Makes the `.vsix` file, in `dist/`                                     |
 
-Set `VSCODE_VERSION`, for instance to `1.108.0`, to test inside another version of VS Code.
+Set `VSCODE_VERSION`, for instance to `1.104.0`, to test inside another version of VS Code.
 
 The extension has two halves, which only exchange the messages of [`src/protocol.ts`](src/protocol.ts):
 
@@ -103,9 +115,9 @@ The extension has two halves, which only exchange the messages of [`src/protocol
 
 ### Release
 
-A pull request first sets the version in `package.json` and says what changed in [`CHANGELOG.md`](CHANGELOG.md). A tag such as `v1.0.0`, on a commit of `main` and with the version of `package.json`, then starts the [release workflow](.github/workflows/release.yml). It runs the jobs of the CI on that commit, then publishes the package that they made to the Visual Studio Marketplace. Last, it makes a [release](https://github.com/cayouu/BlaiseDiff/releases) on GitHub, with the same package and what the changelog says of the version.
+A pull request first sets the version in `package.json` and says what changed in [`CHANGELOG.md`](CHANGELOG.md). A tag such as `v1.0.0`, on a commit of `main` and with the version of `package.json`, then starts the [release workflow](.github/workflows/release.yml). It runs the jobs of the CI on that commit, then publishes the package that they made to the Visual Studio Marketplace. Last, it makes a [release](https://github.com/cayouu/BlaiseDiff/releases) on GitHub, with the same package and what the changelog says of the version. When the `OPEN_VSX` variable of the repository is `true`, the package also goes to [Open VSX](https://open-vsx.org).
 
-No token is stored. The workflow uses [trusted publishing](https://code.visualstudio.com/api/working-with-extensions/publishing-extension): GitHub signs which workflow runs, and the Marketplace accepts it if the `blaise-aftiss` publisher has a policy for this repository, the `release.yml` workflow and the `marketplace` environment.
+No token is stored. The workflow uses [trusted publishing](https://code.visualstudio.com/api/working-with-extensions/publishing-extension): GitHub signs which workflow runs, and the Marketplace accepts it if the `blaise-aftiss` publisher has a policy for this repository, the `release.yml` workflow and the `marketplace` environment. Open VSX does the same with a [trusted publisher](https://github.com/eclipse/openvsx/wiki/Trusted-Publishing) for the `open-vsx` environment, once a first version is there.
 
 ## License
 

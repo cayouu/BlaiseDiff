@@ -7,7 +7,7 @@ import type { Draft, Stash } from '../protocol.ts';
 import { pathIn } from './changes.ts';
 import { readStashes } from './commits.ts';
 import { GitStatus, type GitChange, type GitRepository } from './gitExtension.ts';
-import { stashPaths } from './partialStash.ts';
+import { stashAll, stashPaths } from './stash.ts';
 import { areDivergent, explain, hasConflicts } from './problems.ts';
 import type { Git } from './run.ts';
 
@@ -72,16 +72,13 @@ export async function commit(
  */
 export async function stash(
   repository: GitRepository,
-  git: Git,
+  write: Git,
   message: string,
   includeUntracked: boolean,
   t: Translate,
 ): Promise<void> {
   if (!(await saveFiles(repository, 'stash', true, t))) return;
-  const [previous] = await readStashes(git);
-  await repository.createStash({ message: message.trim(), includeUntracked });
-  const [last] = await readStashes(git);
-  if (last?.hash === previous?.hash) {
+  if (!(await stashAll(write, includeUntracked, message.trim()))) {
     // Git does not put aside what changed in a submodule, and does not see it as a failure.
     void vscode.window.showInformationMessage(t('stash.nothing'));
     return;

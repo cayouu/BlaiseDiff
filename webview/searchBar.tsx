@@ -40,6 +40,8 @@ export function SearchBar(props: SearchBarProps) {
     onInput: ({ currentTarget }: { currentTarget: HTMLInputElement }) =>
       onChange({ [part]: currentTarget.value }, false),
     onKeyDown(event: KeyboardEvent) {
+      // The key is for the input method, which is still turning what the user types into words.
+      if (event.isComposing) return;
       if (event.key === 'Enter') {
         onChange({ [part]: typed }, true);
       } else if (event.key === 'Escape') {

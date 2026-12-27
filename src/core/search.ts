@@ -17,10 +17,13 @@ const HASH_START = /^[0-9a-f]{4,}$/;
 
 const isAscii = (text: string) => !/[^\0-\x7f]/.test(text);
 
-/** What two texts are compared by: neither the case nor the accents matter. */
+/** The accents, but not the two marks that make other letters of Japanese ones: ハ, バ and パ. */
+const ACCENTS = /(?![\u3099\u309a])\p{M}/gu;
+
+/** What two texts are compared by: neither the case, nor the accents, nor the width matter. */
 function simplify(text: string): string {
   const lower = text.toLowerCase();
-  return isAscii(lower) ? lower : lower.normalize('NFD').replace(/\p{M}/gu, '');
+  return isAscii(lower) ? lower : lower.normalize('NFKD').replace(ACCENTS, '');
 }
 
 /** What the user looks for, or nothing when it does not leave any commit out. */

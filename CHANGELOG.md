@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 - 2026-12-27
+
+- **New, Japanese and simplified Chinese**: the tab, the commands, the settings and the first steps follow the display language of VS Code, with the words that VS Code uses for Git in these languages. No native speaker has read them yet: if one sounds wrong, please open an issue.
+- **日本語と簡体字中国語に対応しました。** 不自然な訳があれば、issue でお知らせください。
+- **新增日语和简体中文。** 如果发现翻译不当之处，欢迎提交 issue。
+- Fixed, for those who type with an input method: the Enter key that accepts a word no longer starts a search or a commit before the word is finished.
+- Fixed in the search: Japanese letters that only differ by a mark, such as ハ and バ, are no longer taken for the same one. Wide and narrow letters now match each other.
+- Fixed, on Linux and macOS: a stash of the files that you choose could fail when one of them changed again just after you staged it. Nothing was lost.
+- BlaiseDiff now works from VS Code 1.104 instead of 1.108, for the editors made from an older VS Code.
+
 ## 1.1.0 - 2026-12-27
 
 - **New, a menu in the graph**: right-click a commit, a branch, a tag or a stash, or press Shift+F10, to find all that you can do with it.

@@ -3,7 +3,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import * as vscode from 'vscode';
 import manifest from '../../package.json' with { type: 'json' };
 import fr from '../../package.nls.fr.json' with { type: 'json' };
+import ja from '../../package.nls.ja.json' with { type: 'json' };
 import en from '../../package.nls.json' with { type: 'json' };
+import zhCn from '../../package.nls.zh-cn.json' with { type: 'json' };
 import { createTranslator, resolveLocale } from '../../src/core/i18n.ts';
 import type { TestApi } from '../../src/extension.ts';
 import type { GitApi, GitExtension } from '../../src/git/gitExtension.ts';
@@ -46,11 +48,11 @@ suite('BlaiseDiff', () => {
 
   test('speaks the language of VS Code', () => {
     const { language } = vscode.env;
-    const texts = language === 'fr' ? fr : en;
+    const texts = { en, fr, ja, 'zh-cn': zhCn }[language];
     const { description } = extension.packageJSON as typeof manifest;
 
     assert.equal(language, process.env['EXPECTED_LANGUAGE']);
-    assert.equal(description, texts['extension.description']);
+    assert.equal(description, texts?.['extension.description']);
   });
 
   test('finds the repository of the workspace', async () => {
@@ -240,7 +242,7 @@ suite('BlaiseDiff', () => {
         const { shown, hover, spoken } = listed(project.id);
         assert.deepEqual(shown, ['repository', 'main ↓1']);
         assert.equal(hover, `${folder}\n${behind}`);
-        assert.equal(spoken, `repository, main, ${behind}`);
+        assert.equal(spoken, ['repository', 'main', behind].join(t('list.separator')));
       });
 
       const { command } = listed(project.id);

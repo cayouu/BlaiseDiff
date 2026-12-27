@@ -1,4 +1,4 @@
-import { copyFile, rm } from 'node:fs/promises';
+import { copyFile, rm, stat, utimes } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { readStashes } from './commits.ts';
 import type { Git } from './run.ts';
@@ -8,6 +8,18 @@ interface Files {
   paths: readonly string[];
   /** Whether some of them are untracked. */
   hasUntracked: boolean;
+}
+
+/**
+ * Puts everything aside. Without `includeUntracked`, the untracked files stay. Returns whether there
+ * was something to put aside. The Git extension only does it since VS Code 1.108.
+ */
+export async function stashAll(
+  write: Git,
+  includeUntracked: boolean,
+  message: string,
+): Promise<boolean> {
+  return addsStash(write, () => write(pushStash(includeUntracked, message)));
 }
 
 /**
@@ -24,39 +36,61 @@ export async function stashPaths(
   { paths, hasUntracked }: Files,
   message: string,
 ): Promise<boolean> {
-  const stash = [
-    ...['stash', 'push', '--quiet'],
-    ...(hasUntracked ? ['--include-untracked'] : []),
-    ...(message === '' ? [] : [`--message=${message}`]),
-  ];
   const chosen = new Set(paths);
   const staged = await readStaged(write);
   const unwanted = staged.filter(({ path, isDeleted }) => isDeleted || !chosen.has(path));
-  const [previous] = await readStashes(write);
 
   const [name] = String(await write(['rev-parse', '--git-path', 'index'])).split('\n');
   const index = resolve(root, name ?? '');
   const copy = `${index}.blaisediff`;
-  try {
-    await copyFile(index, copy);
-    const variables = { GIT_INDEX_FILE: copy };
-    if (unwanted.length > 0) {
-      await runOn(
-        unwanted.map(({ path }) => path),
-        UNSTAGE,
-        write,
-        variables,
-      );
+  const isDone = await addsStash(write, async () => {
+    try {
+      await copyIndex(index, copy);
+      const variables = { GIT_INDEX_FILE: copy };
+      if (unwanted.length > 0) {
+        await runOn(
+          unwanted.map(({ path }) => path),
+          UNSTAGE,
+          write,
+          variables,
+        );
+      }
+      await runOn(paths, pushStash(hasUntracked, message), write, variables);
+    } finally {
+      await rm(copy, { force: true });
     }
-    await runOn(paths, stash, write, variables);
-  } finally {
-    await rm(copy, { force: true });
-  }
-  const [last] = await readStashes(write);
-  if (last?.hash === previous?.hash) return false;
+  });
+  if (!isDone) return false;
   // The files are back to the last commit, but Git only knows it in its copy of the index.
   await runOn(paths, UNSTAGE, write);
   return true;
+}
+
+/**
+ * Git looks inside a file that is as recent as the index, since its date and its size may not tell
+ * that it changed. Outside Windows, a copy is more recent: it takes the date of the index, or
+ * Git would miss a change made just after the file was staged.
+ */
+async function copyIndex(index: string, copy: string): Promise<void> {
+  await copyFile(index, copy);
+  // Never rounded up: Git only looks inside more files when the index is older.
+  const seconds = Math.floor((await stat(index)).mtimeMs / 1000);
+  await utimes(copy, seconds, seconds);
+}
+
+/** Without a message, Git names the commit that the changes were on. */
+const pushStash = (includeUntracked: boolean, message: string): string[] => [
+  ...['stash', 'push', '--quiet'],
+  ...(includeUntracked ? ['--include-untracked'] : []),
+  ...(message === '' ? [] : [`--message=${message}`]),
+];
+
+/** Returns whether there is a new stash after some work: Git does not fail when there is none. */
+async function addsStash(git: Git, work: () => Promise<unknown>): Promise<boolean> {
+  const [previous] = await readStashes(git);
+  await work();
+  const [last] = await readStashes(git);
+  return last?.hash !== previous?.hash;
 }
 
 /** The paths that have something staged. A renamed file has two: the old one is deleted. */

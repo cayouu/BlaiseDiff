@@ -85,6 +85,20 @@ describe('the search field', () => {
     expect(takeAsked()).toEqual([]);
   });
 
+  it('leaves the keys to the input method that writes Japanese or Chinese', () => {
+    const { takeAsked } = openAnswered();
+    type('合計');
+    field().focus();
+    // Enter accepts what the input method suggests, and Escape refuses it.
+    void press('Enter', { isComposing: true });
+    void press('Escape', { isComposing: true });
+    expect(takeAsked()).toEqual([]);
+    expect(field().value).toBe('合計');
+    expect(document.activeElement).toBe(field());
+    void press('Enter');
+    expect(takeAsked()).toEqual([look({ text: '合計' })]);
+  });
+
   it('shows every commit again with Escape, and gives the focus back to the list', () => {
     const { answerAll, takeAsked } = openAnswered('search');
     expect(field().value).toBe('total');

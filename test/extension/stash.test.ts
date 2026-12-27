@@ -111,7 +111,8 @@ suite('Stashes', () => {
     await showsFiles({ untracked: 'new.txt' });
     await showsStashes('Empty the cart', 'Show the total: first try', 'WIP on feature/search');
     await eventually(() => assert.equal(page.draft.text, ''));
-    assert.equal(project.repository.inputBox.value, '');
+    // The extension empties it a moment after the stash is in the list.
+    await eventually(() => assert.equal(project.repository.inputBox.value, ''));
     assert.match(await read('cart.js'), /cart\.length/);
 
     page.ask({ type: 'stash', repository, message: '', includeUntracked: true });
