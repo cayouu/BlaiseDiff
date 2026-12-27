@@ -316,6 +316,34 @@ suite('Uncommitted changes', () => {
       });
       await showsFiles({ staged: 'text.txt', unstaged: 'text.txt' });
     });
+
+    test('can be unstaged in part', async () => {
+      await project.write('text.txt', 'One\nTwo\nThree\n');
+      await project.run('add', 'text.txt');
+      await project.run('commit', '--quiet', '--message=Add a text');
+      await change({ 'text.txt': '1\nTwo\n3\n' });
+      await project.run('add', 'text.txt');
+      await project.refresh();
+      await showsFiles({ staged: 'text.txt' });
+      open('staged', 'text.txt');
+      await eventually(() =>
+        assert.match(
+          vscode.window.tabGroups.activeTabGroup.activeTab?.label ?? '',
+          /^text\.txt \(/,
+        ),
+      );
+
+      await eventually(async () => {
+        const editor = vscode.window.activeTextEditor;
+        assert.equal(editor?.document.getText(), '1\nTwo\n3\n');
+        editor.selection = new vscode.Selection(0, 0, 0, 1);
+        await vscode.commands.executeCommand('git.unstageSelectedRanges');
+        const staged = await project.run('diff', '--cached', '--unified=0');
+        assert.match(staged, /^\+3$/m);
+        assert.doesNotMatch(staged, /^\+1$/m);
+      });
+      await showsFiles({ staged: 'text.txt', unstaged: 'text.txt' });
+    });
   });
 
   suite('that meet those of someone else', () => {
