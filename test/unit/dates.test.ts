@@ -18,6 +18,12 @@ it.each([
   expect(createDates('en').short(date)).toMatch(english);
 });
 
+it('writes the day of another year in few characters, in Japanese and in Chinese', () => {
+  const date = seconds(2025, 11, 12, 10, 0);
+  expect(createDates('ja').short(date)).toBe('2025/12/12');
+  expect(createDates('zh-cn').short(date)).toBe('2025/12/12');
+});
+
 it('knows what yesterday was on the first day of the year', () => {
   vi.setSystemTime(new Date(2027, 0, 1, 9, 0));
   expect(createDates('fr').short(seconds(2026, 11, 31, 18, 0))).toBe('hier');

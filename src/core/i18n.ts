@@ -1,5 +1,7 @@
 import en from '../../l10n/en.json' with { type: 'json' };
 import fr from '../../l10n/fr.json' with { type: 'json' };
+import ja from '../../l10n/ja.json' with { type: 'json' };
+import zhCn from '../../l10n/zh-cn.json' with { type: 'json' };
 
 type PluralForms = { other: string } & Partial<Record<Intl.LDMLPluralRule, string>>;
 
@@ -8,11 +10,17 @@ type Dictionary = {
   [Key in keyof typeof en]: (typeof en)[Key] extends string ? string : PluralForms;
 };
 
-export const dictionaries = { en, fr } satisfies Record<string, Dictionary>;
+/** By the name that VS Code gives to the language, in lower case. */
+export const dictionaries = { en, fr, ja, 'zh-cn': zhCn } satisfies Record<string, Dictionary>;
 
 export type Locale = keyof typeof dictionaries;
 
-const directions: Record<Locale, 'ltr' | 'rtl'> = { en: 'ltr', fr: 'ltr' };
+const directions: Record<Locale, 'ltr' | 'rtl'> = {
+  en: 'ltr',
+  fr: 'ltr',
+  ja: 'ltr',
+  'zh-cn': 'ltr',
+};
 
 export function textDirection(locale: Locale): 'ltr' | 'rtl' {
   return directions[locale];
@@ -20,7 +28,10 @@ export function textDirection(locale: Locale): 'ltr' | 'rtl' {
 
 /** Finds the closest language that BlaiseDiff speaks: `fr-CA` gives `fr`, an unknown one gives `en`. */
 export function resolveLocale(language: string): Locale {
-  const base = language.toLowerCase().split('-', 1)[0] ?? '';
+  const tag = language.toLowerCase();
+  const [base = ''] = tag.split('-', 1);
+  // Taiwan, Hong Kong and Macao write Chinese in the other script, with other words.
+  if (base === 'zh') return /-(hant|tw|hk|mo)\b/.test(tag) ? 'en' : 'zh-cn';
   return isLocale(base) ? base : 'en';
 }
 

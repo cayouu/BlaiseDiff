@@ -7,6 +7,17 @@ describe('resolveLocale', () => {
     ['fr', 'fr'],
     ['fr-CA', 'fr'],
     ['FR', 'fr'],
+    ['ja', 'ja'],
+    ['ja-JP', 'ja'],
+    // What VS Code says for simplified Chinese, then for the traditional one.
+    ['zh-cn', 'zh-cn'],
+    ['zh-tw', 'en'],
+    ['zh', 'zh-cn'],
+    ['zh-Hans', 'zh-cn'],
+    ['zh-SG', 'zh-cn'],
+    ['zh-Hant', 'en'],
+    ['zh-Hant-HK', 'en'],
+    ['zh-HK', 'en'],
     ['de', 'en'],
     ['', 'en'],
     ['constructor', 'en'],
@@ -26,6 +37,12 @@ describe('createTranslator', () => {
     expect(fr('delete.files', { count: 0 })).toBe('Supprimer 0 fichier\u202f?');
     expect(fr('delete.files', { count: 1 })).toBe('Supprimer 1 fichier\u202f?');
     expect(fr('delete.files', { count: 2 })).toBe('Supprimer 2 fichiers\u202f?');
+
+    // Japanese and Chinese have one form for every number.
+    const ja = createTranslator('ja');
+    expect(ja('delete.files', { count: 1 })).toBe('1 個のファイルを削除しますか?');
+    const zhCn = createTranslator('zh-cn');
+    expect(zhCn('delete.files', { count: 1_000 })).toBe('要删除 1,000 个文件吗？');
   });
 
   it('writes numbers the way the language does', () => {

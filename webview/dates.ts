@@ -11,7 +11,9 @@ export interface Dates {
 export function createDates(locale: Locale): Dates {
   const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
   const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
-  const dayAndYear = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+  // The usual one of Chinese, 2025年11月22日, is as wide as the whole column.
+  const dateStyle = locale === 'zh-cn' ? 'short' : 'medium';
+  const dayAndYear = new Intl.DateTimeFormat(locale, { dateStyle });
   const dayAndTime = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' });
   const days = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 
