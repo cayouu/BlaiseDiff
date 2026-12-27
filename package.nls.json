@@ -1,5 +1,5 @@
 {
-  "extension.description": "See your Git changes before and after each commit, with the branch graph, in a single tab.",
+  "extension.description": "Your Git changes, branch graph, stashes and pull-request-style compare in a single tab. Review, stage, commit, push and rebase without leaving it. No account, no telemetry.",
   "command.open.title": "Open",
   "command.openFromSourceControl.title": "Open BlaiseDiff",
   "command.showFileHistory.title": "Show File History",

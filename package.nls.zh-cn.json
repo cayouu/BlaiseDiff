@@ -1,5 +1,5 @@
 {
-  "extension.description": "在一个标签页中查看每次提交前后的 Git 更改，以及分支图形。",
+  "extension.description": "在一个标签页中查看 Git 更改、分支图形和储藏，并像拉取请求一样进行比较。查看、暂存、提交、推送和变基，全程无需离开。无需帐户，没有遥测。",
   "command.open.title": "打开",
   "command.openFromSourceControl.title": "打开 BlaiseDiff",
   "command.showFileHistory.title": "显示文件历史记录",

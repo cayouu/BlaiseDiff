@@ -1,5 +1,5 @@
 {
-  "extension.description": "Les modifications Git avant et après chaque commit, avec le graphe des branches, dans un seul onglet.",
+  "extension.description": "Vos modifications Git, le graphe des branches, les stashes et une comparaison façon pull request dans un seul onglet. Relisez, indexez, commitez, poussez et rebasez sans le quitter. Sans compte ni télémétrie.",
   "command.open.title": "Ouvrir",
   "command.openFromSourceControl.title": "Ouvrir BlaiseDiff",
   "command.showFileHistory.title": "Afficher l’historique du fichier",

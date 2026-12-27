@@ -1,5 +1,5 @@
 {
-  "extension.description": "コミット前後の Git の変更を、ブランチのグラフとともに 1 つのタブで確認できます。",
+  "extension.description": "Git の変更、ブランチのグラフ、スタッシュ、プル リクエストのような比較を 1 つのタブで。確認からステージ、コミット、プッシュ、リベースまで、タブを離れずに行えます。アカウント登録もテレメトリもありません。",
   "command.open.title": "開く",
   "command.openFromSourceControl.title": "BlaiseDiff を開く",
   "command.showFileHistory.title": "ファイルの履歴を表示",
