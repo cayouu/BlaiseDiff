@@ -59,8 +59,8 @@ const isRepository = isShape({
   /** The hash of the current commit. Missing before the first one. */
   commit: isOptional(isString),
   hasRemote: isBoolean,
-  /** Whether one of its remotes is there: the commits then have a page. */
-  isOnGitHub: isBoolean,
+  /** Where the main one of its remotes is, if the commits have web pages there. */
+  host: isOptional(isOneOf('azure', 'bitbucket', 'gitee', 'github', 'gitlab')),
   /** The remote branch that the current one follows. */
   upstream: isOptional(isShape({ name: isString, ahead: isCount, behind: isCount })),
   /** What Git started and that the user has to finish. */
@@ -399,7 +399,7 @@ const webviewMessages = {
   /** Opens Claude Code with a message about the conflicts, that the user reads and sends. */
   resolveWithClaude: isShape({ repository }),
   /** Opens the page of a commit in the browser. */
-  openOnGitHub: isShape({ repository, commit: isHash }),
+  openOnHost: isShape({ repository, commit: isHash }),
   /** Copies the hash of a commit to the clipboard. */
   copy: isShape({ repository, commit: isHash }),
   /** Copies the name of a branch or of a tag, by its full name. */

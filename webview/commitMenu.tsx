@@ -1,3 +1,4 @@
+import { nameOf, type Host } from '../src/core/hosts.ts';
 import type { Translate } from '../src/core/i18n.ts';
 import {
   WORKING_TREE,
@@ -108,12 +109,12 @@ function describeCommit(props: CommitMenuProps, labels: readonly Label[]): MenuS
       items: [
         ...describeComparisons(props),
         describeCopy(props),
-        ...(repository.isOnGitHub
+        ...(repository.host
           ? [
               {
-                name: t('github.open'),
-                icon: 'github',
-                onPress: () => post({ type: 'openOnGitHub', repository: id, commit }),
+                name: t('host.open', { host: nameOf(repository.host) }),
+                icon: hostIcons[repository.host],
+                onPress: () => post({ type: 'openOnHost', repository: id, commit }),
               },
             ]
           : []),
@@ -121,6 +122,15 @@ function describeCommit(props: CommitMenuProps, labels: readonly Label[]): MenuS
     },
   ];
 }
+
+/** VS Code only has the logos of two of them. */
+const hostIcons: Readonly<Record<Host, string>> = {
+  azure: 'azure-devops',
+  bitbucket: 'link-external',
+  gitee: 'link-external',
+  github: 'github',
+  gitlab: 'link-external',
+};
 
 /** What applies a commit again, undoes it, or moves the current branch to it. */
 function describeChanges(props: CommitMenuProps): MenuItem[] {

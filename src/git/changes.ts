@@ -1,6 +1,6 @@
 import { basename, dirname, relative, sep } from 'node:path';
 import type { Uri } from 'vscode';
-import { findGitHub } from '../core/github.ts';
+import { findProject, type Project } from '../core/hosts.ts';
 import type { FileChange, FileStatus, GroupName, Repository } from '../protocol.ts';
 import {
   GitStatus,
@@ -101,19 +101,19 @@ export function describeHead({
 }
 
 /**
- * The remotes that are on GitHub, each with the page of its repository. The one that the current
+ * The remotes whose host has web pages, each with its repository there. The one that the current
  * branch follows comes first, then `origin`.
  */
-export function findGitHubRemotes({
+export function findProjects({
   state: { HEAD, remotes },
-}: GitRepository): { name: string; page: string }[] {
+}: GitRepository): { remote: string; project: Project }[] {
   const preferred = ['origin', HEAD?.upstream?.remote];
   const rank = (name: string) => -preferred.lastIndexOf(name);
   return remotes
     .toSorted((one, other) => rank(one.name) - rank(other.name))
     .flatMap(({ name, fetchUrl, pushUrl }) => {
-      const page = findGitHub(fetchUrl ?? pushUrl ?? '');
-      return page === undefined ? [] : [{ name, page }];
+      const project = findProject(fetchUrl ?? pushUrl ?? '');
+      return project ? [{ remote: name, project }] : [];
     });
 }
 
@@ -139,7 +139,7 @@ export function describeRepository(
     id: idOf(repository),
     ...describeHead(repository),
     hasRemote: repository.state.remotes.length > 0,
-    isOnGitHub: findGitHubRemotes(repository).length > 0,
+    host: findProjects(repository)[0]?.project.host,
     operation,
     progress,
     groups: {

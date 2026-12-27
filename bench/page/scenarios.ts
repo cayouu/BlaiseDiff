@@ -76,7 +76,7 @@ export const shop: Repository = {
   tag: undefined,
   commit: hashOf(0),
   hasRemote: true,
-  isOnGitHub: true,
+  host: 'github',
   upstream,
   operation: undefined,
   progress: undefined,

@@ -67,15 +67,19 @@ describe('the menu of a commit', () => {
       { type: 'createBranch', repository, commit },
       { type: 'createTag', repository, commit },
       { type: 'copy', repository, commit },
-      { type: 'openOnGitHub', repository, commit },
+      { type: 'openOnHost', repository, commit },
     ]);
   });
 
-  it('only leads to GitHub when the repository is there', () => {
+  it('leads to the host of the repository, if it knows it', () => {
     const { receive } = openQuiet();
-    void receive(state({ isOnGitHub: false }));
+    void receive(state({ host: 'azure' }));
     void rightClick(find('#commit-2'));
-    expect(menuItems()).not.toContain('Open on GitHub');
+    expect(menuItems()).toContain('Open on Azure DevOps');
+
+    void receive(state({ host: undefined }));
+    void rightClick(find('#commit-2'));
+    expect(menuItems().join()).not.toContain('Open on');
   });
 
   it('says why the user cannot check out the commit where they are', () => {

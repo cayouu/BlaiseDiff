@@ -51,14 +51,17 @@ async function hasBeenAt(git: Git, branch: string, other: string): Promise<boole
 }
 
 /** Whether the user is on the branch that the others are merged into. */
-export async function isOnBase(repository: GitRepository, git: Git): Promise<boolean> {
+export const isOnBase = async (repository: GitRepository, git: Git) =>
+  isBaseBranch(describeHead(repository), await readBase(repository, git));
+
+/** The full name of the branch that the others are merged into. */
+export async function readBase(repository: GitRepository, git: Git): Promise<string | undefined> {
   const folders = ['refs/heads', 'refs/remotes'];
   const output = String(await git(['for-each-ref', `--format=${REF_FORMAT}`, ...folders]));
   const wanted = vscode.workspace
     .getConfiguration('blaisediff', repository.rootUri)
     .get('baseBranch', '');
-  const base = findBase(listBranches(parseRefs(output)), wanted, parseDefaultBranch(output));
-  return isBaseBranch(describeHead(repository), base);
+  return findBase(listBranches(parseRefs(output)), wanted, parseDefaultBranch(output));
 }
 
 /**

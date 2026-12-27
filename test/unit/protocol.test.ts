@@ -56,7 +56,7 @@ describe('parseWebviewMessage', () => {
     { type: 'merge', repository: 'shop', ref: 'refs/heads/feature/export' },
     { type: 'abort', repository: 'shop' },
     { type: 'resolveWithClaude', repository: 'shop' },
-    { type: 'openOnGitHub', repository: 'shop', commit: after },
+    { type: 'openOnHost', repository: 'shop', commit: after },
     { type: 'cherryPick', repository: 'shop', commit: after, other: undefined },
     { type: 'reset', repository: 'shop', commit: after },
     { type: 'rebase', repository: 'shop', onto: 'refs/remotes/origin/main' },

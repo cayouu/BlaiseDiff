@@ -5,12 +5,12 @@ import { eventually, letUserAnswer, openProject, Page, type Project } from './to
 const { openExternal } = vscode.env;
 const SHOP = 'https://github.com/example/shop';
 
-suite('A repository on GitHub', () => {
+suite('A repository that has web pages', () => {
   let page: Page;
   let project: Project;
   let repository: string;
-  /** The pages that the browser would open. */
-  let opened: string[];
+  /** What VS Code would give to the browser: a `Uri` would be encoded once more. */
+  let opened: unknown[];
   /** What the extension tells the user, with the buttons, and the button that they press. */
   let notices: string[][];
   let answer: string | undefined;
@@ -18,8 +18,8 @@ suite('A repository on GitHub', () => {
   setup(async () => {
     [opened, notices, answer] = [[], [], undefined];
     Object.assign(vscode.env, {
-      openExternal(uri: vscode.Uri) {
-        opened.push(uri.toString());
+      openExternal(page: unknown) {
+        opened.push(page);
         return Promise.resolve(true);
       },
     });
@@ -30,15 +30,26 @@ suite('A repository on GitHub', () => {
       },
     });
     project = await openProject('series');
-    // Git goes to the local remote instead: nothing leaves this computer.
-    await project.run('config', `url.${project.remote}.insteadOf`, `${SHOP}.git`);
-    await project.run('remote', 'set-url', 'origin', `${SHOP}.git`);
-    await project.refresh();
     repository = project.id;
     page = await Page.open();
     page.ask({ type: 'show', repository });
-    await eventually(() => assert.equal(page.shown?.isOnGitHub, true));
+    await moveTo(SHOP, 'github');
   });
+
+  async function moveTo(shop: string, host: string) {
+    // Git goes to the local remote instead: nothing leaves this computer.
+    await project.run('config', `url.${project.remote}.insteadOf`, `${shop}.git`);
+    await project.run('remote', 'set-url', 'origin', `${shop}.git`);
+    await project.refresh();
+    await eventually(() => assert.equal(page.shown?.host, host));
+  }
+
+  async function publishNew(branch: string) {
+    await project.run('switch', '--quiet', '--create', branch);
+    await project.refresh();
+    await eventually(() => assert.equal(page.shown?.branch, branch));
+    page.ask({ type: 'publish', repository });
+  }
 
   teardown(async () => {
     letUserAnswer();
@@ -49,13 +60,13 @@ suite('A repository on GitHub', () => {
 
   test('shows the commits that its branches have there', async () => {
     const commit = await project.run('rev-parse', 'origin/feature/shop~1');
-    page.ask({ type: 'openOnGitHub', repository, commit });
+    page.ask({ type: 'openOnHost', repository, commit });
     await eventually(() => assert.deepEqual(opened, [`${SHOP}/commit/${commit}`]));
     assert.deepEqual(notices, []);
 
     await project.run('commit', '--quiet', '--allow-empty', '--message=Mine');
     const mine = await project.run('rev-parse', 'HEAD');
-    page.ask({ type: 'openOnGitHub', repository, commit: mine });
+    page.ask({ type: 'openOnHost', repository, commit: mine });
     await eventually(() =>
       assert.match(notices[0]?.[0] ?? '', new RegExp(`has ${mine.slice(0, 7)}, as far as`)),
     );
@@ -63,22 +74,16 @@ suite('A repository on GitHub', () => {
   });
 
   test('offers a pull request for a new branch, except for the main one', async () => {
-    await project.run('switch', '--quiet', '--create', 'feature/tax#2');
-    await project.refresh();
-    await eventually(() => assert.equal(page.shown?.branch, 'feature/tax#2'));
-    page.ask({ type: 'publish', repository });
+    await publishNew('feature/tax');
     await eventually(() => {
       assert.equal(page.problem, undefined);
-      assert.deepEqual(notices, [['“feature/tax#2” is on GitHub.', 'Create a pull request']]);
+      assert.deepEqual(notices, [['“feature/tax” is on GitHub.', 'Create a pull request']]);
     });
     assert.deepEqual(opened, []);
 
     answer = 'Create a pull request';
-    await project.run('switch', '--quiet', '--create', 'feature/next');
-    await project.refresh();
-    await eventually(() => assert.equal(page.shown?.branch, 'feature/next'));
-    page.ask({ type: 'publish', repository });
-    await eventually(() => assert.deepEqual(opened, [`${SHOP}/pull/new/feature/next`]));
+    await publishNew('fix/#42');
+    await eventually(() => assert.deepEqual(opened, [`${SHOP}/pull/new/fix/%2342`]));
 
     await project.run('switch', '--quiet', 'main');
     await project.run('branch', '--unset-upstream');
@@ -91,5 +96,28 @@ suite('A repository on GitHub', () => {
     await eventually(() => assert.equal(page.shown?.upstream?.name, 'origin/main'));
     await eventually(() => assert.equal(page.state.action, undefined));
     assert.equal(notices.length, 2);
+  });
+
+  test('has what its host has, with the words of the host', async () => {
+    const shop = 'https://gitlab.com/example/web/shop';
+    await moveTo(shop, 'gitlab');
+    const commit = await project.run('rev-parse', 'origin/main');
+    page.ask({ type: 'openOnHost', repository, commit });
+    await eventually(() => assert.deepEqual(opened, [`${shop}/-/commit/${commit}`]));
+
+    answer = 'Create a merge request';
+    await publishNew('fix/#42');
+    const request = '/-/merge_requests/new?merge_request%5Bsource_branch%5D=fix%2F%2342';
+    await eventually(() => assert.equal(opened[1], `${shop}${request}`));
+    assert.deepEqual(notices, [['“fix/#42” is on GitLab.', answer]]);
+  });
+
+  test('asks Gitee to merge into the main branch', async () => {
+    const shop = 'https://gitee.com/example/shop';
+    await moveTo(shop, 'gitee');
+    answer = 'Create a pull request';
+    await publishNew('feature/tax');
+    const branches = 'example:feature/tax...example:main';
+    await eventually(() => assert.deepEqual(opened, [`${shop}/pull/new/${branches}`]));
   });
 });
