@@ -83,13 +83,15 @@ export class RepositoryList implements vscode.TreeDataProvider<Row>, vscode.Disp
   }
 
   getTreeItem({ id, name, place, gaps, path }: Row): vscode.TreeItem {
+    const { t } = this.#dependencies;
     const said = gaps.map(({ long }) => long);
     const item = new vscode.TreeItem(name);
     item.id = id;
     item.description = [place, ...gaps.map(({ short }) => short)].filter(Boolean).join(' ');
     item.tooltip = [path, ...said].join('\n');
     // Without it, a screen reader says the hover only, which starts with the folder.
-    item.accessibilityInformation = { label: [name, place, ...said].filter(Boolean).join(', ') };
+    const spoken = [name, place, ...said].filter(Boolean);
+    item.accessibilityInformation = { label: spoken.join(t('list.separator')) };
     item.iconPath = new vscode.ThemeIcon('repo');
     item.command = { command: OPEN, title: 'BlaiseDiff', arguments: [id] };
     return item;

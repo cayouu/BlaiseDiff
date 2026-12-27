@@ -37,6 +37,21 @@ describe('what the user looks for', () => {
     expect(isSought({ text: 'Éa' })).toBe(true);
   });
 
+  it('is found in Japanese and in Chinese, whatever the width of the letters', () => {
+    const japanese = { ...commit, subject: 'カートのバグを修正 (CSS)', author: '山田 太郎' };
+    expect(isSought({ text: 'バグ' }, japanese)).toBe(true);
+    // An input method also writes wide letters and wide spaces, and old files have narrow kana.
+    expect(isSought({ text: 'ＣＳＳ\u3000山田' }, japanese)).toBe(true);
+    expect(isSought({ text: 'ﾊﾞｸﾞ' }, japanese)).toBe(true);
+    // These marks are not accents: they make other letters.
+    expect(isSought({ text: 'ハク' }, japanese)).toBe(false);
+    expect(isSought({ text: 'パグ' }, japanese)).toBe(false);
+
+    const chinese = { ...commit, subject: '修复购物车总价' };
+    expect(isSought({ text: '购物车' }, chinese)).toBe(true);
+    expect(isSought({ text: '购物袋' }, chinese)).toBe(false);
+  });
+
   it('can be the start of the hash, as the list shows it', () => {
     expect(isSought({ text: 'c0ffee1' })).toBe(true);
     expect(isSought({ text: 'C0FFEE1234567890c0ffee1234567890c0ffee12' })).toBe(true);

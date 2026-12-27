@@ -55,7 +55,7 @@ export function ComparedFiles(props: ComparedFilesProps) {
   const describeEnd = useCallback(
     ({ lines, status }: ComparedFile) => {
       if (status === 'untracked') return '';
-      return lines ? sayLines(lines, t).join(', ') : t('files.binary');
+      return lines ? sayLines(lines, t).join(t('list.separator')) : t('files.binary');
     },
     [t],
   );

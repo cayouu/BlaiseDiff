@@ -157,7 +157,7 @@ function FileRow<File extends FileChange>(props: FileRowProps<File>) {
       <div
         role="row"
         class="row file"
-        aria-label={spoken.join(', ')}
+        aria-label={spoken.join(t('list.separator'))}
         aria-selected={isSelected}
         tabIndex={tabIndex}
         data-path={path}

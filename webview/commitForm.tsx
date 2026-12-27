@@ -56,6 +56,8 @@ export function CommitForm(props: CommitFormProps) {
         onInput={({ currentTarget }) => write({ text: currentTarget.value })}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+          // The key is for the input method, which is still turning what the user types into words.
+          if (event.isComposing) return;
           event.preventDefault();
           if (isReady && choices[0]) commit(choices[0].all);
         }}
