@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Uri } from 'vscode';
 import {
   describeRepository,
-  findGitHubRemotes,
+  findProjects,
   groupChanges,
   idOf,
   nameRepositories,
@@ -116,7 +116,7 @@ describe('describeRepository', () => {
     });
   });
 
-  it('finds the remotes on GitHub, the one of the branch first', () => {
+  it('finds the remotes that have web pages, the one of the branch first', () => {
     const on = (name: string, owner: string) => ({
       name,
       fetchUrl: `git@github.com:${owner}/shop.git`,
@@ -125,15 +125,16 @@ describe('describeRepository', () => {
       { name: 'backup', fetchUrl: '/srv/shop.git' },
       on('fork', 'ada'),
       on('origin', 'example'),
-      on('team', 'team'),
+      { name: 'team', fetchUrl: 'git@gitlab.com:team/shop.git' },
     ];
     const upstream = { remote: 'team', name: 'main' };
     const names = (HEAD: GitHead) =>
-      findGitHubRemotes(makeRepository({ HEAD, remotes })).map(({ name }) => name);
+      findProjects(makeRepository({ HEAD, remotes })).map(({ remote }) => remote);
     expect(names({ ...main, upstream })).toEqual(['team', 'origin', 'fork']);
     expect(names(main)).toEqual(['origin', 'fork', 'team']);
-    expect(describe({ HEAD: main, remotes }).isOnGitHub).toBe(true);
-    expect(describe({ HEAD: main, remotes: remotes.slice(0, 1) }).isOnGitHub).toBe(false);
+    expect(describe({ HEAD: { ...main, upstream }, remotes }).host).toBe('gitlab');
+    expect(describe({ HEAD: main, remotes }).host).toBe('github');
+    expect(describe({ HEAD: main, remotes: remotes.slice(0, 1) }).host).toBeUndefined();
   });
 
   it('does not take a local branch for a remote one', () => {

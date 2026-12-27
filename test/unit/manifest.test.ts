@@ -79,6 +79,12 @@ it('ships the first steps, in each language', () => {
   }
 });
 
+it('has no more tags than the Marketplace takes', () => {
+  // It takes 30. The package has one more, which tells that the extension has a shortcut.
+  expect(manifest.keywords.length + 1).toBeLessThanOrEqual(30);
+  expect(new Set(manifest.keywords).size).toBe(manifest.keywords.length);
+});
+
 it('shows pictures that the repository has, and says what is in each one', () => {
   const readme = readFileSync('README.md', 'utf8');
   const pictures = [...readme.matchAll(/!\[(.*?)\]\((?!https:)(.+?)\)/g)];

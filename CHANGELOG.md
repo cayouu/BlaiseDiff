@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 - 2026-12-28
+
+- **New, beyond GitHub**: open the page of a commit, and create a pull request once you have published a branch, on GitLab, Bitbucket, Azure DevOps and Gitee too.
+- **Stage a part of a file**: this was already there, in the diff editor that the tab opens, but nothing said so. The first steps and the page of the extension now do.
+- Fixed: the page that creates a pull request did not open on the right branch when its name had a `#`, such as `fix/#42`.
+
 ## 1.2.0 - 2026-12-27
 
 - **New, Japanese and simplified Chinese**: the tab, the commands, the settings and the first steps follow the display language of VS Code, with the words that VS Code uses for Git in these languages. No native speaker has read them yet: if one sounds wrong, please open an issue.
