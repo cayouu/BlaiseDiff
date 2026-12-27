@@ -10,6 +10,10 @@ const workflows = readdirSync(FOLDER).map((name) => ({
 }));
 const release = workflows.find(({ name }) => name === 'release.yml')?.text ?? '';
 
+/** A job of the release, up to the next one. */
+const jobOf = (id: string) =>
+  release.split(/^ {2}(?=[\w-]+:$)/m).find((part) => part.startsWith(`${id}:`)) ?? '';
+
 it.each(workflows)('pins every action of $name to a commit', ({ text }) => {
   const actions = [...text.matchAll(/^\s*(?:- )?uses: (\S+)/gm)].map((match) => match[1]);
 
@@ -34,7 +38,7 @@ it('publishes the package that the tests made, under the name of the manifest', 
 });
 
 it('makes a GitHub release of what the Marketplace has, and lets nothing else write', () => {
-  const job = release.slice(release.indexOf('\n  github-release:\n'));
+  const job = jobOf('github-release');
 
   expect(job).toContain('needs: publish\n');
   expect(job).toContain('contents: write\n');
@@ -67,9 +71,23 @@ describe('the notes of a release', () => {
 it('lets only the release ask GitHub who it is, and only to publish', () => {
   const asking = workflows.filter(({ text }) => text.includes('id-token'));
 
-  // Trusted publishing: that permission is what the Marketplace gives a credential for.
+  // Trusted publishing: that permission is what each registry gives a credential for.
   expect(asking.map(({ name }) => name)).toEqual(['release.yml']);
-  expect(release.match(/id-token: write/g)).toHaveLength(1);
-  expect(release.indexOf('id-token: write')).toBeGreaterThan(release.indexOf('\n  publish:\n'));
-  expect(release).toContain('vsce publish --oidc ');
+  expect(release.match(/id-token: write/g)).toHaveLength(2);
+  expect(jobOf('publish')).toContain('id-token: write\n');
+  expect(jobOf('publish')).toContain('vsce publish --oidc ');
+  expect(jobOf('open-vsx')).toContain('id-token: write\n');
+  expect(jobOf('open-vsx')).toContain('ovsx publish --trusted-publishing ');
+  expect(release).not.toContain('secrets.');
+});
+
+it('publishes the same package to Open VSX, which the rest of the release does not wait for', () => {
+  const { name, publisher } = manifest;
+  const job = jobOf('open-vsx');
+
+  expect(job).toContain('needs: publish\n');
+  expect(job).toContain("if: vars.OPEN_VSX == 'true'\n");
+  expect(job).toContain(`--packagePath "dist/${name}-\${GITHUB_REF_NAME#v}.vsix"`);
+  expect(job).toContain(`/extension/${publisher}/${name}\n`);
+  expect(release).not.toMatch(/needs:.*open-vsx/);
 });

@@ -271,6 +271,7 @@
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "happy-dom": "^21.0.4",
+    "ovsx": "~1.5.0",
     "prettier": "^3.10.3",
     "stylelint": "^17.16.0",
     "stylelint-config-recommended": "^18.0.0",
