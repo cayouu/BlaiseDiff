@@ -1,6 +1,6 @@
 import type { BuildOptions } from 'esbuild';
 
-/** Runs in the Node.js of VS Code. 1.108, the oldest supported version, ships Node.js 22. */
+/** Runs in the Node.js of VS Code. 1.104, the oldest supported version, ships Node.js 22. */
 const host: BuildOptions = {
   bundle: true,
   platform: 'node',
@@ -22,11 +22,11 @@ export const extensionTestOptions: BuildOptions = {
   outdir: 'dist/test',
 };
 
-/** Runs in the browser of VS Code. 1.108, the oldest supported version, ships Chromium 142. */
+/** Runs in the browser of VS Code. 1.104, the oldest supported version, ships Chromium 138. */
 export const webviewOptions: BuildOptions = {
   bundle: true,
   platform: 'browser',
-  target: 'chrome142',
+  target: 'chrome138',
   format: 'iife',
   jsx: 'automatic',
   jsxImportSource: 'preact',

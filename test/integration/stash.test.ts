@@ -1,8 +1,8 @@
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it, type TestContext } from 'vitest';
-import { stashPaths } from '../../src/git/partialStash.ts';
 import { createWriter } from '../../src/git/run.ts';
+import { stashAll, stashPaths } from '../../src/git/stash.ts';
 import { makeRepository } from './temporary.ts';
 
 async function makeFiles(context: TestContext) {
@@ -31,6 +31,27 @@ async function makeFiles(context: TestContext) {
     },
   };
 }
+
+describe.concurrent('a stash of everything', () => {
+  it('leaves the untracked files, unless the user wants them', async (context) => {
+    const { git, run, write, start, status, stashed } = await makeFiles(context);
+    await start({ 'one.txt': '10\n' });
+    await write('two.txt', '20\n');
+    await write('new.txt', 'new\n');
+
+    // The message cannot be taken for an option.
+    context.expect(await stashAll(git, false, '--all of it')).toBe(true);
+    context.expect(await status()).toEqual(['?? new.txt']);
+    context.expect(await stashed()).toEqual([['one.txt', 'two.txt'], ['one.txt']]);
+    context.expect(await run('stash', 'list')).toBe('stash@{0}: On main: --all of it');
+
+    context.expect(await stashAll(git, false, '')).toBe(false);
+    context.expect(await stashAll(git, true, '')).toBe(true);
+    context.expect(await status()).toEqual(['']);
+    context.expect((await stashed())[0]).toEqual(['new.txt']);
+    context.expect(await run('stash', 'list')).toMatch(/^stash@\{0\}: WIP on main: .+\n.+$/);
+  });
+});
 
 describe.concurrent('a stash of some files', () => {
   it('leaves what is staged in the others', async (context) => {

@@ -6,7 +6,7 @@
   "publisher": "blaisediff-dev",
   "type": "module",
   "engines": {
-    "vscode": "^1.108.0"
+    "vscode": "^1.104.0"
   },
   "main": "./index.js",
   "activationEvents": [

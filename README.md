@@ -12,7 +12,7 @@ A VS Code extension that shows your Git changes before and after each commit, wi
 
 ## Install
 
-From the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=blaise-aftiss.blaisediff), or in VS Code: press <kbd>Ctrl</kbd>+<kbd>P</kbd> (<kbd>Cmd</kbd>+<kbd>P</kbd> on a Mac) and run `ext install blaise-aftiss.blaisediff`. You need VS Code 1.108 or later, and [Git](https://git-scm.com).
+From the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=blaise-aftiss.blaisediff), or in VS Code: press <kbd>Ctrl</kbd>+<kbd>P</kbd> (<kbd>Cmd</kbd>+<kbd>P</kbd> on a Mac) and run `ext install blaise-aftiss.blaisediff`. You need VS Code 1.104 or later, and [Git](https://git-scm.com).
 
 A question, a bug or an idea? Open an [issue](https://github.com/cayouu/BlaiseDiff/issues).
 
@@ -89,7 +89,7 @@ The Tab key reaches everything else: nothing in the tab needs a mouse.
 
 ## Development
 
-You need Git, [Node.js](https://nodejs.org) 24.5 or later and VS Code 1.108 or later. Run `npm install`, then press F5 in VS Code: a new window opens a test repository with the BlaiseDiff tab.
+You need Git, [Node.js](https://nodejs.org) 24.5 or later and VS Code 1.104 or later. Run `npm install`, then press F5 in VS Code: a new window opens a test repository with the BlaiseDiff tab.
 
 | Command                  | What it does                                                           |
 | ------------------------ | ---------------------------------------------------------------------- |
@@ -100,7 +100,7 @@ You need Git, [Node.js](https://nodejs.org) 24.5 or later and VS Code 1.108 or l
 | `npm run fixtures`       | Makes test repositories in `.fixtures/`, to try the extension on them  |
 | `npm run package`        | Makes the `.vsix` file, in `dist/`                                     |
 
-Set `VSCODE_VERSION`, for instance to `1.108.0`, to test inside another version of VS Code.
+Set `VSCODE_VERSION`, for instance to `1.104.0`, to test inside another version of VS Code.
 
 The extension has two halves, which only exchange the messages of [`src/protocol.ts`](src/protocol.ts):
 

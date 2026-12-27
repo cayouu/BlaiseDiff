@@ -223,9 +223,9 @@ export class Conversation implements vscode.Disposable {
       }
       case 'stash': {
         const { message: text, includeUntracked } = message;
-        const git = repositories.gitIn(repository);
+        const { write } = this.#toolsFor(repository);
         await queue.add(id, 'stash', () =>
-          actions.stash(repository, git, text, includeUntracked, t),
+          actions.stash(repository, write, text, includeUntracked, t),
         );
         // The message that the user was writing is now the one of the stash.
         this.#sendDraft();
