@@ -212,6 +212,7 @@ const isAction = isOneOf(
   'applyStash',
   'checkout',
   'cherryPick',
+  'cleanUp',
   'commit',
   'createBranch',
   'createTag',
@@ -230,6 +231,7 @@ const isAction = isOneOf(
   'rebase',
   'renameBranch',
   'reset',
+  'restoreFile',
   'resume',
   'revert',
   'skip',
@@ -383,6 +385,8 @@ const webviewMessages = {
   deleteBranch: isShape({ repository, ref: isString }),
   /** Deletes a branch on its remote, for everyone, by its `ref` in this repository. */
   deleteRemoteBranch: isShape({ repository, ref: isString }),
+  /** Lists the local branches that are merged, for the user to choose those to delete. */
+  cleanUp: isShape({ repository }),
   deleteTag: isShape({ repository, ref: isString }),
   /** Sends a tag to the remote. */
   pushTag: isShape({ repository, ref: isString }),
@@ -427,6 +431,14 @@ const webviewMessages = {
     /** What the user calls the two sides. Without `before`, the title only gives the other one. */
     names: isShape({ before: isOptional(isString), after: isString }),
     pin: isBoolean,
+  }),
+  /** Brings back on the disk a file that differs, as the side that `findSource` gives has it. */
+  restoreFile: isShape({
+    repository,
+    ...comparison,
+    path: isString,
+    /** What the user calls this side. */
+    name: isString,
   }),
   /** Opens the diffs of all the files that differ, in a single editor. */
   openAll: isShape({ repository, ...comparison, title: isString }),

@@ -188,6 +188,22 @@ suite('Stashes', () => {
     assert.match(await project.run('stash', 'list'), /^stash@\{0\}: On main: [^\n]+$/);
   });
 
+  test('give back a single file, even one that Git did not track', async () => {
+    await change({ 'cart.js': '// Mine\n', 'taxes.txt': 'Mine\n' });
+    page.ask({ type: 'stash', repository, message: 'Two files', includeUntracked: true });
+    await showsFiles({});
+    await eventually(() => assert.equal(stashes()[0]?.message, 'Two files'));
+    const [stash] = stashes();
+    assert.ok(stash);
+    const compared = { repository, before: stash.base, after: stash.hash };
+    page.ask({ type: 'restoreFile', ...compared, path: 'taxes.txt', name: 'stash@{0}' });
+    await showsFiles({ untracked: 'taxes.txt' });
+    assert.equal(await read('taxes.txt'), 'Mine\n');
+    page.ask({ type: 'restoreFile', ...compared, path: 'cart.js', name: 'stash@{0}' });
+    await showsFiles({ untracked: 'taxes.txt', unstaged: 'cart.js' });
+    assert.equal(await read('cart.js'), '// Mine\n');
+  });
+
   test('are still the right ones when others came in the meantime', async () => {
     const [, first] = stashes();
     assert.ok(first);

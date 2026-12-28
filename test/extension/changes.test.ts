@@ -51,6 +51,12 @@ suite('Uncommitted changes', () => {
     page.ask({ type: 'commit', repository, draft: { text, amend }, all, push });
   }
 
+  test('show again once a repository that VS Code could not read is opened again', async () => {
+    await project.jam();
+    await change({ 'price.js': 'export const price = 13;\n' });
+    await showsFiles({ unstaged: 'price.js' });
+  });
+
   test('go from the files to the remote without leaving the tab', async () => {
     await change({ 'price.js': 'export const price = 13;\n', 'new.txt': 'New\n' });
     await showsFiles({ unstaged: 'price.js', untracked: 'new.txt' });

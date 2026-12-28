@@ -16,6 +16,8 @@ export interface Tools {
   git: Git;
   /** Writes in it. */
   write: Git;
+  /** Makes VS Code look at it, which `write` already does each time. */
+  refresh: () => Promise<void>;
   t: Translate;
 }
 
@@ -116,7 +118,7 @@ export async function start(
  */
 async function replay(
   repository: GitRepository,
-  { git, write, t }: Tools,
+  { git, write, refresh, t }: Tools,
   operation: Replay,
   args: readonly string[],
   input?: string,
@@ -138,7 +140,7 @@ async function replay(
       if ((await findOperation(root)) === undefined) {
         // Git has already given up, and only forgot this. The tab may already show it.
         await forgetPreparedMessage(root);
-        await repository.status();
+        await refresh();
         break;
       }
     }

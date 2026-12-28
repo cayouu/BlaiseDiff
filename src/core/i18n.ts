@@ -1,4 +1,5 @@
 import en from '../../l10n/en.json' with { type: 'json' };
+import es from '../../l10n/es.json' with { type: 'json' };
 import fr from '../../l10n/fr.json' with { type: 'json' };
 import ja from '../../l10n/ja.json' with { type: 'json' };
 import zhCn from '../../l10n/zh-cn.json' with { type: 'json' };
@@ -11,12 +12,13 @@ type Dictionary = {
 };
 
 /** By the name that VS Code gives to the language, in lower case. */
-export const dictionaries = { en, fr, ja, 'zh-cn': zhCn } satisfies Record<string, Dictionary>;
+export const dictionaries = { en, es, fr, ja, 'zh-cn': zhCn } satisfies Record<string, Dictionary>;
 
 export type Locale = keyof typeof dictionaries;
 
 const directions: Record<Locale, 'ltr' | 'rtl'> = {
   en: 'ltr',
+  es: 'ltr',
   fr: 'ltr',
   ja: 'ltr',
   'zh-cn': 'ltr',

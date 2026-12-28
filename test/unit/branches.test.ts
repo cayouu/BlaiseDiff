@@ -6,6 +6,7 @@ import {
   isBaseBranch,
   isRemoteBase,
   isSame,
+  listBases,
   listBranches,
   nameAtHome,
 } from '../../src/core/branches.ts';
@@ -61,6 +62,26 @@ describe('findBase', () => {
   it('takes a local branch when there is no remote', () => {
     expect(findBase(branches.slice(0, 2), '', undefined)).toBe('refs/heads/main');
     expect(findBase(branches.slice(0, 1), '', undefined)).toBeUndefined();
+  });
+});
+
+describe('listBases', () => {
+  const [local, remote] = ['refs/heads/main', 'refs/remotes/origin/main'];
+  const all = listBranches([
+    { ...ref('main', 'branch'), upstream: remote },
+    // A new branch follows the one that it starts from.
+    { ...ref('feature/shop', 'branch'), upstream: remote },
+    ref('origin/main', 'remoteBranch'),
+  ]);
+
+  it('has both sides of the base, and not the branches that start from it', () => {
+    expect(listBases(remote, all)).toEqual([local, remote]);
+    expect(listBases(local, all)).toEqual([local, remote]);
+  });
+
+  it('only has those that exist', () => {
+    const alone = listBranches([ref('main', 'branch')]);
+    expect(listBases(local, alone)).toEqual([local]);
   });
 });
 

@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -63,6 +64,23 @@ export function chooseWith(...names: (string | undefined)[]): string[][] {
       lists.push(choices.map(({ label, description = '' }) => `${label}: ${description}`));
       const name = names.shift();
       return Promise.resolve(choices.find(({ label }) => label === name));
+    },
+  });
+  return lists;
+}
+
+/**
+ * Ticks choices by their names in the lists of the extension, in place of the user. Returns what
+ * each list offers, as `name: description`. A list without anything closes by itself.
+ */
+export function tickWith(...names: (string[] | undefined)[]): string[][] {
+  const lists: string[][] = [];
+  Object.assign(vscode.window, {
+    async showQuickPick(offered: Promise<readonly vscode.QuickPickItem[]>) {
+      const choices = await offered;
+      lists.push(choices.map(({ label, description = '' }) => `${label}: ${description}`));
+      const ticked = choices.length === 0 ? undefined : names.shift();
+      return ticked && choices.filter(({ label }) => ticked.includes(label));
     },
   });
   return lists;
@@ -249,13 +267,18 @@ type TestRepository = GitRepository & { status(): Promise<void> };
 export interface Project extends Team {
   /** Identifies the repository in the messages of the page. */
   id: string;
-  repository: GitRepository;
+  /** The one that is open now: `refresh` can open the repository again. */
+  readonly repository: GitRepository;
   /**
    * Makes VS Code look at the files: by itself, it only does when its window has the focus.
    * VS Code may still be looking when this ends: what the page shows tells when it is done.
    * On Windows, Git can fail to read what the test has just written: VS Code then tries again.
+   * If it was asked twice in the meantime, it gives the same failure for ever, without looking:
+   * only a repository that is opened again forgets it.
    */
   refresh(): Promise<void>;
+  /** Makes VS Code give the same failure each time that it looks at the files, as above. */
+  jam(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -266,14 +289,46 @@ export async function openProject(name: FixtureName): Promise<Project> {
 
   const git = await vscode.extensions.getExtension<GitExtension>('vscode.git')?.activate();
   const api = git?.getAPI(1) as TestGitApi | undefined;
-  const repository = await api?.openRepository(vscode.Uri.file(team.directory));
-  if (!repository) throw new Error('VS Code did not open the repository.');
+  const open = async () => {
+    const opened = await api?.openRepository(vscode.Uri.file(team.directory));
+    if (!opened) throw new Error('VS Code did not open the repository.');
+    return opened;
+  };
+  let repository = await open();
 
   return {
     ...team,
     id: repository.rootUri.toString(),
-    repository,
-    refresh: () => eventually(() => repository.status()),
+    get repository() {
+      return repository;
+    },
+    refresh() {
+      let failures = 0;
+      return eventually(async () => {
+        if (failures >= 3) {
+          await vscode.commands.executeCommand('git.close', repository);
+          await eventually(async () => {
+            // In older versions, only this command opens a repository that was closed.
+            await vscode.commands.executeCommand('git.openRepository', team.directory);
+            repository = await open();
+          });
+          failures = 0;
+        }
+        failures++;
+        await repository.status();
+      });
+    },
+    async jam() {
+      const config = join(team.directory, '.git', 'config');
+      const settings = await readFile(config);
+      // Not at the first try when VS Code was already looking at the files by itself.
+      await eventually(async () => {
+        await writeFile(config, '[broken');
+        await Promise.allSettled([repository.status(), repository.status()]);
+        await writeFile(config, settings);
+        await assert.rejects(repository.status());
+      });
+    },
     async close() {
       // VS Code also opens the submodules.
       const root = repository.rootUri.toString();

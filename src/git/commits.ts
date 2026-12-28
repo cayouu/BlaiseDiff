@@ -62,19 +62,26 @@ export async function isAncestor(git: Git, commit: string, descendant: string): 
 }
 
 /**
- * How many commits no branch and no tag would have any more without this one, given by its full
- * name, or without HEAD. `kept` is another commit that the user keeps.
+ * How many commits no branch and no tag would have any more without these ones, given by their full
+ * names, or without HEAD. `kept` is another commit that the user keeps.
  */
-export async function countLost(git: Git, ref: string, kept = 'HEAD'): Promise<number> {
-  const [, folder, ...name] = ref.split('/');
+export async function countLost(
+  git: Git,
+  gone: string | readonly string[],
+  kept = 'HEAD',
+): Promise<number> {
+  const refs = [gone].flat();
   const all = ['heads', 'tags', 'remotes'].map((each) => {
     const option = each === 'heads' ? '--branches' : `--${each}`;
-    if (each !== folder) return [option];
+    const folder = `refs/${each}/`;
+    const names = refs
+      .filter((ref) => ref.startsWith(folder))
+      .map((ref) => ref.slice(folder.length));
     // Git leaves out these names from the folder that follows them, and only from that one.
-    const names = [name.join('/'), ...(each === 'remotes' ? ['*/HEAD'] : [])];
+    if (each === 'remotes' && names.length > 0) names.push('*/HEAD');
     return [...names.map((excluded) => `--exclude=${excluded}`), option];
   });
-  return Number(await git(['rev-list', '--count', ref, '--not', ...all.flat(), kept]));
+  return Number(await git(['rev-list', '--count', ...refs, '--not', ...all.flat(), kept]));
 }
 
 /** What a rebase of the current branch would change. */

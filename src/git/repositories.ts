@@ -122,10 +122,32 @@ export class GitRepositories implements vscode.Disposable {
       try {
         return await git(args, options);
       } finally {
-        // If VS Code cannot read the files right now, it tries again by itself.
-        await repository.status().catch(() => undefined);
+        await this.refresh(repository);
       }
     };
+  }
+
+  /**
+   * Makes VS Code look at a repository. When Git fails and VS Code was asked again in the meantime,
+   * it then gives this same failure for ever, without looking, until the window reloads: only its
+   * Refresh button still works. That one opens an error box if it fails, so Git has to be able to
+   * read the repository first.
+   */
+  async refresh(repository: GitRepository): Promise<void> {
+    const look = () =>
+      repository.status().then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    const failure = await look();
+    if (failure === undefined) return;
+    try {
+      await this.gitIn(repository)(['rev-parse', '--git-dir']);
+      if ((await look()) !== failure || !this.find(idOf(repository))) return;
+      await vscode.commands.executeCommand('git.refresh', repository);
+    } catch {
+      // Git cannot read the repository, or VS Code no longer has Git: there is nothing to show.
+    }
   }
 
   get #connected(): GitApi {

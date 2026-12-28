@@ -15,6 +15,7 @@ import {
 import { describeHead } from './changes.ts';
 import { countLost, isAncestor } from './commits.ts';
 import { ForcePushMode, type GitRepository } from './gitExtension.ts';
+import { findMerged, type MergedBranch } from './merged.ts';
 import { explain, hasConflicts } from './problems.ts';
 import { readBase } from './push.ts';
 import type { Tools } from './replay.ts';
@@ -115,6 +116,75 @@ export async function deleteRemoteBranch(
   } else {
     await write(['branch', '--delete', '--remotes', '--', name]);
   }
+}
+
+/** A branch to delete, in the list where the user chooses them. */
+interface Unneeded extends vscode.QuickPickItem {
+  branch: MergedBranch;
+}
+
+/**
+ * Deletes the local branches that the user chooses among those that they no longer need: the branch
+ * that the others are merged into has what they brought. Escape stops the search too.
+ */
+export async function cleanUp(repository: GitRepository, { git, write, t }: Tools): Promise<void> {
+  const base = await readBase(repository, git);
+  if (base === undefined) return;
+  const names = { base: nameAtHome(base) };
+  const looking = new AbortController();
+  const refs = await readRefs(git, 'refs/heads', 'refs/remotes');
+  const found = findMerged(git, base, listBranches(refs), looking.signal);
+  // Without anything to choose, the list closes by itself.
+  const closing = new vscode.CancellationTokenSource();
+  const items = found.then(
+    (branches) => {
+      if (branches.length === 0) closing.cancel();
+      return branches.map((branch): Unneeded => {
+        const { name, subject, way, squash = '' } = branch;
+        const description = t(`cleanUp.${way}`, { commit: shorten(squash) });
+        return { label: name, description, detail: subject, branch };
+      });
+    },
+    () => {
+      closing.cancel();
+      return [];
+    },
+  );
+  const options = {
+    canPickMany: true,
+    title: t('cleanUp.title', names),
+    placeHolder: t('cleanUp.question'),
+  } as const;
+  const chosen = await vscode.window.showQuickPick(items, options, closing.token);
+  closing.dispose();
+  if (!chosen) {
+    looking.abort();
+    const isStopped = (error: unknown) => error instanceof Error && error.name === 'AbortError';
+    const branches = await found.catch((error: unknown) => {
+      if (!isStopped(error)) throw error;
+    });
+    if (branches?.length === 0) {
+      void vscode.window.showInformationMessage(t('cleanUp.none', names));
+    }
+    return;
+  }
+
+  if (chosen.length === 0) return;
+  const lost = await countLost(
+    git,
+    chosen.map(({ branch }) => branch.ref),
+  );
+  if (lost > 0) {
+    const question = t('cleanUp.lost', { count: chosen.length });
+    const detail = [t('cleanUp.kept', names), t('reset.commits', { count: lost })].join('\n\n');
+    if ((await ask(question, detail, t('delete.confirm'))) === undefined) return;
+  }
+  // A branch that has moved while the user was choosing may have something new: it stays.
+  const last = new Map((await readRefs(git, 'refs/heads')).map(({ ref, commit }) => [ref, commit]));
+  const unneeded = chosen.filter(({ branch: { ref, commit } }) => last.get(ref) === commit);
+  if (unneeded.length === 0) return;
+  await write(['branch', '--delete', '--force', '--', ...unneeded.map(({ label }) => label)]);
+  vscode.window.setStatusBarMessage(t('cleanUp.done', { count: unneeded.length }), 5000);
 }
 
 /** An error that `explain` recognises. */

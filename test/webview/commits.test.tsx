@@ -233,6 +233,24 @@ describe('a commit', () => {
     ]);
   });
 
+  it('brings back a file as it has it, or as its parent does when it deleted it', () => {
+    const { answerAll } = openAnswered(scenarios.changes);
+    void click(row(1));
+    answerAll();
+    const buttonOf = (path: string) =>
+      find(`.details [data-path="${path}"] [data-command="restore"]`);
+    const [changed, deleted] = ['src/cart/cart.ts', 'src/legacy/discount.js'];
+    expect(buttonOf(changed).title).toBe('Bring back this file as it is in 3c6ef36');
+    expect(buttonOf(deleted).title).toBe('Bring back this file as it is in daa66d1');
+    void click(buttonOf(changed));
+    void click(buttonOf(deleted));
+    const compared = { repository, before: hashOf(2), after: hashOf(1) };
+    expect(answerAll()).toEqual([
+      { type: 'restoreFile', ...compared, path: changed, name: '3c6ef36' },
+      { type: 'restoreFile', ...compared, path: deleted, name: 'daa66d1' },
+    ]);
+  });
+
   it('leads to its parent, and the focus with it', () => {
     openAnswered(scenarios.changes);
     void click(row(0));

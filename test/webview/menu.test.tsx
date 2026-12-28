@@ -280,6 +280,35 @@ describe('the menu of a branch or of a tag', () => {
     expect(takeAsked()).toEqual([]);
   });
 
+  it('deletes all those that are merged, from any local one', () => {
+    const { takeAsked, receive } = openQuiet();
+    const cleanUp = 'Delete the merged branches…';
+    void rightClick(label(1, 'main'));
+    void click(menuItem(cleanUp));
+    // Once, however many branches the commit has.
+    void rightClick(find('#commit-5 .subject'));
+    expect(menuItems().filter((name) => name === cleanUp)).toHaveLength(1);
+    void click(menuItem(cleanUp));
+    expect(takeAsked()).toEqual([
+      { type: 'cleanUp', repository },
+      { type: 'cleanUp', repository },
+    ]);
+    void rightClick(label(5, 'origin/feature/export'));
+    expect(menuItems()).not.toContain(cleanUp);
+    void press('Escape');
+
+    void receive(state({ operation: 'rebase', branch: undefined }));
+    void rightClick(label(5, 'feature/export'));
+    expect(reasonOf(menuItem(cleanUp))).toBe('Finish or abort the operation in progress first');
+    void press('Escape');
+    void receive(state({}));
+    void receive({ type: 'branches', repository, all: [], base: undefined, shown: undefined });
+    void rightClick(label(5, 'feature/export'));
+    expect(reasonOf(menuItem(cleanUp))).toBe(
+      'BlaiseDiff does not know which branch the others are merged into: choose it in the blaisediff.baseBranch setting',
+    );
+  });
+
   it('renames a local one, the current one too, but not during a rebase', () => {
     const { takeAsked, receive } = openQuiet();
     const rename = 'Rename the branch…';
@@ -325,6 +354,7 @@ describe('the menu of a branch or of a tag', () => {
     void rightClick(label(1, 'main'));
     expect(menuItems()).toEqual([
       ...['Show only this branch', 'Copy the name', 'Rename the branch…', 'Delete the branch…'],
+      'Delete the merged branches…',
     ]);
     const remove = menuItem('Delete the branch…');
     expect(isDisabled(remove)).toBe(true);

@@ -129,7 +129,11 @@ export function ComparisonPane(props: ComparisonPaneProps) {
         <ComparedFiles
           key={`${start} ${after}`}
           files={answer.files}
+          after={answer.after}
+          // Since the common ancestor, that one is what the files are compared with.
+          names={{ ...names, before: fork === undefined ? names.before : shorten(fork) }}
           onHistory={onHistory}
+          onRestore={(path, name) => post({ type: 'restoreFile', ...compared, path, name })}
           onOpen={(path, pin) => post({ type: 'openDiff', ...compared, path, names, pin })}
           onOpenAll={() =>
             post({

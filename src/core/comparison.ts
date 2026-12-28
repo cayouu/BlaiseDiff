@@ -1,5 +1,5 @@
 /** Reads what Git says with `--raw --numstat -z` of the files that differ. */
-import type { ComparedFile, FileStatus } from '../protocol.ts';
+import { WORKING_TREE, type ComparedFile, type FileStatus } from '../protocol.ts';
 
 /** A file as it is in a commit, or on the disk. */
 export interface Version {
@@ -20,6 +20,18 @@ export interface Difference {
   after: Version | undefined;
 }
 
+/**
+ * The side whose version of a file the user can bring back on the disk: the one that they look at
+ * or, for a file that it no longer has, the other one. None when only the disk has the file.
+ */
+export function findSource(
+  { status }: Pick<ComparedFile, 'status'>,
+  after: string,
+): 'before' | 'after' | undefined {
+  if (after !== WORKING_TREE) return status === 'deleted' ? 'before' : 'after';
+  return status === 'added' || status === 'untracked' ? undefined : 'before';
+}
+
 const statuses: Readonly<Record<string, FileStatus>> = {
   A: 'added',
   C: 'copied',
@@ -28,6 +40,21 @@ const statuses: Readonly<Record<string, FileStatus>> = {
   R: 'renamed',
   T: 'typeChanged',
 };
+
+/**
+ * Whether two sets of changes can be the same, whatever lines they are on: their patches tell the
+ * rest. Before its version 2.39, Git does not tell the content of a binary file there.
+ */
+export function canBeSame(some: readonly Difference[], others: readonly Difference[]): boolean {
+  const found = new Map(others.map((each) => [each.file.path, each]));
+  const isInOthers = ({ file, after }: Difference) => {
+    const other = found.get(file.path);
+    if (other?.file.status !== file.status || other.after?.mode !== after?.mode) return false;
+    const hasLines = file.lines !== undefined && !after?.isSubmodule;
+    return hasLines || other.after?.hash === after?.hash;
+  };
+  return some.length === others.length && some.every(isInOthers);
+}
 
 const NO_FILE = '000000';
 const SUBMODULE = '160000';

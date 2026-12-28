@@ -5,6 +5,7 @@ import manifest from '../../package.json' with { type: 'json' };
 import fr from '../../package.nls.fr.json' with { type: 'json' };
 import ja from '../../package.nls.ja.json' with { type: 'json' };
 import en from '../../package.nls.json' with { type: 'json' };
+import es from '../../package.nls.es.json' with { type: 'json' };
 import zhCn from '../../package.nls.zh-cn.json' with { type: 'json' };
 import { createTranslator, resolveLocale } from '../../src/core/i18n.ts';
 import type { TestApi } from '../../src/extension.ts';
@@ -48,7 +49,7 @@ suite('BlaiseDiff', () => {
 
   test('speaks the language of VS Code', () => {
     const { language } = vscode.env;
-    const texts = { en, fr, ja, 'zh-cn': zhCn }[language];
+    const texts = { en, es, fr, ja, 'zh-cn': zhCn }[language];
     const { description } = extension.packageJSON as typeof manifest;
 
     assert.equal(language, process.env['EXPECTED_LANGUAGE']);

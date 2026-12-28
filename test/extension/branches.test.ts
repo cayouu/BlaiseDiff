@@ -11,6 +11,7 @@ import {
   openProject,
   Page,
   readNotices,
+  tickWith,
   typeWith,
   type Project,
 } from './tools.ts';
@@ -151,6 +152,108 @@ suite('From the menu', () => {
 
       page.ask({ type: 'deleteBranch', repository, ref: search });
       await eventually(() => assert.equal(page.problem?.reason, 'refGone'));
+    });
+  });
+
+  suite('the merged branches', () => {
+    /** Makes a branch, and gives its changes to `main` as a single commit. */
+    async function squash(name: string): Promise<string> {
+      await project.run('checkout', '--quiet', '-b', name);
+      for (const text of ['One\n', 'One\nTwo\n']) {
+        await project.write(`${name}.txt`, text);
+        await project.run('add', '--all');
+        await project.run('commit', '--quiet', `--message=Work on ${name}`);
+      }
+      await project.run('checkout', '--quiet', 'main');
+      await project.run('merge', '--quiet', '--squash', name);
+      await project.run('commit', '--quiet', `--message=Add ${name}`);
+      await project.run('push', '--quiet');
+      return (await hashOf('main')).slice(0, 7);
+    }
+
+    const locals = () => refs('refs/heads');
+    const all = ['export', 'search'].map((name) => `refs/heads/feature/${name}`);
+    const main = 'refs/heads/main';
+
+    test('go all at once, and only those that the user ticks', async () => {
+      await open('merge');
+      await project.run('branch', 'old', 'main~1');
+      const lists = tickWith(undefined, [], ['feature/export', 'old']);
+      const offered = ['feature/export: Merged', 'old: Merged'];
+      // Neither the one that is not merged, nor the base.
+      page.ask({ type: 'cleanUp', repository });
+      await eventually(() =>
+        assert.deepEqual(
+          lists.map((list) => list.sort()),
+          [offered],
+        ),
+      );
+      await isIdle();
+      page.ask({ type: 'cleanUp', repository });
+      await eventually(() => assert.equal(lists.length, 2));
+      await isIdle();
+      assert.deepEqual(await locals(), [...all, main, 'refs/heads/old']);
+
+      const questions = answerWith();
+      page.ask({ type: 'cleanUp', repository });
+      await eventually(async () => assert.deepEqual(await locals(), [all[1], main]));
+      await isIdle();
+      // Another branch has all their commits: there is nothing to say.
+      assert.deepEqual(questions, []);
+      await eventually(() => {
+        const shown = page.state.branches?.all.filter(({ isRemote }) => !isRemote);
+        assert.deepEqual(
+          shown?.map(({ ref }) => ref),
+          [all[1], main],
+        );
+      });
+      assert.ok((await refs('refs/remotes')).includes('refs/remotes/origin/feature/export'));
+    });
+
+    test('go once the user agrees when the others have their changes, not their commits', async () => {
+      await open('merge');
+      const commit = await squash('taxes');
+      const lists = tickWith(['taxes'], ['taxes']);
+      const questions = answerWith(undefined, 'Delete');
+      page.ask({ type: 'cleanUp', repository });
+      await asks(questions, 'Delete 1 branch?');
+      assert.ok(lists[0]?.includes(`taxes: Merged as a single commit, ${commit}`));
+      await isIdle();
+      assert.ok((await locals()).includes('refs/heads/taxes'));
+      page.ask({ type: 'cleanUp', repository });
+      await eventually(async () => assert.deepEqual(await locals(), [...all, main]));
+    });
+
+    test('stay when they get something new while the user is choosing', async () => {
+      await open('merge');
+      await squash('taxes');
+      tickWith(['taxes', 'feature/export']);
+      const asked: string[] = [];
+      Object.assign(vscode.window, {
+        async showWarningMessage(question: string) {
+          asked.push(question);
+          await project.run('branch', '--force', 'taxes', 'feature/search');
+          return 'Delete';
+        },
+      });
+      page.ask({ type: 'cleanUp', repository });
+      await eventually(async () =>
+        assert.deepEqual(await locals(), [all[1], main, 'refs/heads/taxes']),
+      );
+      assert.deepEqual(asked, ['Delete 2 branches?']);
+    });
+
+    test('are none, and the list closes by itself', async () => {
+      await open('merge');
+      await project.run('branch', '--quiet', '-D', 'feature/export');
+      const notices = readNotices();
+      // The real list of VS Code.
+      page.ask({ type: 'cleanUp', repository });
+      await asks(
+        notices,
+        'No other branch is merged into “main”, as far as your last fetch knows.',
+      );
+      await isIdle();
     });
   });
 

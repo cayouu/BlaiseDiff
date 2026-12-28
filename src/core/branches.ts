@@ -36,6 +36,17 @@ export function findBase(
 /** The name of a branch in its own repository: `main` for `refs/remotes/origin/main`. */
 export const nameAtHome = (ref: string) => ref.replace(/^refs\/(heads|remotes\/[^/]+)\//, '');
 
+/**
+ * The full names of the branch that the others are merged into, here and on its remote: one of the
+ * two can have commits that the other one still waits for. A branch that only follows it, as a new
+ * one does when it starts from `origin/main`, is not one of them.
+ */
+export function listBases(base: string, branches: readonly Branch[]): string[] {
+  const found = branches.find(({ ref }) => ref === base);
+  const other = found?.isRemote ? `refs/heads/${nameAtHome(base)}` : found?.upstream;
+  return branches.filter(({ ref }) => ref === base || ref === other).map(({ ref }) => ref);
+}
+
 /** Whether the user is on this branch, or on one that they push to it. */
 export function isBaseBranch(
   { branch, upstream }: Pick<Repository, 'branch' | 'upstream'>,

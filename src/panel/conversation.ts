@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import * as vscode from 'vscode';
 import { findBase, listBranches } from '../core/branches.ts';
-import type { Difference, Version } from '../core/comparison.ts';
+import { findSource, type Difference, type Version } from '../core/comparison.ts';
 import type { Translate } from '../core/i18n.ts';
 import type { ActionQueue } from '../git/actionQueue.ts';
 import * as actions from '../git/actions.ts';
@@ -20,6 +20,7 @@ import * as refs from '../git/refs.ts';
 import * as replay from '../git/replay.ts';
 import type { GitRepositories } from '../git/repositories.ts';
 import { reset } from '../git/reset.ts';
+import { restoreFile } from '../git/restore.ts';
 import {
   parseWebviewMessage,
   WORKING_TREE,
@@ -326,6 +327,11 @@ export class Conversation implements vscode.Disposable {
         );
         break;
       }
+      case 'cleanUp': {
+        const tools = this.#toolsFor(repository);
+        await queue.add(id, 'cleanUp', () => refs.cleanUp(repository, tools));
+        break;
+      }
       case 'merge':
       case 'pushTag': {
         const git = repositories.gitIn(repository);
@@ -419,6 +425,24 @@ export class Conversation implements vscode.Disposable {
         await openDifference(difference, message, addressOf, this.#placeOf(pin), t);
         break;
       }
+      case 'restoreFile': {
+        const { before, after, path, name } = message;
+        const differences = await this.#compare(repository, before, after);
+        const difference = differences.find(({ file }) => file.path === path);
+        const source = difference && findSource(difference.file, after);
+        if (!source) break;
+        const version = difference[source];
+        // The untracked files of a stash are in a commit of their own.
+        const isApart = difference.file.status === 'untracked';
+        const apart = isApart ? this.#findStash(id, before, after)?.untracked : undefined;
+        const commit = isApart ? apart : { before, after }[source];
+        if (!version || commit === undefined) break;
+        const tools = this.#toolsFor(repository);
+        await queue.add(id, 'restoreFile', () =>
+          restoreFile(repository, tools, commit, version, name),
+        );
+        break;
+      }
       case 'openAll': {
         const { before, after, title } = message;
         const differences = await this.#compare(repository, before, after);
@@ -446,7 +470,12 @@ export class Conversation implements vscode.Disposable {
   /** What writes with Git itself, instead of the Git extension. */
   #toolsFor(repository: GitRepository): replay.Tools {
     const { repositories, t } = this.#dependencies;
-    return { git: repositories.gitIn(repository), write: repositories.writerIn(repository), t };
+    return {
+      git: repositories.gitIn(repository),
+      write: repositories.writerIn(repository),
+      refresh: () => repositories.refresh(repository),
+      t,
+    };
   }
 
   async #copy(text: string, name: string): Promise<void> {

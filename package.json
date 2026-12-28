@@ -1,8 +1,8 @@
 {
   "name": "blaisediff",
-  "displayName": "BlaiseDiff: Git Changes, Branch Graph & Compare",
+  "displayName": "BlaiseDiff for Git: Changes, Branch Graph & Compare",
   "description": "%extension.description%",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "private": true,
   "publisher": "blaise-aftiss",
   "license": "MIT",
@@ -25,7 +25,6 @@
     "diff",
     "graph",
     "history",
-    "log",
     "commit",
     "branch",
     "compare",
@@ -49,7 +48,8 @@
     "分支",
     "差异",
     "历史记录",
-    "储藏"
+    "储藏",
+    "español"
   ],
   "engines": {
     "node": ">=24.5",

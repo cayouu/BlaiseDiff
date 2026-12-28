@@ -1,6 +1,6 @@
 # The BlaiseDiff guide
 
-Everything that BlaiseDiff does, step by step, with pictures. This guide is about version 1.2.2.
+Everything that BlaiseDiff does, step by step, with pictures. This guide is about version 1.2.3.
 
 The pictures show an invented repository, `bookshop`, in the default dark theme of VS Code: yours will have the colours of your theme. On a Mac, press <kbd>Cmd</kbd> where the guide says <kbd>Ctrl</kbd>.
 
@@ -16,6 +16,7 @@ The pictures show an invented repository, `bookshop`, in the default dark theme 
 | [Merge a branch](#merge-a-branch-into-yours)                    | [Throw changes away](#throw-changes-away)           | [Compare two branches](#compare-two-branches)       |
 | [Rebase a branch](#rebase-your-branch)                          | [Put changes aside](#put-changes-aside-the-stash)   | [Compare two commits](#compare-two-commits)         |
 | [Resolve conflicts](#resolve-conflicts)                         | [Fetch, pull and push](#fetch-pull-and-push)        | [Take, undo or go back to a commit](#from-a-commit) |
+| [Delete the merged branches](#delete-all-the-merged-branches)   | [Bring back a file](#bring-back-a-file)             | [Change the settings](#settings)                    |
 
 ## Open the tab
 
@@ -54,7 +55,7 @@ In the graph, each commit can have labels:
 1. Find the label of the branch in the graph.
 2. Right-click it, then choose **Checkout**.
 
-![The menu of the branch main, with Checkout, Merge, Rebase, Compare, Show only this branch, Copy the name, Rename the branch and Delete the branch](guide/branch-menu.png)
+![The menu of the branch main, with Checkout, Merge, Rebase, Compare, Show only this branch, Copy the name, Rename the branch, Delete the branch and Delete the merged branches](guide/branch-menu.png)
 
 The ✓ moves to that branch, and so does its name in the toolbar:
 
@@ -130,7 +131,22 @@ If the branch has commits that are nowhere else, a second question tells you how
 
 **_Delete the branch…_ is greyed?** It is your current branch, the one with a ✓: check out another one, then come back. When a choice is greyed, leave the pointer on it to read why.
 
-![The menu of the current branch: Show only this branch, Copy the name, Rename the branch, then Delete the branch, which is greyed](guide/current-branch-menu.png)
+![The menu of the current branch: Show only this branch, Copy the name, Rename the branch, Delete the branch, which is greyed, then Delete the merged branches](guide/current-branch-menu.png)
+
+### Delete all the merged branches
+
+To clean up your repository, right-click the label of any of your branches, then choose **Delete the merged branches…** BlaiseDiff lists those whose changes are already in the main branch. Tick those that you no longer need, then press **OK**:
+
+![The list: docs/contributing, merged as a single commit, and fix/rounding, merged. Both are ticked](guide/merged-branches.png)
+
+- **Merged**: the main branch has the commits of the branch themselves.
+- **Merged under other hashes** and **Merged as a single commit**: a pull request merged with _Rebase_ or _Squash_ makes new commits. The main branch has the same changes, but the commits of your branch are nowhere else, so a question says how many go away:
+
+  ![The question: Delete 2 branches? main has what they changed, in other commits. 2 commits will no longer be on any branch or tag](guide/merged-branches-lost.png)
+
+- The list never has the main branch, nor a branch that you are on, here or in another folder.
+- A branch is missing? Press **Fetch** first: BlaiseDiff only knows what your last fetch brought. It also leaves out a branch when it is not sure, for instance if the pull request changed after your last push.
+- Only your repository changes: the remote keeps its branches.
 
 ### Delete a branch of the remote
 
@@ -344,6 +360,24 @@ Select a commit to see its details:
 - The hash of a parent leads to it. A merge has several: a list lets you choose which one to compare with.
 - A click on a file opens its changes. The button at the end of the _Files_ title opens those of all the files.
 
+### Bring back a file
+
+To take a single file as it was in a commit, and leave everything else as it is:
+
+1. Select the commit, then point at the row of the file.
+2. Press the screen with an arrow, _Bring back this file as it is in…_
+
+![The row of src/Cart.cs in a commit, with the button that brings the file back, then the clock of its history](guide/restore-button.png)
+
+The file on your disk is now the one of that commit, among your **Modified** files: look at it, then commit it, or [discard](#throw-changes-away) it to go back.
+
+If your own file has changes that Git has nowhere else, a question comes first:
+
+![The question: Replace Cart.cs with the one of 016b208? Your file has changes that are neither committed nor staged: they will be lost](guide/restore-file.png)
+
+- If the commit deleted the file, you get it as it was just before.
+- The same button is on the files of a [stash](#put-changes-aside-the-stash) and of a [comparison](#compare-two-branches). There, it takes the version of the _After_ side or, when that is your working tree, the one of the _Before_ side.
+
 ## From a commit
 
 Right-click a commit, or press **…** in its details:
@@ -461,7 +495,7 @@ Open the settings of VS Code (<kbd>Ctrl</kbd>+<kbd>,</kbd>), then search for `bl
 | `blaisediff.detailsPosition` | Where the details are: `beside` the graph, or always `below` it. In a narrow tab, they are always below                | `beside` |
 | `blaisediff.inlineBlame`     | Shows [who changed the line](#who-changed-a-line) of the cursor                                                        | `false`  |
 
-BlaiseDiff follows the display language of VS Code: English, French, Japanese or simplified Chinese. In another language, it is in English.
+BlaiseDiff follows the display language of VS Code: English, Spanish, French, Japanese or simplified Chinese. In another language, it is in English.
 
 The whole tab works without a mouse: see the [keyboard table](../README.md#keyboard).
 
