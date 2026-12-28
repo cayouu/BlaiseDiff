@@ -67,11 +67,14 @@ export async function isAncestor(git: Git, commit: string, descendant: string): 
  */
 export async function countLost(git: Git, ref: string, kept = 'HEAD'): Promise<number> {
   const [, folder, ...name] = ref.split('/');
-  const folders = folder === 'tags' ? ['--tags', '--branches'] : ['--branches', '--tags'];
-  // Git leaves out the name from the first folder that follows it, and only from that one.
-  const excluded = name.length > 0 ? [`--exclude=${name.join('/')}`] : [];
-  const others = [...excluded, ...folders, '--remotes', kept];
-  return Number(await git(['rev-list', '--count', ref, '--not', ...others]));
+  const all = ['heads', 'tags', 'remotes'].map((each) => {
+    const option = each === 'heads' ? '--branches' : `--${each}`;
+    if (each !== folder) return [option];
+    // Git leaves out these names from the folder that follows them, and only from that one.
+    const names = [name.join('/'), ...(each === 'remotes' ? ['*/HEAD'] : [])];
+    return [...names.map((excluded) => `--exclude=${excluded}`), option];
+  });
+  return Number(await git(['rev-list', '--count', ref, '--not', ...all.flat(), kept]));
 }
 
 /** What a rebase of the current branch would change. */

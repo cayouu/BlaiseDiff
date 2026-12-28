@@ -1,6 +1,7 @@
 /** What the user can do to a repository from the tab, with the questions that it raises. */
 import { basename } from 'node:path';
 import * as vscode from 'vscode';
+import { cleanName, isSame } from '../core/branches.ts';
 import { parseRefs, REF_FORMAT, type Ref } from '../core/history.ts';
 import type { Translate } from '../core/i18n.ts';
 import type { Draft, Stash } from '../protocol.ts';
@@ -221,7 +222,7 @@ export async function checkout(
         go: () => repository.checkout(name),
       });
     }
-    const short = kind === 'remoteBranch' ? removeRemote(repository, name) : undefined;
+    const short = kind === 'remoteBranch' ? splitRemote(repository, name)?.branch : undefined;
     // A local branch of this name is somewhere else: the user can go to it from its own commit.
     if (short === undefined || local.has(short)) continue;
     branches.push({
@@ -269,7 +270,8 @@ export async function checkoutBranch(
 ): Promise<void> {
   const branches = await readBranches(git);
   const { label, commit } = findRef(branches, ref);
-  const short = label.kind === 'remoteBranch' ? removeRemote(repository, label.name) : undefined;
+  const short =
+    label.kind === 'remoteBranch' ? splitRemote(repository, label.name)?.branch : undefined;
   if (short === undefined) {
     await repository.checkout(label.name);
     return;
@@ -286,10 +288,13 @@ export async function checkoutBranch(
   void vscode.window.showInformationMessage(t('checkout.elsewhere', names));
 }
 
-/** The name of a remote branch in its own repository. Missing when its remote is gone. */
-function removeRemote({ state }: GitRepository, name: string): string | undefined {
-  const remote = state.remotes.find((each) => name.startsWith(`${each.name}/`));
-  return remote && name.slice(remote.name.length + 1);
+/** Where a remote branch is, and its name there. Missing when its remote is gone. */
+export function splitRemote(
+  { state }: GitRepository,
+  name: string,
+): { remote: string; branch: string } | undefined {
+  const remote = state.remotes.find((each) => name.startsWith(`${each.name}/`))?.name;
+  return remote === undefined ? undefined : { remote, branch: name.slice(remote.length + 1) };
 }
 
 /** Creates a branch that follows a remote one, and moves HEAD to it. */
@@ -317,32 +322,42 @@ export async function createBranch(
   commit: string,
   t: Translate,
 ): Promise<void> {
-  const name = await askName('branch', await readRefs(git, 'refs/heads'), commit, t);
+  const prompt = t('branch.prompt', { commit: shorten(commit) });
+  const name = await askName('branch', await readRefs(git, 'refs/heads'), prompt, t);
   if (name !== undefined) await repository.createBranch(name, true, commit);
 }
 
-/** Asks for a name that none of these branches or tags has. Missing when the user gives up. */
+/** Whether Git finds a branch or a tag under a name that only differs by its case. */
+export const ignoresCase = process.platform !== 'linux';
+
+/**
+ * Asks for a name that none of these branches or tags has. Missing when the user gives up, or keeps
+ * the `current` one.
+ */
 export async function askName(
   kind: 'branch' | 'tag',
   others: readonly Ref[],
-  commit: string,
+  prompt: string,
   t: Translate,
+  current?: string,
 ): Promise<string | undefined> {
-  const taken = new Set(others.map(({ label }) => label.name));
-  // Like VS Code: Git refuses the spaces.
-  const clean = (typed: string) => typed.trim().replace(/\s+/g, '-');
+  const names = others.map(({ label }) => label.name);
+  const clean = (typed: string) => cleanName(typed, names, ignoresCase);
   const typed = await vscode.window.showInputBox({
-    prompt: t(`${kind}.prompt`, { commit: shorten(commit) }),
+    prompt,
     placeHolder: t(`${kind}.placeholder`),
+    ...(current !== undefined && { value: current }),
     validateInput(value) {
       const name = clean(value);
-      if (taken.has(name)) return t(`${kind}.taken`, { name });
+      const taken = names.find((each) => isSame(each, name, ignoresCase));
+      if (taken !== undefined) return t(`${kind}.taken`, { name: taken });
       if (name === value) return undefined;
       const severity = vscode.InputBoxValidationSeverity.Info;
       return { message: t(`${kind}.cleaned`, { name }), severity };
     },
   });
-  return clean(typed ?? '') || undefined;
+  const name = clean(typed ?? '');
+  return name === '' || name === current ? undefined : name;
 }
 
 export const shorten = (hash: string) => hash.slice(0, 7);

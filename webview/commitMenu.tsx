@@ -1,7 +1,9 @@
+import { isRemoteBase } from '../src/core/branches.ts';
 import { nameOf, type Host } from '../src/core/hosts.ts';
 import type { Translate } from '../src/core/i18n.ts';
 import {
   WORKING_TREE,
+  type Branch,
   type Commit,
   type Label,
   type Repository,
@@ -30,6 +32,10 @@ interface CommitMenuProps {
   selected: string;
   /** The other selected row, when the user compares two of them. */
   compared: string | undefined;
+  /** Missing when nothing is loaded yet. */
+  branches: readonly Branch[] | undefined;
+  /** The full name of the branch that the others are merged into, if there is one. */
+  base: string | undefined;
   /** The full name of the only branch whose commits the list shows, if any. */
   shown: string | undefined;
   /** Whether an action is running. */
@@ -269,7 +275,7 @@ interface RefLabel extends Label {
 const isRef = (label: Label): label is RefLabel => Object.hasOwn(folders, label.kind);
 
 function describeRef({ kind, name }: RefLabel, props: CommitMenuProps): MenuSection {
-  const { repository, shown, isBusy, onCompare, post, t } = props;
+  const { repository, branches = [], base, shown, isBusy, onCompare, post, t } = props;
   const { id } = repository;
   const ref = `${folders[kind]}/${name}`;
   const items: MenuItem[] = [];
@@ -323,12 +329,34 @@ function describeRef({ kind, name }: RefLabel, props: CommitMenuProps): MenuSect
       onPress: () => post({ type: 'pushTag', repository: id, ref }),
     });
   }
-  if (kind === 'tag' || kind === 'branch') {
+  if (kind === 'currentBranch' || kind === 'branch') {
+    // Git refuses it for the branch that it rebases, and the page does not know which one it is.
+    const isMoving = repository.operation === 'rebase';
+    items.push({
+      name: t('renameBranch.name'),
+      icon: 'edit',
+      disabled: isBusy || isMoving,
+      reason: isMoving ? t('operation.first') : undefined,
+      onPress: () => post({ type: 'renameBranch', repository: id, ref }),
+    });
+  }
+  if (kind === 'remoteBranch') {
+    const isBase = isRemoteBase(ref, base, branches);
+    items.push({
+      name: t('deleteRemoteBranch.name'),
+      icon: 'trash',
+      disabled: isBusy || isBase,
+      reason: isBase ? t('deleteRemoteBranch.base') : undefined,
+      onPress: () => post({ type: 'deleteRemoteBranch', repository: id, ref }),
+    });
+  } else {
     const type = kind === 'tag' ? 'deleteTag' : 'deleteBranch';
+    const isCurrent = kind === 'currentBranch';
     items.push({
       name: t(`${type}.name`),
       icon: 'trash',
-      disabled: isBusy,
+      disabled: isBusy || isCurrent,
+      reason: isCurrent ? t('deleteBranch.current') : undefined,
       onPress: () => post({ type, repository: id, ref }),
     });
   }

@@ -44,8 +44,7 @@ describe('the menu of a commit', () => {
       ...['Rebase main onto this commit…', 'Reset main to this commit…'],
       ...['Compare with the working tree', 'Copy the hash', 'Open on GitHub'],
       ...['Checkout', 'Merge into main', 'Rebase main onto origin/main…', 'Compare with main'],
-      'Show only this branch',
-      'Copy the name',
+      ...['Show only this branch', 'Copy the name', 'Delete the remote branch…'],
       ...['Copy the name', 'Push the tag', 'Delete the tag…'],
     ]);
     expect(textsOf('.menu .heading')).toEqual(['origin/main', 'v1.0']);
@@ -256,16 +255,53 @@ describe('the menu of a branch or of a tag', () => {
       { type: 'deleteBranch', ...target },
     ]);
 
-    // The remote keeps its own branches: BlaiseDiff only merges them.
-    void rightClick(label(5, 'origin/feature/export'));
-    expect(menuItems()).not.toContain('Delete the branch…');
-    void press('Escape');
-
     void receive(state({ operation: 'rebase', branch: undefined }));
     void rightClick(label(5, 'feature/export'));
     const merge = menuItem(`Merge into ${hashOf(0).slice(0, 7)}`);
     expect(isDisabled(merge)).toBe(true);
     expect(reasonOf(merge)).toBe('Finish or abort the operation in progress first');
+  });
+
+  it('deletes one of the remote, unless the others are merged into it', () => {
+    const { takeAsked } = openQuiet();
+    const remove = 'Delete the remote branch…';
+    void rightClick(label(5, 'origin/feature/export'));
+    expect(menuItems()).not.toContain('Delete the branch…');
+    void click(menuItem(remove));
+    const ref = 'refs/remotes/origin/feature/export';
+    expect(takeAsked()).toEqual([{ type: 'deleteRemoteBranch', repository, ref }]);
+
+    void rightClick(label(3, 'origin/main'));
+    expect(isDisabled(menuItem(remove))).toBe(true);
+    expect(reasonOf(menuItem(remove))).toBe(
+      'The others are merged into this branch: BlaiseDiff never deletes it on the remote',
+    );
+    void click(menuItem(remove));
+    expect(takeAsked()).toEqual([]);
+  });
+
+  it('renames a local one, the current one too, but not during a rebase', () => {
+    const { takeAsked, receive } = openQuiet();
+    const rename = 'Rename the branch…';
+    void rightClick(label(1, 'main'));
+    void click(menuItem(rename));
+    void rightClick(label(5, 'feature/export'));
+    void click(menuItem(rename));
+    expect(takeAsked()).toEqual([
+      { type: 'renameBranch', repository, ref: 'refs/heads/main' },
+      { type: 'renameBranch', repository, ref: 'refs/heads/feature/export' },
+    ]);
+    void rightClick(label(5, 'origin/feature/export'));
+    expect(menuItems()).not.toContain(rename);
+    void press('Escape');
+
+    // A merge leaves the branches where they are.
+    void receive(state({ operation: 'merge' }));
+    void rightClick(label(5, 'feature/export'));
+    expect(isDisabled(menuItem(rename))).toBe(false);
+    void receive(state({ operation: 'rebase', branch: undefined }));
+    expect(isDisabled(menuItem(rename))).toBe(true);
+    expect(reasonOf(menuItem(rename))).toBe('Finish or abort the operation in progress first');
   });
 
   it('pushes or deletes a tag', () => {
@@ -284,10 +320,18 @@ describe('the menu of a branch or of a tag', () => {
     expect(menuItems()).toEqual(['Copy the name', 'Delete the tag…']);
   });
 
-  it('neither checks out nor deletes the current branch', () => {
-    openQuiet();
+  it('says why the user cannot delete the current branch', () => {
+    const { takeAsked } = openQuiet();
     void rightClick(label(1, 'main'));
-    expect(menuItems()).toEqual(['Show only this branch', 'Copy the name']);
+    expect(menuItems()).toEqual([
+      ...['Show only this branch', 'Copy the name', 'Rename the branch…', 'Delete the branch…'],
+    ]);
+    const remove = menuItem('Delete the branch…');
+    expect(isDisabled(remove)).toBe(true);
+    expect(reasonOf(remove)).toBe('This is your current branch: go to another one first');
+    void click(remove);
+    expect(takeAsked()).toEqual([]);
+    expect(isMenuOpen()).toBe(true);
   });
 
   it('compares it with the current branch, or with the commit when HEAD is detached', () => {

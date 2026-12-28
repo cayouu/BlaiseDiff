@@ -40,8 +40,8 @@ export function createGit(
 }
 
 /**
- * To write what the Git extension cannot. Only one command at a time in a repository, and never a
- * name that the user chose: a hash or a full name cannot be taken for an option.
+ * To write what the Git extension cannot. Only one command at a time in a repository. A name that
+ * the user chose only comes after `--`: a hash or a full name cannot be taken for an option.
  */
 export function createWriter(path: string, directory: string): Git {
   return createGit(path, directory, {

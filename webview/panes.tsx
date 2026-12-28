@@ -262,6 +262,8 @@ export function Panes(props: PanesProps) {
           commits={commits}
           selected={choice.anchor}
           compared={choice.other}
+          branches={branches?.all}
+          base={branches?.base}
           shown={branches?.shown}
           isBusy={isBusy}
           onCompare={(changed, row) => {

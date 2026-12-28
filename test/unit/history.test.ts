@@ -20,9 +20,9 @@ const lines = (...all: string[][]) => all.map((fields) => `${fields.join('\0')}\
 describe('parseRefs', () => {
   it('names the branches and the tags, and finds their commit', () => {
     const output = lines(
-      ['refs/heads/feature/export', exported, '', ' ', ''],
-      ['refs/heads/main', main, '', '*', ''],
-      ['refs/remotes/origin/HEAD', main, '', ' ', 'refs/remotes/origin/main'],
+      ['refs/heads/feature/export', exported, '', ' ', '', ''],
+      ['refs/heads/main', main, '', '*', '', 'refs/remotes/origin/main'],
+      ['refs/remotes/origin/HEAD', main, '', ' ', 'refs/remotes/origin/main', ''],
       ['refs/remotes/origin/main', merge, '', ' ', ''],
       ['refs/tags/light', main, '', ' ', ''],
       ['refs/tags/v1.0', tag, merge, ' ', ''],
@@ -33,7 +33,12 @@ describe('parseRefs', () => {
         commit: exported,
         label: { kind: 'branch', name: 'feature/export' },
       },
-      { ref: 'refs/heads/main', commit: main, label: { kind: 'currentBranch', name: 'main' } },
+      {
+        ref: 'refs/heads/main',
+        commit: main,
+        label: { kind: 'currentBranch', name: 'main' },
+        upstream: 'refs/remotes/origin/main',
+      },
       {
         ref: 'refs/remotes/origin/main',
         commit: merge,

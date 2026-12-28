@@ -74,15 +74,28 @@ export function chooseWith(...names: (string | undefined)[]): string[][] {
  */
 export function typeWith(...texts: (string | undefined)[]): string[] {
   const remarks: string[] = [];
+  fillBoxes(texts, ({ remark }) => remarks.push(remark));
+  return remarks;
+}
+
+/** An input box of the extension: what it asks, the text that it starts with, and what it says. */
+interface Box {
+  prompt: string;
+  value: string;
+  remark: string;
+}
+
+/** The same, for each box to say more of itself. */
+export function fillBoxes(texts: (string | undefined)[], onBox: (box: Box) => void): void {
   Object.assign(vscode.window, {
-    async showInputBox(options: vscode.InputBoxOptions = {}) {
+    async showInputBox({ prompt = '', value = '', ...options }: vscode.InputBoxOptions = {}) {
       const text = texts.shift();
-      const remark = text === undefined ? undefined : await options.validateInput?.(text);
-      remarks.push(typeof remark === 'object' && remark ? remark.message : (remark ?? ''));
+      const found = text === undefined ? undefined : await options.validateInput?.(text);
+      const remark = typeof found === 'object' && found ? found.message : (found ?? '');
+      onBox({ prompt, value, remark });
       return text;
     },
   });
-  return remarks;
 }
 
 /** Keeps what the extension tells the user, instead of showing it. */

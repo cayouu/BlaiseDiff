@@ -99,6 +99,11 @@ export class History {
     this.forget();
   }
 
+  /** Goes on with the only branch to show under its new full name, if it is this one. */
+  rename(from: string, to: string): void {
+    if (this.#wanted === from) this.#wanted = to;
+  }
+
   /** The next `refresh` will only read the commits that the user looks for. */
   search(search: Search | undefined): void {
     this.#search = clean(search);

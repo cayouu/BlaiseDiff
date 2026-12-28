@@ -301,11 +301,29 @@ export class Conversation implements vscode.Disposable {
         await queue.add(id, 'createTag', () => refs.createTag(repository, git, commit, t));
         break;
       }
+      case 'renameBranch': {
+        const tools = this.#toolsFor(repository);
+        // The list still shows only this branch, if that is what the user chose.
+        const follow = (from: string, to: string) => {
+          if (this.#history?.id === id) this.#history.commits.rename(from, to);
+        };
+        await queue.add(id, 'renameBranch', () =>
+          refs.renameBranch(repository, tools, message.ref, follow),
+        );
+        break;
+      }
       case 'deleteBranch':
       case 'deleteTag': {
         const git = repositories.gitIn(repository);
         const { type, ref } = message;
         await queue.add(id, type, () => refs.deleteRef(repository, git, ref, t));
+        break;
+      }
+      case 'deleteRemoteBranch': {
+        const tools = this.#toolsFor(repository);
+        await queue.add(id, 'deleteRemoteBranch', () =>
+          refs.deleteRemoteBranch(repository, tools, message.ref),
+        );
         break;
       }
       case 'merge':

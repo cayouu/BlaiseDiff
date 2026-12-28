@@ -302,7 +302,7 @@ export const branchesOf = ({ first, descriptions: described }: Story): Branch[] 
       .map(({ kind, name }) => {
         const isRemote = kind === 'remoteBranch';
         const ref = `refs/${isRemote ? 'remotes' : 'heads'}/${name}`;
-        return { ref, name, isRemote, commit: hashOf(first + number) };
+        return { ref, name, isRemote, commit: hashOf(first + number), upstream: undefined };
       }),
   );
 

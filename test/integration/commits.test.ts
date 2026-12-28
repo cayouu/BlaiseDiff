@@ -36,6 +36,14 @@ describe.concurrent('countLost', () => {
     context.expect(await lost('tags/feature/search')).toBe(1);
     await run('update-ref', 'refs/remotes/origin/search', 'refs/tags/feature/search');
     context.expect(await lost('tags/feature/search')).toBe(0);
+
+    // The default branch of a remote has another name there, which is not another branch.
+    await run('tag', '--delete', 'feature/search');
+    const head = 'refs/remotes/origin/HEAD';
+    await run('symbolic-ref', head, 'refs/remotes/origin/search');
+    context.expect(await lost('remotes/origin/search')).toBe(1);
+    await run('update-ref', 'refs/remotes/fork/search', 'refs/remotes/origin/search');
+    context.expect(await lost('remotes/origin/search')).toBe(0);
   });
 });
 
