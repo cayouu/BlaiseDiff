@@ -1,4 +1,4 @@
-# BlaiseDiff
+# BlaiseDiff for Git
 
 [![CI](https://github.com/cayouu/BlaiseDiff/actions/workflows/ci.yml/badge.svg)](https://github.com/cayouu/BlaiseDiff/actions/workflows/ci.yml)
 
@@ -134,3 +134,5 @@ No token is stored. The workflow uses [trusted publishing](https://code.visualst
 ## License
 
 [MIT](LICENSE). BlaiseDiff includes [Preact](https://github.com/preactjs/preact) (MIT) and the [Codicons](https://github.com/microsoft/vscode-codicons) of Microsoft (CC BY 4.0).
+
+Git is a trademark of Software Freedom Conservancy, Inc., with which BlaiseDiff has no link.

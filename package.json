@@ -1,6 +1,6 @@
 {
   "name": "blaisediff",
-  "displayName": "BlaiseDiff: Git Changes, Branch Graph & Compare",
+  "displayName": "BlaiseDiff for Git: Changes, Branch Graph & Compare",
   "description": "%extension.description%",
   "version": "1.2.3",
   "private": true,

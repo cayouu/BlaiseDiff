@@ -6,6 +6,7 @@
 - **New, bring back a file** as it was in a commit, without touching the others: the button is on the row of the file, in a commit, a stash or a comparison. If your own file has changes that Git has nowhere else, BlaiseDiff asks first.
 - **New, Spanish**: the tab, the commands, the settings and the first steps. No native speaker has read them yet: if one sounds wrong, please open an issue.
 - **BlaiseDiff ya habla español.** Si alguna traducción suena mal, abra una issue.
+- The extension is now listed as **BlaiseDiff for Git**. Nothing else changes: the tab, your settings and your shortcuts stay as they are.
 - Fixed, mostly on Windows: once Git had failed at a bad moment, VS Code could stop looking at a repository. A revert or a stash made in the tab then did not show until the window reloaded. It now does.
 
 ## 1.2.2 - 2026-12-28
