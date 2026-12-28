@@ -168,6 +168,8 @@ const isBranch = isShape({
   isRemote: isBoolean,
   /** The last commit of the branch. */
   commit: isHash,
+  /** The `ref` of the branch that this one follows, if any. */
+  upstream: isOptional(isString),
 });
 export type Branch = Checked<typeof isBranch>;
 
@@ -214,6 +216,7 @@ const isAction = isOneOf(
   'createBranch',
   'createTag',
   'deleteBranch',
+  'deleteRemoteBranch',
   'deleteTag',
   'discard',
   'dropStash',
@@ -244,6 +247,7 @@ const isProblem = isShape({
   reason: isOptional(
     isOneOf(
       'authentication',
+      'baseBranch',
       'baseRewritten',
       'behind',
       'identity',
@@ -377,6 +381,8 @@ const webviewMessages = {
   /** Gives a local branch, by its `ref`, another name: the extension asks for it. */
   renameBranch: isShape({ repository, ref: isString }),
   deleteBranch: isShape({ repository, ref: isString }),
+  /** Deletes a branch on its remote, for everyone, by its `ref` in this repository. */
+  deleteRemoteBranch: isShape({ repository, ref: isString }),
   deleteTag: isShape({ repository, ref: isString }),
   /** Sends a tag to the remote. */
   pushTag: isShape({ repository, ref: isString }),

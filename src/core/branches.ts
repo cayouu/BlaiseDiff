@@ -6,7 +6,10 @@ export function listBranches(refs: readonly Ref[]): Branch[] {
   const list = (isRemote: boolean, ...kinds: Ref['label']['kind'][]) =>
     refs
       .filter(({ label }) => kinds.includes(label.kind))
-      .map(({ ref, label: { name }, commit }) => ({ ref, name, isRemote, commit }));
+      .map(({ ref, label: { name }, commit, upstream }) => ({
+        ...{ ref, name, isRemote, commit },
+        upstream,
+      }));
   return [...list(false, 'currentBranch', 'branch'), ...list(true, 'remoteBranch')];
 }
 
@@ -40,6 +43,20 @@ export function isBaseBranch(
 ): boolean {
   if (base === undefined || branch === undefined) return false;
   return base === `refs/heads/${branch}` || base === `refs/remotes/${upstream?.name}`;
+}
+
+/**
+ * Whether a remote branch is the one that the others are merged into. If that one is local, whether
+ * it follows this remote branch, or has its name.
+ */
+export function isRemoteBase(
+  ref: string,
+  base: string | undefined,
+  branches: readonly Branch[],
+): boolean {
+  if (ref === base) return true;
+  const local = branches.find((each) => each.ref === base && !each.isRemote);
+  return local !== undefined && (local.upstream === ref || local.name === nameAtHome(ref));
 }
 
 /**

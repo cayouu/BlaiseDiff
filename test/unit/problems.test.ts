@@ -45,6 +45,19 @@ describe('explain', () => {
     expect(problem).toEqual({ reason, details: stderr });
   });
 
+  it.each([
+    ['BaseBranch', 'baseBranch'],
+    ['NoRemoteFound', 'remoteNotFound'],
+    ['Overtaken', 'overtaken'],
+  ])('knows why BlaiseDiff itself gives up: %s', (gitErrorCode, reason) => {
+    expect(explain(Object.assign(new Error('No.'), { gitErrorCode })).reason).toBe(reason);
+  });
+
+  it.each(['fix/BaseBranch', 'Overtaken'])('is not misled by the name of a branch: %s', (name) => {
+    const stderr = ` ! [rejected]        ${name} -> ${name} (fetch first)`;
+    expect(explain(Object.assign(new Error('No.'), { exitCode: 1, stderr })).reason).toBe('behind');
+  });
+
   it('trusts what the Git extension recognised', () => {
     const error = { gitErrorCode: 'RepositoryIsLocked', stderr: 'fatal: …', exitCode: 128 };
     expect(explain(error).reason).toBe('locked');

@@ -44,8 +44,7 @@ describe('the menu of a commit', () => {
       ...['Rebase main onto this commit…', 'Reset main to this commit…'],
       ...['Compare with the working tree', 'Copy the hash', 'Open on GitHub'],
       ...['Checkout', 'Merge into main', 'Rebase main onto origin/main…', 'Compare with main'],
-      'Show only this branch',
-      'Copy the name',
+      ...['Show only this branch', 'Copy the name', 'Delete the remote branch…'],
       ...['Copy the name', 'Push the tag', 'Delete the tag…'],
     ]);
     expect(textsOf('.menu .heading')).toEqual(['origin/main', 'v1.0']);
@@ -256,16 +255,29 @@ describe('the menu of a branch or of a tag', () => {
       { type: 'deleteBranch', ...target },
     ]);
 
-    // The remote keeps its own branches: BlaiseDiff only merges them.
-    void rightClick(label(5, 'origin/feature/export'));
-    expect(menuItems()).not.toContain('Delete the branch…');
-    void press('Escape');
-
     void receive(state({ operation: 'rebase', branch: undefined }));
     void rightClick(label(5, 'feature/export'));
     const merge = menuItem(`Merge into ${hashOf(0).slice(0, 7)}`);
     expect(isDisabled(merge)).toBe(true);
     expect(reasonOf(merge)).toBe('Finish or abort the operation in progress first');
+  });
+
+  it('deletes one of the remote, unless the others are merged into it', () => {
+    const { takeAsked } = openQuiet();
+    const remove = 'Delete the remote branch…';
+    void rightClick(label(5, 'origin/feature/export'));
+    expect(menuItems()).not.toContain('Delete the branch…');
+    void click(menuItem(remove));
+    const ref = 'refs/remotes/origin/feature/export';
+    expect(takeAsked()).toEqual([{ type: 'deleteRemoteBranch', repository, ref }]);
+
+    void rightClick(label(3, 'origin/main'));
+    expect(isDisabled(menuItem(remove))).toBe(true);
+    expect(reasonOf(menuItem(remove))).toBe(
+      'The others are merged into this branch: BlaiseDiff never deletes it on the remote',
+    );
+    void click(menuItem(remove));
+    expect(takeAsked()).toEqual([]);
   });
 
   it('renames a local one, the current one too, but not during a rebase', () => {

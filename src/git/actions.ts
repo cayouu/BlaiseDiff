@@ -222,7 +222,7 @@ export async function checkout(
         go: () => repository.checkout(name),
       });
     }
-    const short = kind === 'remoteBranch' ? removeRemote(repository, name) : undefined;
+    const short = kind === 'remoteBranch' ? splitRemote(repository, name)?.branch : undefined;
     // A local branch of this name is somewhere else: the user can go to it from its own commit.
     if (short === undefined || local.has(short)) continue;
     branches.push({
@@ -270,7 +270,8 @@ export async function checkoutBranch(
 ): Promise<void> {
   const branches = await readBranches(git);
   const { label, commit } = findRef(branches, ref);
-  const short = label.kind === 'remoteBranch' ? removeRemote(repository, label.name) : undefined;
+  const short =
+    label.kind === 'remoteBranch' ? splitRemote(repository, label.name)?.branch : undefined;
   if (short === undefined) {
     await repository.checkout(label.name);
     return;
@@ -287,10 +288,13 @@ export async function checkoutBranch(
   void vscode.window.showInformationMessage(t('checkout.elsewhere', names));
 }
 
-/** The name of a remote branch in its own repository. Missing when its remote is gone. */
-function removeRemote({ state }: GitRepository, name: string): string | undefined {
-  const remote = state.remotes.find((each) => name.startsWith(`${each.name}/`));
-  return remote && name.slice(remote.name.length + 1);
+/** Where a remote branch is, and its name there. Missing when its remote is gone. */
+export function splitRemote(
+  { state }: GitRepository,
+  name: string,
+): { remote: string; branch: string } | undefined {
+  const remote = state.remotes.find((each) => name.startsWith(`${each.name}/`))?.name;
+  return remote === undefined ? undefined : { remote, branch: name.slice(remote.length + 1) };
 }
 
 /** Creates a branch that follows a remote one, and moves HEAD to it. */

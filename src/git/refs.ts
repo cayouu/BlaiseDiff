@@ -1,12 +1,21 @@
 /** What the user can do to the branches and the tags of a repository from the tab. */
 import * as vscode from 'vscode';
 import type { Translate } from '../core/i18n.ts';
-import { isSame, nameAtHome } from '../core/branches.ts';
-import { ask, askName, chooseRemote, findRef, ignoresCase, readRefs, shorten } from './actions.ts';
+import { isRemoteBase, isSame, listBranches, nameAtHome } from '../core/branches.ts';
+import {
+  ask,
+  askName,
+  chooseRemote,
+  findRef,
+  ignoresCase,
+  readRefs,
+  shorten,
+  splitRemote,
+} from './actions.ts';
 import { describeHead } from './changes.ts';
 import { countLost, isAncestor } from './commits.ts';
-import type { GitRepository } from './gitExtension.ts';
-import { hasConflicts } from './problems.ts';
+import { ForcePushMode, type GitRepository } from './gitExtension.ts';
+import { explain, hasConflicts } from './problems.ts';
 import { readBase } from './push.ts';
 import type { Tools } from './replay.ts';
 import type { Git } from './run.ts';
@@ -60,6 +69,57 @@ export async function deleteRef(
   // Git only compares a branch with the current one: the user knows more than it would say.
   else await repository.deleteBranch(name, true);
 }
+
+/**
+ * Deletes a branch of a remote, for everyone, by its full name in this repository. Never the one
+ * that the others are merged into, nor commits that the question did not count: someone may push
+ * while the user reads it. When the remote no longer has the branch, only its label goes away.
+ */
+export async function deleteRemoteBranch(
+  repository: GitRepository,
+  { git, write, t }: Tools,
+  ref: string,
+): Promise<void> {
+  const refs = await readRefs(git, 'refs/heads', 'refs/remotes');
+  const { name } = findRef(refs, ref).label;
+  if (isRemoteBase(ref, await readBase(repository, git), listBranches(refs))) {
+    throw fail('BaseBranch', `The others are merged into ${name}.`);
+  }
+  const place = splitRemote(repository, name);
+  if (!place) throw fail('NoRemoteFound', `No remote has ${name}.`);
+  const { remote, branch } = place;
+
+  const target = `refs/heads/${branch}`;
+  const isThere = await repository.fetch(remote, target).then(
+    () => true,
+    (error: unknown) => {
+      if (explain(error).reason === 'remoteBranchMissing') return false;
+      throw error;
+    },
+  );
+  const readCommit = async () => findRef(await readRefs(git, 'refs/remotes'), ref).commit;
+  const commit = await readCommit();
+  const count = await countLost(git, ref);
+  const texts = isThere ? 'deleteRemoteBranch' : 'forgetBranch';
+  const detail = [
+    t(`${texts}.detail`),
+    count > 0 ? t('reset.commits', { count }) : t('deleteRemoteBranch.noLoss'),
+  ].join('\n\n');
+  const question = t(`${texts}.question`, { name, remote, branch });
+  if ((await ask(question, detail, t(`${texts}.confirm`))) === undefined) return;
+
+  // VS Code can fetch by itself in the meantime: Git would then accept to delete what came.
+  if ((await readCommit()) !== commit) throw fail('Overtaken', `${name} has moved.`);
+  if (isThere) {
+    await repository.push(remote, `:${target}`, false, ForcePushMode.ForceWithLease);
+  } else {
+    await write(['branch', '--delete', '--remotes', '--', name]);
+  }
+}
+
+/** An error that `explain` recognises. */
+const fail = (gitErrorCode: string, message: string) =>
+  Object.assign(new Error(message), { gitErrorCode });
 
 /**
  * Gives a local branch another name, which the user types. The remote keeps its own, and the branch

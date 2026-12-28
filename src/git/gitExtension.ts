@@ -67,13 +67,14 @@ export interface GitRepository {
   /** Never without its number: the Git extension would delete every stash. */
   dropStash(index: number): Promise<void>;
 
-  fetch(): Promise<void>;
+  /** From every remote, or only a branch of one of them, by its full name there. */
+  fetch(remote?: string, ref?: string): Promise<void>;
   pull(): Promise<void>;
   push(
     remote: string,
     refspec: string,
     setUpstream?: boolean,
-    force?: typeof ForcePushMode.ForceWithLeaseIfIncludes,
+    force?: (typeof ForcePushMode)[keyof typeof ForcePushMode],
   ): Promise<void>;
 
   /** Missing in the oldest versions of VS Code. */
@@ -143,6 +144,8 @@ export const GitStatus = {
 } as const;
 
 export const ForcePushMode = {
+  /** Git refuses when the remote branch moved since the last fetch. */
+  ForceWithLease: 1,
   /**
    * Git refuses when the remote branch moved since the last fetch (the lease), and also when it
    * has commits that the local one never had: VS Code can fetch them without the user knowing.

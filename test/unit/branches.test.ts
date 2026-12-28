@@ -4,6 +4,7 @@ import {
   cleanName,
   findBase,
   isBaseBranch,
+  isRemoteBase,
   isSame,
   listBranches,
   nameAtHome,
@@ -60,6 +61,24 @@ describe('findBase', () => {
   it('takes a local branch when there is no remote', () => {
     expect(findBase(branches.slice(0, 2), '', undefined)).toBe('refs/heads/main');
     expect(findBase(branches.slice(0, 1), '', undefined)).toBeUndefined();
+  });
+});
+
+describe('isRemoteBase', () => {
+  const main = { ...ref('main', 'branch'), upstream: 'refs/remotes/fork/trunk' };
+  const names = ['origin/main', 'fork/main', 'fork/trunk', 'fork/shop'];
+  const all = listBranches([main, ...names.map((name) => ref(name, 'remoteBranch'))]);
+  const found = (base: string | undefined) =>
+    names.filter((name) => isRemoteBase(`refs/remotes/${name}`, base, all));
+
+  it('only knows the remote branch that the others are merged into', () => {
+    expect(found('refs/remotes/origin/main')).toEqual(['origin/main']);
+    expect(found(undefined)).toEqual([]);
+    expect(found('refs/heads/gone')).toEqual([]);
+  });
+
+  it('also knows the one that a local branch follows, and those that have its name', () => {
+    expect(found('refs/heads/main')).toEqual(['origin/main', 'fork/main', 'fork/trunk']);
   });
 });
 

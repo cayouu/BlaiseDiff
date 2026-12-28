@@ -154,6 +154,131 @@ suite('From the menu', () => {
     });
   });
 
+  suite('a branch of the remote', () => {
+    const search = 'refs/remotes/origin/feature/search';
+    const question = 'Delete the branch “feature/search” on “origin”?';
+    const agree = 'Delete for everyone';
+    const remove = (ref = search) => page.ask({ type: 'deleteRemoteBranch', repository, ref });
+    const onRemote = async () =>
+      (await project.run('--git-dir', project.remote, 'branch', '--format=%(refname:short)'))
+        .split('\n')
+        .join(' ');
+    const fails = (reason: string) =>
+      eventually(() => {
+        assert.equal(page.problem?.action, 'deleteRemoteBranch');
+        assert.equal(page.problem.reason, reason);
+      });
+    /** Answers the questions. Returns each one, with the last paragraph of what it says. */
+    const answer = (...answers: (() => string | undefined | Promise<string>)[]) => {
+      const asked: string[][] = [];
+      Object.assign(vscode.window, {
+        showWarningMessage(text: string, { detail = '' }: vscode.MessageOptions) {
+          asked.push([text, detail.split('\n\n').at(-1) ?? '']);
+          return Promise.resolve(answers.shift()?.());
+        },
+      });
+      return asked;
+    };
+    const kept = 'You will lose no commit: another branch or a tag has them all.';
+    const lost = /^1 commit will no longer be on any branch or tag/;
+
+    test('goes for everyone once the user agrees, and the local one stays', async () => {
+      await open('merge');
+      await project.run('switch', '--quiet', 'feature/search');
+      await project.run('branch', '--quiet', '--set-upstream-to=origin/feature/search');
+      await project.refresh();
+      await eventually(() => assert.equal(page.shown?.upstream?.name, 'origin/feature/search'));
+      const asked = answer(
+        () => undefined,
+        () => agree,
+      );
+      remove();
+      await eventually(() => assert.deepEqual(asked, [[question, kept]]));
+      await isIdle();
+      assert.equal(await onRemote(), 'feature/export feature/search main');
+
+      remove();
+      await eventually(async () => assert.equal(await onRemote(), 'feature/export main'));
+      await isIdle();
+      assert.ok((await refs()).includes('refs/heads/feature/search'));
+      await eventually(() => {
+        const names = page.state.branches?.all.map(({ name }) => name) ?? [];
+        assert.ok(names.includes('feature/search'));
+        assert.ok(!names.includes('origin/feature/search'));
+        // The user can publish the branch again.
+        assert.equal(page.shown?.branch, 'feature/search');
+        assert.equal(page.shown.upstream, undefined);
+      });
+    });
+
+    test('keeps the commits that came while the user was reading', async () => {
+      await open('merge');
+      await project.receive('one.js', '// One\n', 'feature/search');
+      const asked = answer(
+        async () => {
+          await project.receive('two.js', '// Two\n', 'feature/search');
+          return agree;
+        },
+        async () => {
+          await project.receive('three.js', '// Three\n', 'feature/search');
+          // VS Code can do it by itself: Git then knows this commit, but the user does not.
+          await project.run('fetch', '--quiet');
+          return agree;
+        },
+        () => agree,
+      );
+      remove();
+      await fails('overtaken');
+      // BlaiseDiff looked for the first commit before it asked.
+      assert.match(asked[0]?.[1] ?? '', lost);
+      remove();
+      await eventually(() => assert.equal(asked.length, 2));
+      await fails('overtaken');
+      assert.match(asked[1]?.[1] ?? '', /^2 commits will no longer be/);
+      assert.equal(await onRemote(), 'feature/export feature/search main');
+
+      remove();
+      await eventually(async () => assert.equal(await onRemote(), 'feature/export main'));
+      assert.match(asked[2]?.[1] ?? '', /^3 commits will no longer be/);
+    });
+
+    test('stays when the others are merged into it, or when the remote refuses', async () => {
+      await open('merge');
+      const asked = answer(() => agree);
+      remove('refs/remotes/origin/main');
+      await fails('baseBranch');
+      assert.deepEqual(asked, []);
+
+      await project.run('--git-dir', project.remote, 'config', 'receive.denyDeletes', 'true');
+      remove();
+      await fails('refused');
+      assert.equal(await onRemote(), 'feature/export feature/search main');
+      await project.run('--git-dir', project.remote, 'config', 'receive.denyDeletes', 'false');
+    });
+
+    test('leaves the repository when the remote no longer has it', async () => {
+      await open('merge');
+      await project.run('--git-dir', project.remote, 'branch', '-D', 'feature/search');
+      const asked = answer(
+        () => undefined,
+        () => 'Remove',
+      );
+      const gone =
+        '“origin” does not have the branch “feature/search”. Remove “origin/feature/search” from your repository?';
+      remove();
+      await eventually(() => assert.deepEqual(asked, [[gone, kept]]));
+      await isIdle();
+      assert.ok((await refs()).includes(search));
+      remove();
+      await eventually(async () => assert.ok(!(await refs()).includes(search)));
+      await isIdle();
+      assert.ok((await refs()).includes('refs/heads/feature/search'));
+
+      remove();
+      await fails('refGone');
+    });
+  });
+
   suite('the name of a branch', () => {
     const search = 'refs/heads/feature/search';
     const rename = (ref: string) => page.ask({ type: 'renameBranch', repository, ref });
