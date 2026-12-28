@@ -249,11 +249,14 @@ type TestRepository = GitRepository & { status(): Promise<void> };
 export interface Project extends Team {
   /** Identifies the repository in the messages of the page. */
   id: string;
-  repository: GitRepository;
+  /** The one that is open now: `refresh` can open the repository again. */
+  readonly repository: GitRepository;
   /**
    * Makes VS Code look at the files: by itself, it only does when its window has the focus.
    * VS Code may still be looking when this ends: what the page shows tells when it is done.
    * On Windows, Git can fail to read what the test has just written: VS Code then tries again.
+   * If it was asked twice in the meantime, it gives the same failure for ever, without looking:
+   * only a repository that is opened again forgets it.
    */
   refresh(): Promise<void>;
   close(): Promise<void>;
@@ -266,14 +269,35 @@ export async function openProject(name: FixtureName): Promise<Project> {
 
   const git = await vscode.extensions.getExtension<GitExtension>('vscode.git')?.activate();
   const api = git?.getAPI(1) as TestGitApi | undefined;
-  const repository = await api?.openRepository(vscode.Uri.file(team.directory));
-  if (!repository) throw new Error('VS Code did not open the repository.');
+  const open = async () => {
+    const opened = await api?.openRepository(vscode.Uri.file(team.directory));
+    if (!opened) throw new Error('VS Code did not open the repository.');
+    return opened;
+  };
+  let repository = await open();
 
   return {
     ...team,
     id: repository.rootUri.toString(),
-    repository,
-    refresh: () => eventually(() => repository.status()),
+    get repository() {
+      return repository;
+    },
+    refresh() {
+      let failures = 0;
+      return eventually(async () => {
+        if (failures >= 3) {
+          await vscode.commands.executeCommand('git.close', repository);
+          await eventually(async () => {
+            // In older versions, only this command opens a repository that was closed.
+            await vscode.commands.executeCommand('git.openRepository', team.directory);
+            repository = await open();
+          });
+          failures = 0;
+        }
+        failures++;
+        await repository.status();
+      });
+    },
     async close() {
       // VS Code also opens the submodules.
       const root = repository.rootUri.toString();

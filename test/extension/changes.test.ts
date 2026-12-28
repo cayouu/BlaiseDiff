@@ -51,6 +51,18 @@ suite('Uncommitted changes', () => {
     page.ask({ type: 'commit', repository, draft: { text, amend }, all, push });
   }
 
+  test('show again once a repository that VS Code could not read is opened again', async () => {
+    const config = '.git/config';
+    const settings = await read(config);
+    await project.write(config, '[broken');
+    const { repository: unreadable } = project;
+    await Promise.allSettled([unreadable.status(), unreadable.status()]);
+    await project.write(config, settings);
+
+    await change({ 'price.js': 'export const price = 13;\n' });
+    await showsFiles({ unstaged: 'price.js' });
+  });
+
   test('go from the files to the remote without leaving the tab', async () => {
     await change({ 'price.js': 'export const price = 13;\n', 'new.txt': 'New\n' });
     await showsFiles({ unstaged: 'price.js', untracked: 'new.txt' });
