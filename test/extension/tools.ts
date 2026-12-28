@@ -321,10 +321,13 @@ export async function openProject(name: FixtureName): Promise<Project> {
     async jam() {
       const config = join(team.directory, '.git', 'config');
       const settings = await readFile(config);
-      await writeFile(config, '[broken');
-      await Promise.allSettled([repository.status(), repository.status()]);
-      await writeFile(config, settings);
-      await assert.rejects(repository.status());
+      // Not at the first try when VS Code was already looking at the files by itself.
+      await eventually(async () => {
+        await writeFile(config, '[broken');
+        await Promise.allSettled([repository.status(), repository.status()]);
+        await writeFile(config, settings);
+        await assert.rejects(repository.status());
+      });
     },
     async close() {
       // VS Code also opens the submodules.
