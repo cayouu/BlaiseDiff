@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.2 - 2026-12-28
+
+- **New, delete a branch of the remote**: right-click its label, such as `origin/my-branch`. BlaiseDiff first looks at what the remote has now, and says how many commits only that branch has. If someone pushes in the meantime, nothing is deleted. The branch that the others are merged into can never go this way.
+- **New, rename a branch**, your current one too, from its menu. If you published it, the remote keeps the old name and your pushes still go there: BlaiseDiff says so before you type.
+- The menu of your current branch now says why you cannot delete it, instead of leaving the choice out.
+- **New, a [guide](https://github.com/cayouu/BlaiseDiff/blob/main/docs/guide.md)**: everything that BlaiseDiff does, step by step, with pictures.
+- BlaiseDiff is now on [Open VSX](https://open-vsx.org/extension/blaise-aftiss/blaisediff) too, for the editors made from VS Code.
+- On Windows and macOS, a new branch or tag whose name only differs from another one by its case is refused while you type: Git cannot keep both there.
+
 ## 1.2.1 - 2026-12-27
 
 - **New, beyond GitHub**: open the page of a commit, and create a pull request once you have published a branch, on GitLab, Bitbucket, Azure DevOps and Gitee too.

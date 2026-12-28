@@ -1,7 +1,7 @@
 ## From the graph
 
 - Right-click a commit, a branch or a tag, or press <kbd>Shift</kbd>+<kbd>F10</kbd> on a commit.
-- On a branch: check it out, **merge** it into yours, or **rebase** yours onto it.
+- On a branch: check it out, **merge** it into yours, or **rebase** yours onto it. **Rename** it, or **delete** it, here and on the remote.
 - On a commit: **cherry-pick**, **revert**, **reset**, or create a branch or a tag.
 
 ## When there are conflicts

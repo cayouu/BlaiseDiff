@@ -18,6 +18,10 @@ Your Git changes, your branches and your stashes in a single VS Code tab. Inspir
 
 From the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=blaise-aftiss.blaisediff), or in VS Code: press <kbd>Ctrl</kbd>+<kbd>P</kbd> (<kbd>Cmd</kbd>+<kbd>P</kbd> on a Mac) and run `ext install blaise-aftiss.blaisediff`. You need VS Code 1.104 or later, and [Git](https://git-scm.com).
 
+In an editor made from VS Code, such as Cursor, Windsurf or VSCodium, search for BlaiseDiff among the extensions: it is also on [Open VSX](https://open-vsx.org/extension/blaise-aftiss/blaisediff).
+
+The [guide](docs/guide.md) shows everything step by step, with pictures.
+
 A question, a bug or an idea? Open an [issue](https://github.com/cayouu/BlaiseDiff/issues).
 
 ## What it does
@@ -28,7 +32,7 @@ A question, a bug or an idea? Open an [issue](https://github.com/cayouu/BlaiseDi
 - **Between two points**: compare two commits, two branches, or your branch with `main` since they diverged, like a pull request. The `blaisediff.baseBranch` setting chooses another branch than `main`.
 - **Among the commits**: search by message, author or hash, between two dates, or for a text that a commit added or removed. Keep the commits of one author, or follow the history of a file, under its old names too: from a file of the tab, or with _Show File History_ on a file of the explorer or on the tab of an editor.
 - **From a commit**: check out its branch, or the commit itself, and create a branch or a tag there. Cherry-pick it, revert it, or reset your branch to it. Open its page on GitHub, GitLab, Bitbucket, Azure DevOps or Gitee, if it is there.
-- **Between branches**: publish a branch, then create its pull request on the same sites. Merge a branch into yours, or rebase yours onto it. When Git stops on conflicts, the tab lists the files, opens them in the merge editor of VS Code, then continues, skips the commit or aborts.
+- **Between branches**: publish a branch, then create its pull request on the same sites. Once it is merged, delete the branch in your repository and on the remote. Rename a branch, merge one into yours, or rebase yours onto it. When Git stops on conflicts, the tab lists the files, opens them in the merge editor of VS Code, then continues, skips the commit or aborts.
 - **From an editor**: select lines and run _Show Line History_ to see only the commits that changed them. With the `blaisediff.inlineBlame` setting, or the _Toggle Inline Blame_ command, the end of the line of the cursor tells which commit changed it last, and its hover leads to that commit in the tab. The setting is off at first, since VS Code has its own (`git.blame.editorDecoration.enabled`).
 
 BlaiseDiff has its own entry in the activity bar: it opens the tab, and lists the repositories that are open, each with its branch. A click on one shows it in the tab. The blue drop in the title of the Source Control view opens the tab too, and so does <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>. The _First Steps with BlaiseDiff_ page, among the walkthroughs of the Welcome page, shows the rest.
@@ -42,6 +46,8 @@ Right-click a commit, a branch, a tag or a stash of the graph to find what you c
 Whatever could lose your work asks for a confirmation, which says what you would lose: how many commits a rebase applies again, which ones the remote already has, or how many changed files a hard reset would erase.
 
 After a rebase or an amended commit, a push has to be forced. BlaiseDiff offers it when Git refuses the push, names both branches, and always lets Git refuse if someone has pushed in the meantime (`--force-with-lease`). It never forces a push on the branch that the others are merged into.
+
+To delete a branch of the remote is to delete it for everyone. BlaiseDiff first looks at what the remote has now, says how many commits only that branch has, and leaves it there if someone has pushed in the meantime. It never deletes the branch that the others are merged into.
 
 ### Conflicts, with Claude Code if you have it
 
@@ -115,7 +121,7 @@ The extension has two halves, which only exchange the messages of [`src/protocol
 | `l10n/`    | The messages, in each language                                                                                                |
 | `media/`   | The logo, its drop for the activity bar and for the tab, and the first steps (`walkthrough/`), in each language               |
 | `bench/`   | The test bench                                                                                                                |
-| `docs/`    | The pictures of this page                                                                                                     |
+| `docs/`    | The [guide](docs/guide.md), and the pictures of this page                                                                     |
 
 ### Release
 

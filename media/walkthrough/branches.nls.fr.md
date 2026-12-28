@@ -1,7 +1,7 @@
 ## Depuis le graphe
 
 - Faites un clic droit sur un commit, une branche ou un tag, ou <kbd>Maj</kbd>+<kbd>F10</kbd> sur un commit.
-- Sur une branche : allez-y, **fusionnez-la** dans la vôtre, ou **rebasez** la vôtre sur elle.
+- Sur une branche : allez-y, **fusionnez-la** dans la vôtre, ou **rebasez** la vôtre sur elle. **Renommez-la**, ou **supprimez-la**, ici et sur le dépôt distant.
 - Sur un commit : **cherry-pick**, **revert**, **reset**, ou création d’une branche ou d’un tag.
 
 ## En cas de conflit

@@ -2,7 +2,7 @@
   "name": "blaisediff",
   "displayName": "BlaiseDiff: Git Changes, Branch Graph & Compare",
   "description": "%extension.description%",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "publisher": "blaise-aftiss",
   "license": "MIT",
