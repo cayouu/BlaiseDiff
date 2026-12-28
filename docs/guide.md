@@ -1,6 +1,6 @@
 # The BlaiseDiff guide
 
-Everything that BlaiseDiff does, step by step, with pictures. This guide is about version 1.2.1.
+Everything that BlaiseDiff does, step by step, with pictures. This guide is about version 1.2.2.
 
 The pictures show an invented repository, `bookshop`, in the default dark theme of VS Code: yours will have the colours of your theme. On a Mac, press <kbd>Cmd</kbd> where the guide says <kbd>Ctrl</kbd>.
 
@@ -11,6 +11,7 @@ The pictures show an invented repository, `bookshop`, in the default dark theme 
 | [Go from one branch to another](#go-from-one-branch-to-another) | [See what I changed](#see-what-you-changed)         | [Read a commit](#read-a-commit)                     |
 | [Create a branch](#create-a-branch)                             | [Stage files, or a part of one](#stage-files)       | [Search the commits](#search-the-commits)           |
 | [Publish a branch](#publish-a-branch-and-create-a-pull-request) | [Commit](#commit)                                   | [See the history of a file](#the-history-of-a-file) |
+| [Rename a branch](#rename-a-branch)                             | [Force a push](#a-forced-push)                      | [Create a tag](#tags)                               |
 | [Delete a branch](#delete-a-branch)                             | [Correct the last commit](#correct-the-last-commit) | [See who changed a line](#who-changed-a-line)       |
 | [Merge a branch](#merge-a-branch-into-yours)                    | [Throw changes away](#throw-changes-away)           | [Compare two branches](#compare-two-branches)       |
 | [Rebase a branch](#rebase-your-branch)                          | [Put changes aside](#put-changes-aside-the-stash)   | [Compare two commits](#compare-two-commits)         |
@@ -53,7 +54,7 @@ In the graph, each commit can have labels:
 1. Find the label of the branch in the graph.
 2. Right-click it, then choose **Checkout**.
 
-![The menu of the branch main, with Checkout, Merge, Rebase, Compare, Show only this branch, Copy the name and Delete the branch](guide/branch-menu.png)
+![The menu of the branch main, with Checkout, Merge, Rebase, Compare, Show only this branch, Copy the name, Rename the branch and Delete the branch](guide/branch-menu.png)
 
 The ✓ moves to that branch, and so does its name in the toolbar:
 
@@ -104,6 +105,17 @@ Once it is published, BlaiseDiff offers to create the pull request, or the merge
 
 It works with GitHub, GitLab, Bitbucket, Azure DevOps and Gitee.
 
+## Rename a branch
+
+1. Right-click the label of the branch, your current one too, then choose **Rename the branch…**
+2. Change the name, then press <kbd>Enter</kbd>.
+
+![The name feat/discount-codes, ready to be changed. The box says that the remote keeps origin/feat/discount-codes, and that your pushes still go there](guide/rename-branch.png)
+
+Only the branch of your repository changes. If you published it, the remote keeps the old name, and your pushes still go there.
+
+To have the new name on the remote too, [delete the remote branch](#delete-a-branch-of-the-remote), check out your branch, then press **Publish the branch**. If a pull request is open from the old name, wait until it is merged: the site would close it.
+
 ## Delete a branch
 
 1. If you are on that branch, go to another one first: Git cannot delete the branch that you are on.
@@ -116,19 +128,33 @@ If the branch has commits that are nowhere else, a second question tells you how
 
 ![The question: 2 commits are only on spike/search. Delete it anyway?](guide/delete-branch-lost.png)
 
-> **_Delete the branch…_ is not in the menu?** Two reasons are possible:
->
-> - It is your current branch, the one with a ✓. Its menu is short, as below: check out another branch, then come back.
-> - It is a branch of the remote, with a cloud. See just after.
->
-> ![The menu of the current branch, with only Show only this branch and Copy the name](guide/current-branch-menu.png)
+**_Delete the branch…_ is greyed?** It is your current branch, the one with a ✓: check out another one, then come back. When a choice is greyed, leave the pointer on it to read why.
 
-### What BlaiseDiff cannot do yet
+![The menu of the current branch: Show only this branch, Copy the name, Rename the branch, then Delete the branch, which is greyed](guide/current-branch-menu.png)
 
-Version 1.2.1 can neither delete a branch of the remote nor rename a branch. VS Code does both, from the Command Palette (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>):
+### Delete a branch of the remote
 
-- _Git: Delete Remote Branch..._ deletes a branch of the remote, for everyone;
-- _Git: Rename Branch..._ renames your current branch, only on your computer. The remote keeps the old name.
+Once a pull request is merged, its branch is often still on the remote. To delete it there too:
+
+1. Right-click its label, the one with a cloud, then choose **Delete the remote branch…**
+
+   ![The menu of origin/fix/rounding, with Delete the remote branch at the end](guide/remote-branch-menu.png)
+
+2. Read the question, then confirm. **The branch goes away for everyone**, not only for you.
+
+   ![The question: Delete the branch fix/rounding on origin? You will lose no commit: another branch or a tag has them all](guide/delete-remote-branch.png)
+
+Your local branch of the same name stays: delete it as above.
+
+If the remote branch has commits that are nowhere else, the question tells you how many would be lost, for everyone:
+
+![The question: Delete the branch feat/wishlist on origin? 2 commits will no longer be on any branch or tag](guide/delete-remote-branch-lost.png)
+
+- BlaiseDiff looks at the remote before it asks: the number is right even if you have not fetched for a while.
+- After a pull request merged with _Squash_ or _Rebase_, the commits of its branch are counted too: `main` has the same changes, but in new commits.
+- If someone pushes to the branch while you read the question, nothing is deleted.
+- If the remote no longer has the branch, BlaiseDiff offers to remove its label from your graph.
+- The branch that the others are merged into, such as `origin/main`, can never be deleted this way: the choice is greyed.
 
 ## Show a single branch
 
@@ -447,6 +473,7 @@ A message says what happened, and has the answer of Git in its details. The most
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Git stopped because it would overwrite changes that you have not committed | [Commit](#commit), [stash](#put-changes-aside-the-stash) or [discard](#throw-changes-away) them, then try again     |
 | The remote branch has commits that you do not have                         | [Pull](#fetch-pull-and-push), then push again                                                                       |
+| Someone has pushed in the meantime                                         | [Fetch](#fetch-pull-and-push), look at their commits, then try again                                                |
 | Another Git command is running in this repository                          | Wait for it to finish, then try again                                                                               |
 | Git does not know who you are                                              | In a terminal: `git config --global user.name "Your Name"`, then `git config --global user.email "you@example.com"` |
 | The remote refused your account                                            | Check that you are signed in, and that you may use this repository                                                  |
