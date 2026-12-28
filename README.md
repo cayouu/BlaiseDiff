@@ -10,6 +10,8 @@ Your Git changes, your branches and your stashes in a single VS Code tab. Inspir
 - **It tells you what you would lose before you lose it**: how many commits a rebase applies again, how many files a hard reset erases, and whether someone else has pushed.
 - **It works with VS Code, not around it**: changes open in its diff editor, where you can stage a single block or a few lines, conflicts open in its merge editor, and the tab takes the colours of your theme.
 
+**Español**: una extensión de VS Code que reúne en una sola pestaña el gráfico de las ramas, los cambios antes y después de cada commit, el stage, el commit, el push, el stash y el rebase. Gratuita, sin cuenta ni telemetría. Si VS Code está en español, BlaiseDiff también. Si alguna traducción suena mal, abra una [issue](https://github.com/cayouu/BlaiseDiff/issues).
+
 **日本語**: ブランチのグラフ、コミット前後の変更、ステージ、コミット、プッシュ、スタッシュ、リベースを 1 つのタブで行える VS Code 拡張機能です。無料で、アカウント登録もテレメトリもありません。VS Code の表示言語が日本語なら、BlaiseDiff も日本語で表示されます。不自然な訳を見つけたら、[issue](https://github.com/cayouu/BlaiseDiff/issues) でお知らせください。
 
 **简体中文**：这是一个 VS Code 扩展，在一个标签页中即可查看分支图形和每次提交前后的更改，并完成暂存、提交、推送、储藏和变基。免费，私有存储库也不例外；无需帐户，没有遥测。VS Code 的显示语言为简体中文时，BlaiseDiff 也会显示简体中文。如果发现翻译不当之处，欢迎提交 [issue](https://github.com/cayouu/BlaiseDiff/issues)。
@@ -31,13 +33,13 @@ A question, a bug or an idea? Open an [issue](https://github.com/cayouu/BlaiseDi
 - **After a commit**: follow the graph of the branches, all of them or a single one, and review any commit. Your uncommitted changes are its first row, linked to the current commit.
 - **Between two points**: compare two commits, two branches, or your branch with `main` since they diverged, like a pull request. The `blaisediff.baseBranch` setting chooses another branch than `main`.
 - **Among the commits**: search by message, author or hash, between two dates, or for a text that a commit added or removed. Keep the commits of one author, or follow the history of a file, under its old names too: from a file of the tab, or with _Show File History_ on a file of the explorer or on the tab of an editor.
-- **From a commit**: check out its branch, or the commit itself, and create a branch or a tag there. Cherry-pick it, revert it, or reset your branch to it. Open its page on GitHub, GitLab, Bitbucket, Azure DevOps or Gitee, if it is there.
-- **Between branches**: publish a branch, then create its pull request on the same sites. Once it is merged, delete the branch in your repository and on the remote. Rename a branch, merge one into yours, or rebase yours onto it. When Git stops on conflicts, the tab lists the files, opens them in the merge editor of VS Code, then continues, skips the commit or aborts.
+- **From a commit**: check out its branch, or the commit itself, and create a branch or a tag there. Cherry-pick it, revert it, or reset your branch to it. Bring back one of its files as it was then, without touching the others. Open its page on GitHub, GitLab, Bitbucket, Azure DevOps or Gitee, if it is there.
+- **Between branches**: publish a branch, then create its pull request on the same sites. Once it is merged, delete the branch in your repository and on the remote, or all the merged ones at once, even those that were squashed or rebased. Rename a branch, merge one into yours, or rebase yours onto it. When Git stops on conflicts, the tab lists the files, opens them in the merge editor of VS Code, then continues, skips the commit or aborts.
 - **From an editor**: select lines and run _Show Line History_ to see only the commits that changed them. With the `blaisediff.inlineBlame` setting, or the _Toggle Inline Blame_ command, the end of the line of the cursor tells which commit changed it last, and its hover leads to that commit in the tab. The setting is off at first, since VS Code has its own (`git.blame.editorDecoration.enabled`).
 
 BlaiseDiff has its own entry in the activity bar: it opens the tab, and lists the repositories that are open, each with its branch. A click on one shows it in the tab. The blue drop in the title of the Source Control view opens the tab too, and so does <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>G</kbd>. The _First Steps with BlaiseDiff_ page, among the walkthroughs of the Welcome page, shows the rest.
 
-Changes open in the diff editor of VS Code. The details of a commit are beside the list, or below it with the `blaisediff.detailsPosition` setting. Available in English, French, Japanese and simplified Chinese: BlaiseDiff follows the display language of VS Code.
+Changes open in the diff editor of VS Code. The details of a commit are beside the list, or below it with the `blaisediff.detailsPosition` setting. Available in English, Spanish, French, Japanese and simplified Chinese: BlaiseDiff follows the display language of VS Code.
 
 Right-click a commit, a branch, a tag or a stash of the graph to find what you can do with it.
 
@@ -75,7 +77,7 @@ In Japanese, then in simplified Chinese:
 
 ![The same tab in simplified Chinese, with the changes of a similar repository](docs/chinese.png)
 
-These two translations have not been read by a native speaker yet. If one sounds wrong, please open an [issue](https://github.com/cayouu/BlaiseDiff/issues): the messages are in [`l10n/`](l10n).
+These two translations and the Spanish one have not been read by a native speaker yet. If one sounds wrong, please open an [issue](https://github.com/cayouu/BlaiseDiff/issues): the messages are in [`l10n/`](l10n).
 
 ## Keyboard
 
@@ -105,7 +107,7 @@ You need Git, [Node.js](https://nodejs.org) 24.5 or later and VS Code 1.104 or l
 | ------------------------ | ---------------------------------------------------------------------- |
 | `npm run check`          | Checks the format, the code, the styles and the types                  |
 | `npm test`               | Runs the tests of the code and of the page, with real Git repositories |
-| `npm run test:extension` | Runs the tests inside VS Code, in each of its four languages           |
+| `npm run test:extension` | Runs the tests inside VS Code, in each of its five languages           |
 | `npm run bench`          | Shows the tab in a browser, with simulated data                        |
 | `npm run fixtures`       | Makes test repositories in `.fixtures/`, to try the extension on them  |
 | `npm run package`        | Makes the `.vsix` file, in `dist/`                                     |

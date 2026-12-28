@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.3 - 2026-12-28
+
+- **New, delete the merged branches** all at once, from the menu of any of your branches: tick those that you no longer need. BlaiseDiff also finds those that a pull request squashed into a single commit or rebased, and says when commits would no longer be anywhere.
+- **New, bring back a file** as it was in a commit, without touching the others: the button is on the row of the file, in a commit, a stash or a comparison. If your own file has changes that Git has nowhere else, BlaiseDiff asks first.
+- **New, Spanish**: the tab, the commands, the settings and the first steps. No native speaker has read them yet: if one sounds wrong, please open an issue.
+- **BlaiseDiff ya habla español.** Si alguna traducción suena mal, abra una issue.
+- Fixed, mostly on Windows: once Git had failed at a bad moment, VS Code could stop looking at a repository. A revert or a stash made in the tab then did not show until the window reloaded. It now does.
+
 ## 1.2.2 - 2026-12-28
 
 - **New, delete a branch of the remote**: right-click its label, such as `origin/my-branch`. BlaiseDiff first looks at what the remote has now, and says how many commits only that branch has. If someone pushes in the meantime, nothing is deleted. The branch that the others are merged into can never go this way.
