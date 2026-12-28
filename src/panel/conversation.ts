@@ -446,7 +446,12 @@ export class Conversation implements vscode.Disposable {
   /** What writes with Git itself, instead of the Git extension. */
   #toolsFor(repository: GitRepository): replay.Tools {
     const { repositories, t } = this.#dependencies;
-    return { git: repositories.gitIn(repository), write: repositories.writerIn(repository), t };
+    return {
+      git: repositories.gitIn(repository),
+      write: repositories.writerIn(repository),
+      refresh: () => repositories.refresh(repository),
+      t,
+    };
   }
 
   async #copy(text: string, name: string): Promise<void> {

@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -259,6 +260,8 @@ export interface Project extends Team {
    * only a repository that is opened again forgets it.
    */
   refresh(): Promise<void>;
+  /** Makes VS Code give the same failure each time that it looks at the files, as above. */
+  jam(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -297,6 +300,14 @@ export async function openProject(name: FixtureName): Promise<Project> {
         failures++;
         await repository.status();
       });
+    },
+    async jam() {
+      const config = join(team.directory, '.git', 'config');
+      const settings = await readFile(config);
+      await writeFile(config, '[broken');
+      await Promise.allSettled([repository.status(), repository.status()]);
+      await writeFile(config, settings);
+      await assert.rejects(repository.status());
     },
     async close() {
       // VS Code also opens the submodules.

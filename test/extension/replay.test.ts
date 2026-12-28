@@ -187,6 +187,21 @@ suite('A commit applied again', () => {
     }
   });
 
+  test('shows even when VS Code no longer looks at the repository', async () => {
+    await open();
+    await project.jam();
+    const notices = readNotices();
+    const raise = await hashOf('main');
+    page.ask({ type: 'revert', repository, commit: raise });
+    await has('Revert "Raise the price"', 'Raise the price');
+
+    // Git changes nothing this time, and VS Code must look again.
+    page.ask({ type: 'revert', repository, commit: raise });
+    await eventually(() => assert.equal(notices.length, 1));
+    await has('Revert "Raise the price"', 'Raise the price');
+    assert.equal(page.problem, undefined);
+  });
+
   test('is refused when it is a merge, or over what the user did not commit', async () => {
     await open('merge');
     await pick('v1.0');
