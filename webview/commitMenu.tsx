@@ -52,14 +52,15 @@ export function CommitMenu(props: CommitMenuProps) {
   const commit = commits?.find(({ hash }) => hash === target.commit);
   const labels = commit?.labels ?? [];
   const isStash = labels.some(({ kind }) => kind === 'stash');
-  const sections =
-    target.label && isRef(target.label)
-      ? [describeRef(target.label, props)]
-      : [
-          ...(isStash ? describeStash(props) : describeCommit(props, labels)),
-          // The keyboard goes to a commit, and not to each of its branches: they all come here.
-          ...labels.filter(isRef).map((label) => describeRef(label, props)),
-        ];
+  // The keyboard goes to a commit, and not to each of its branches: they all come here.
+  const refs = target.label && isRef(target.label) ? [target.label] : labels.filter(isRef);
+  const about = isStash ? describeStash(props) : describeCommit(props, labels);
+  const sections = [
+    ...(target.label && isRef(target.label) ? [] : about),
+    ...refs.map((label) => describeRef(label, props)),
+    // Next to what deletes a single one.
+    ...(refs.some(({ kind }) => folders[kind] === 'refs/heads') ? [describeCleanUp(props)] : []),
+  ];
   return (
     <Menu
       name={t('menu.name', { commit: target.commit.slice(0, 7) })}
@@ -258,6 +259,20 @@ const describeCopy = ({ repository, target, post, t }: CommitMenuProps): MenuIte
   icon: 'copy',
   onPress: () => post({ type: 'copy', repository: repository.id, commit: target.commit }),
 });
+
+/** What deletes the branches that the user no longer needs, whichever one the menu is about. */
+function describeCleanUp({ repository, base, isBusy, post, t }: CommitMenuProps): MenuSection {
+  const isFirst = repository.operation !== undefined ? 'operation.first' : undefined;
+  const reason = isFirst ?? (base === undefined ? 'cleanUp.noBase' : undefined);
+  const item: MenuItem = {
+    name: t('cleanUp.name'),
+    icon: 'clear-all',
+    disabled: isBusy || reason !== undefined,
+    reason: reason && t(reason),
+    onPress: () => post({ type: 'cleanUp', repository: repository.id }),
+  };
+  return { items: [item] };
+}
 
 /** Where Git keeps the branches and the tags. */
 const folders = {

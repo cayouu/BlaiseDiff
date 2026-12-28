@@ -326,6 +326,11 @@ export class Conversation implements vscode.Disposable {
         );
         break;
       }
+      case 'cleanUp': {
+        const tools = this.#toolsFor(repository);
+        await queue.add(id, 'cleanUp', () => refs.cleanUp(repository, tools));
+        break;
+      }
       case 'merge':
       case 'pushTag': {
         const git = repositories.gitIn(repository);

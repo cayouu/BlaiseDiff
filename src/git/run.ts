@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 
 interface Options {
   /** What Git reads on its standard input. */
-  input?: string | undefined;
+  input?: string | Buffer | undefined;
   signal?: AbortSignal | undefined;
   /** Environment variables, for this command alone. */
   variables?: Readonly<Record<string, string>> | undefined;

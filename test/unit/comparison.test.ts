@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseDifferences } from '../../src/core/comparison.ts';
+import { canBeSame, parseDifferences, type Difference } from '../../src/core/comparison.ts';
 
 const none = '0'.repeat(40);
 const old = '6ce15eeeb5c4720bed217adb1a3d5ff0a1a46418';
@@ -93,5 +93,38 @@ describe('parseDifferences', () => {
 
   it('finds nothing between two identical commits', () => {
     expect(parseDifferences('')).toEqual([]);
+  });
+});
+
+describe('canBeSame', () => {
+  const lines = { added: 1, removed: 1 };
+  const change = (path: string, hash: string, of: Partial<Difference['file']> = {}) => ({
+    file: { path, from: undefined, status: 'modified' as const, lines, ...of },
+    before: version(path, none),
+    after: version(path, hash),
+  });
+  const text = change('a.txt', old);
+  const image = change('logo.png', old, { lines: undefined });
+
+  it('leaves the lines to their patches', () => {
+    expect(canBeSame([text, image], [image, change('a.txt', recent)])).toBe(true);
+  });
+
+  it('looks at what a patch may not tell', () => {
+    expect(canBeSame([image], [change('logo.png', recent, { lines: undefined })])).toBe(false);
+    const library = (hash: string) => {
+      const { after, ...others } = change('lib', hash);
+      return { ...others, after: { ...after, isSubmodule: true, mode: '160000' } };
+    };
+    expect(canBeSame([library(old)], [library(old)])).toBe(true);
+    expect(canBeSame([library(old)], [library(recent)])).toBe(false);
+  });
+
+  it('knows other files, or another change of the same ones', () => {
+    expect(canBeSame([text], [text, image])).toBe(false);
+    expect(canBeSame([text], [image])).toBe(false);
+    expect(canBeSame([text], [change('a.txt', old, { status: 'added' })])).toBe(false);
+    const program = { ...text, after: version('a.txt', old, '100755') };
+    expect(canBeSame([text], [program])).toBe(false);
   });
 });

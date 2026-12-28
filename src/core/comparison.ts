@@ -29,6 +29,21 @@ const statuses: Readonly<Record<string, FileStatus>> = {
   T: 'typeChanged',
 };
 
+/**
+ * Whether two sets of changes can be the same, whatever lines they are on: their patches tell the
+ * rest. Before its version 2.39, Git does not tell the content of a binary file there.
+ */
+export function canBeSame(some: readonly Difference[], others: readonly Difference[]): boolean {
+  const found = new Map(others.map((each) => [each.file.path, each]));
+  const isInOthers = ({ file, after }: Difference) => {
+    const other = found.get(file.path);
+    if (other?.file.status !== file.status || other.after?.mode !== after?.mode) return false;
+    const hasLines = file.lines !== undefined && !after?.isSubmodule;
+    return hasLines || other.after?.hash === after?.hash;
+  };
+  return some.length === others.length && some.every(isInOthers);
+}
+
 const NO_FILE = '000000';
 const SUBMODULE = '160000';
 

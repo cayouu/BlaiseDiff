@@ -53,6 +53,7 @@ describe('parseWebviewMessage', () => {
     { type: 'createBranch', repository: 'shop', commit: after },
     { type: 'createTag', repository: 'shop', commit: after },
     { type: 'deleteTag', repository: 'shop', ref: 'refs/tags/v1.0' },
+    { type: 'cleanUp', repository: 'shop' },
     { type: 'merge', repository: 'shop', ref: 'refs/heads/feature/export' },
     { type: 'abort', repository: 'shop' },
     { type: 'resolveWithClaude', repository: 'shop' },

@@ -200,7 +200,7 @@ describe.concurrent('findFork', () => {
 describe.concurrent('GitObjects', () => {
   it('reads files as they are in Git, many of them at once', async (context) => {
     const { git, run } = await makeRepository('binary', context);
-    const asked: (string | undefined)[] = [];
+    const asked: unknown[] = [];
     const objects = new GitObjects((args, options) => {
       asked.push(options?.input);
       return git(args, options);

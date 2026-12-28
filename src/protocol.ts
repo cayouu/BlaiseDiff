@@ -212,6 +212,7 @@ const isAction = isOneOf(
   'applyStash',
   'checkout',
   'cherryPick',
+  'cleanUp',
   'commit',
   'createBranch',
   'createTag',
@@ -383,6 +384,8 @@ const webviewMessages = {
   deleteBranch: isShape({ repository, ref: isString }),
   /** Deletes a branch on its remote, for everyone, by its `ref` in this repository. */
   deleteRemoteBranch: isShape({ repository, ref: isString }),
+  /** Lists the local branches that are merged, for the user to choose those to delete. */
+  cleanUp: isShape({ repository }),
   deleteTag: isShape({ repository, ref: isString }),
   /** Sends a tag to the remote. */
   pushTag: isShape({ repository, ref: isString }),

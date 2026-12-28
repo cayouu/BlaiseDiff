@@ -70,6 +70,23 @@ export function chooseWith(...names: (string | undefined)[]): string[][] {
 }
 
 /**
+ * Ticks choices by their names in the lists of the extension, in place of the user. Returns what
+ * each list offers, as `name: description`. A list without anything closes by itself.
+ */
+export function tickWith(...names: (string[] | undefined)[]): string[][] {
+  const lists: string[][] = [];
+  Object.assign(vscode.window, {
+    async showQuickPick(offered: Promise<readonly vscode.QuickPickItem[]>) {
+      const choices = await offered;
+      lists.push(choices.map(({ label, description = '' }) => `${label}: ${description}`));
+      const ticked = choices.length === 0 ? undefined : names.shift();
+      return ticked && choices.filter(({ label }) => ticked.includes(label));
+    },
+  });
+  return lists;
+}
+
+/**
  * Types in the input boxes of the extension in place of the user. Returns what each box says of
  * the text that it receives: nothing when it accepts it as it is.
  */
