@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'preact/hooks';
+import { findSource } from '../src/core/comparison.ts';
 import type { Translate } from '../src/core/i18n.ts';
 import type { ComparedFile } from '../src/protocol.ts';
 import { Button, Icon } from './controls.tsx';
@@ -7,10 +8,16 @@ import { follow, goTo, type Selection } from './selection.ts';
 
 interface ComparedFilesProps {
   files: readonly ComparedFile[];
+  /** The side after the changes: a commit, or `WORKING_TREE`. */
+  after: string;
+  /** What the user calls the commits of the two sides. */
+  names: { before: string; after: string };
   /** The file where the user starts, if the list has it. Otherwise, the first one. */
   first?: string | undefined;
   /** When the user asks for the commits that changed a file. */
   onHistory: (path: string) => void;
+  /** When the user brings back a file as one of the sides has it, given by its name. */
+  onRestore: (path: string, name: string) => void;
   onOpen: (path: string, pin: boolean) => void;
   onOpenAll: () => void;
   t: Translate;
@@ -18,7 +25,14 @@ interface ComparedFilesProps {
 
 /** The files that differ between two sides. */
 export function ComparedFiles(props: ComparedFilesProps) {
-  const { files, first, onHistory, onOpen, onOpenAll, t } = props;
+  const { files, after, names, first, onHistory, onRestore, onOpen, onOpenAll, t } = props;
+  const nameSource = useCallback(
+    (file: ComparedFile) => {
+      const source = findSource(file, after);
+      return source && names[source];
+    },
+    [after, names.before, names.after],
+  );
   const [chosen, select] = useState<Selection | undefined>(() => {
     const paths = pathsOf(files);
     return first !== undefined && paths.includes(first)
@@ -28,29 +42,37 @@ export function ComparedFiles(props: ComparedFilesProps) {
   // Those on the disk can change while the user reads them.
   const selection = chosen && follow(chosen, pathsOf(files));
   const renderEnd = useCallback(
-    ({ lines, status }: ComparedFile, { tabIndex }: RowState) => {
+    (file: ComparedFile, { tabIndex }: RowState) => {
+      const { lines, status } = file;
+      const command = (name: string, icon: string, title: string) => (
+        <button
+          type="button"
+          class="icon"
+          title={title}
+          aria-label={title}
+          tabIndex={tabIndex}
+          data-command={name}
+        >
+          <Icon name={icon} />
+        </button>
+      );
+      const commit = nameSource(file);
       // Git knows nothing of a file that it does not track.
-      if (status === 'untracked') return false;
-      const history = t('fileHistory.title');
+      const isTracked = status !== 'untracked';
       return (
         <>
           <span role="gridcell" class="actions">
-            <button
-              type="button"
-              class="icon"
-              title={history}
-              aria-label={history}
-              tabIndex={tabIndex}
-              data-command="history"
-            >
-              <Icon name="history" />
-            </button>
+            {commit !== undefined &&
+              command('restore', 'desktop-download', t('restoreFile.title', { commit }))}
+            {isTracked && command('history', 'history', t('fileHistory.title'))}
           </span>
-          <span role="gridcell">{lines ? <Lines {...lines} t={t} /> : t('files.binary')}</span>
+          {isTracked && (
+            <span role="gridcell">{lines ? <Lines {...lines} t={t} /> : t('files.binary')}</span>
+          )}
         </>
       );
     },
-    [t],
+    [nameSource, t],
   );
   const describeEnd = useCallback(
     ({ lines, status }: ComparedFile) => {
@@ -84,7 +106,12 @@ export function ComparedFiles(props: ComparedFilesProps) {
       selection={selection}
       onSelect={select}
       onOpen={onOpen}
-      onCommand={(_, path) => onHistory(path)}
+      onCommand={(command, path) => {
+        const file = files.find((each) => each.path === path);
+        const name = file && nameSource(file);
+        if (command === 'history') onHistory(path);
+        else if (name !== undefined) onRestore(path, name);
+      }}
       renderEnd={renderEnd}
       describeEnd={describeEnd}
       t={t}

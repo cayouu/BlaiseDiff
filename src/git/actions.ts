@@ -375,7 +375,7 @@ const pathsOf = (changes: Changes) => changes.map(({ uri }) => uri.fsPath);
 const nameOf = (file: vscode.Uri) => basename(file.fsPath);
 
 /** The same for every spelling of a path, on the systems that ignore its case. */
-const keyOf = (file: vscode.Uri) =>
+export const keyOf = (file: vscode.Uri) =>
   process.platform === 'linux' ? file.toString() : file.toString().toLowerCase();
 
 function settingsOf(repository: GitRepository): vscode.WorkspaceConfiguration {

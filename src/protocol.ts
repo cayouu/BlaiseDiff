@@ -231,6 +231,7 @@ const isAction = isOneOf(
   'rebase',
   'renameBranch',
   'reset',
+  'restoreFile',
   'resume',
   'revert',
   'skip',
@@ -430,6 +431,14 @@ const webviewMessages = {
     /** What the user calls the two sides. Without `before`, the title only gives the other one. */
     names: isShape({ before: isOptional(isString), after: isString }),
     pin: isBoolean,
+  }),
+  /** Brings back on the disk a file that differs, as the side that `findSource` gives has it. */
+  restoreFile: isShape({
+    repository,
+    ...comparison,
+    path: isString,
+    /** What the user calls this side. */
+    name: isString,
   }),
   /** Opens the diffs of all the files that differ, in a single editor. */
   openAll: isShape({ repository, ...comparison, title: isString }),

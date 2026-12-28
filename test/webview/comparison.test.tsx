@@ -76,6 +76,19 @@ describe('two rows', () => {
     void receive(state({}));
     expect(answerAll()).toEqual([compare]);
   });
+
+  it('gives back its own file, and not one that only the disk has', () => {
+    const { answerAll } = openAnswered();
+    void click(row(3), { metaKey: true });
+    answerAll();
+    const restore = '[data-command="restore"]';
+    expect(document.querySelector(`.comparison [data-path="notes.txt"] ${restore}`)).toBeNull();
+    void click(find(`.comparison [data-path="README.md"] ${restore}`));
+    const name = hashOf(3).slice(0, 7);
+    expect(answerAll()).toEqual([
+      { type: 'restoreFile', repository, before: hashOf(3), after: disk, path: 'README.md', name },
+    ]);
+  });
 });
 
 describe('two branches', () => {
@@ -107,6 +120,17 @@ describe('two branches', () => {
     expect(answerAll()).toEqual([
       { type: 'openDiff', ...compared, path: 'src/cart/total.ts', names, pin: false },
       { type: 'openAll', ...compared, title: 'origin/main ↔ main' },
+    ]);
+  });
+
+  it('give back a file, with the name of the branch', () => {
+    const { answerAll } = openAnswered('two branches');
+    answerAll();
+    answerAll();
+    void click(find('.comparison [data-path] [data-command="restore"]'));
+    const compared = { repository, before: hashOf(2), after: hashOf(0) };
+    expect(answerAll()).toEqual([
+      { type: 'restoreFile', ...compared, path: 'src/cart/total.ts', name: 'main' },
     ]);
   });
 

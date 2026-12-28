@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { canBeSame, parseDifferences, type Difference } from '../../src/core/comparison.ts';
+import {
+  canBeSame,
+  findSource,
+  parseDifferences,
+  type Difference,
+} from '../../src/core/comparison.ts';
+import { WORKING_TREE } from '../../src/protocol.ts';
 
 const none = '0'.repeat(40);
 const old = '6ce15eeeb5c4720bed217adb1a3d5ff0a1a46418';
@@ -93,6 +99,21 @@ describe('parseDifferences', () => {
 
   it('finds nothing between two identical commits', () => {
     expect(parseDifferences('')).toEqual([]);
+  });
+});
+
+describe('findSource', () => {
+  it.each([
+    ['modified', 'after', 'before'],
+    ['renamed', 'after', 'before'],
+    ['added', 'after', undefined],
+    // In a stash: Git has it.
+    ['untracked', 'after', undefined],
+    // The commit no longer has it, and neither does the disk.
+    ['deleted', 'before', 'before'],
+  ] as const)('of a file that is %s', (status, ofCommit, ofDisk) => {
+    expect(findSource({ status }, recent)).toBe(ofCommit);
+    expect(findSource({ status }, WORKING_TREE)).toBe(ofDisk);
   });
 });
 

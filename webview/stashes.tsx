@@ -194,7 +194,12 @@ export function StashDetails(props: StashDetailsProps) {
       {comparison?.after === hash && comparison.before === base ? (
         <ComparedFiles
           files={comparison.files}
+          after={hash}
+          names={{ before: shorten(base), after: name }}
           onHistory={onHistory}
+          onRestore={(path, source) =>
+            post({ type: 'restoreFile', ...compared, path, name: source })
+          }
           onOpen={(path, pin) =>
             post({
               type: 'openDiff',

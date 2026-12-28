@@ -261,6 +261,16 @@ describe('a stash', () => {
     ]);
   });
 
+  it('gives back a single file, even one that Git did not track', () => {
+    const { answerAll } = openAnswered();
+    void show();
+    answerAll();
+    const path = 'src/cart/taxes.ts';
+    void click(find(`.details [data-path="${path}"] [data-command="restore"]`));
+    const compared = { repository, before: hashOf(0), after: lastStash };
+    expect(answerAll()).toEqual([{ type: 'restoreFile', ...compared, path, name: 'stash@{0}' }]);
+  });
+
   it('says why it cannot come back while there are conflicts', () => {
     openAnswered(scenarios['stashes during a merge']);
     void show();

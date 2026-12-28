@@ -1,5 +1,5 @@
 /** Reads what Git says with `--raw --numstat -z` of the files that differ. */
-import type { ComparedFile, FileStatus } from '../protocol.ts';
+import { WORKING_TREE, type ComparedFile, type FileStatus } from '../protocol.ts';
 
 /** A file as it is in a commit, or on the disk. */
 export interface Version {
@@ -18,6 +18,18 @@ export interface Difference {
   before: Version | undefined;
   /** Missing when the file was deleted. */
   after: Version | undefined;
+}
+
+/**
+ * The side whose version of a file the user can bring back on the disk: the one that they look at
+ * or, for a file that it no longer has, the other one. None when only the disk has the file.
+ */
+export function findSource(
+  { status }: Pick<ComparedFile, 'status'>,
+  after: string,
+): 'before' | 'after' | undefined {
+  if (after !== WORKING_TREE) return status === 'deleted' ? 'before' : 'after';
+  return status === 'added' || status === 'untracked' ? undefined : 'before';
 }
 
 const statuses: Readonly<Record<string, FileStatus>> = {

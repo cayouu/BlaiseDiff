@@ -159,8 +159,11 @@ export function Details(props: DetailsProps) {
         <ComparedFiles
           key={before}
           files={comparison.files}
+          after={hash}
+          names={{ before: shorten(before ?? ''), after: shorten(hash) }}
           first={sought}
           onHistory={onHistory}
+          onRestore={(path, name) => post({ type: 'restoreFile', ...comparedTo, path, name })}
           onOpen={(path, pin) => post({ type: 'openDiff', ...comparedTo, path, names, pin })}
           onOpenAll={() =>
             post({ type: 'openAll', ...comparedTo, title: `${shorten(hash)} ${subject}` })
