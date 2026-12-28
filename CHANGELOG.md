@@ -8,6 +8,7 @@
 - **New, a [guide](https://github.com/cayouu/BlaiseDiff/blob/main/docs/guide.md)**: everything that BlaiseDiff does, step by step, with pictures.
 - BlaiseDiff is now on [Open VSX](https://open-vsx.org/extension/blaise-aftiss/blaisediff) too, for the editors made from VS Code.
 - On Windows and macOS, a new branch or tag whose name only differs from another one by its case is refused while you type: Git cannot keep both there.
+- Fixed, on Windows: an action could fail, and say that the remote cannot be reached, when VS Code was writing the settings of the repository at the same moment. BlaiseDiff now tries again.
 
 ## 1.2.1 - 2026-12-27
 

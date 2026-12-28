@@ -27,6 +27,8 @@ const reasons: readonly [RegExp, NonNullable<Problem['reason']>][] = [
     'authentication',
   ],
   [/NoRemoteFound|Repository not found|repository '.+' not found/, 'remoteNotFound'],
+  // The settings of the repository, which another program is writing: see `retryUnreadable`.
+  [/while reading the configuration files/, 'locked'],
   [/unable to access|Could not read from remote repository/, 'unreachable'],
   [/couldn't find remote ref|no such ref was fetched/i, 'remoteBranchMissing'],
   [

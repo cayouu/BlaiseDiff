@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
+import { retryUnreadable } from '../../src/git/run.ts';
 
 interface Commit {
   /** Name of the commit in its fixture, for `parents` and `detachedAt`. */
@@ -282,7 +283,10 @@ export async function createRepository(name: FixtureName, directory: string): Pr
 const dateOf = (index: number) => `${Date.UTC(2026, 0, 5, 9) / 1000 + index * 3600} +0100`;
 
 /** Runs Git without the settings of the user nor those of the machine. */
-export async function git(
+export const git = (...given: Parameters<typeof runOnce>) =>
+  retryUnreadable(() => runOnce(...given));
+
+async function runOnce(
   directory: string,
   args: readonly string[],
   input: string | Buffer = '',

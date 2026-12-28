@@ -21,6 +21,10 @@ describe('explain', () => {
       'git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.',
     ],
     [
+      'locked',
+      "warning: unable to access '.git/config': Permission denied\nfatal: unknown error occurred while reading the configuration files",
+    ],
+    [
       'remoteNotFound',
       "remote: Repository not found.\nfatal: repository 'https://github.com/example/shop.git/' not found",
     ],
