@@ -120,6 +120,7 @@
   "deleteTag.question": "タグ「{name}」を削除しますか?",
   "deleteTag.detail": "自分のリポジトリからのみ削除されます。プッシュ済みの場合、リモートには残ります。",
   "deleteBranch.name": "ブランチを削除…",
+  "deleteBranch.current": "現在のブランチです。先に別のブランチをチェックアウトしてください",
   "deleteBranch.question": "ブランチ「{name}」を削除しますか?",
   "deleteBranch.detail": "自分のリポジトリからのみ削除されます。発行済みの場合、リモートには残ります。",
   "deleteRef.lost": {

@@ -284,10 +284,16 @@ describe('the menu of a branch or of a tag', () => {
     expect(menuItems()).toEqual(['Copy the name', 'Delete the tag…']);
   });
 
-  it('neither checks out nor deletes the current branch', () => {
-    openQuiet();
+  it('says why the user cannot delete the current branch', () => {
+    const { takeAsked } = openQuiet();
     void rightClick(label(1, 'main'));
-    expect(menuItems()).toEqual(['Show only this branch', 'Copy the name']);
+    expect(menuItems()).toEqual(['Show only this branch', 'Copy the name', 'Delete the branch…']);
+    const remove = menuItem('Delete the branch…');
+    expect(isDisabled(remove)).toBe(true);
+    expect(reasonOf(remove)).toBe('This is your current branch: go to another one first');
+    void click(remove);
+    expect(takeAsked()).toEqual([]);
+    expect(isMenuOpen()).toBe(true);
   });
 
   it('compares it with the current branch, or with the commit when HEAD is detached', () => {

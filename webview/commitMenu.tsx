@@ -323,12 +323,14 @@ function describeRef({ kind, name }: RefLabel, props: CommitMenuProps): MenuSect
       onPress: () => post({ type: 'pushTag', repository: id, ref }),
     });
   }
-  if (kind === 'tag' || kind === 'branch') {
+  if (kind !== 'remoteBranch') {
     const type = kind === 'tag' ? 'deleteTag' : 'deleteBranch';
+    const isCurrent = kind === 'currentBranch';
     items.push({
       name: t(`${type}.name`),
       icon: 'trash',
-      disabled: isBusy,
+      disabled: isBusy || isCurrent,
+      reason: isCurrent ? t('deleteBranch.current') : undefined,
       onPress: () => post({ type, repository: id, ref }),
     });
   }

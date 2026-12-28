@@ -123,6 +123,7 @@
   "deleteTag.question": "Delete the tag “{name}”?",
   "deleteTag.detail": "Only in your repository: if you pushed it, the remote keeps it.",
   "deleteBranch.name": "Delete the branch…",
+  "deleteBranch.current": "This is your current branch: go to another one first",
   "deleteBranch.question": "Delete the branch “{name}”?",
   "deleteBranch.detail": "Only in your repository: if you published it, the remote keeps it.",
   "deleteRef.lost": {

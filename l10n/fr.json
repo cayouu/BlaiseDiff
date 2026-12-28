@@ -126,6 +126,7 @@
   "deleteTag.question": "Supprimer le tag « {name} » ?",
   "deleteTag.detail": "Seulement dans votre dépôt : si vous l’avez poussé, le dépôt distant le garde.",
   "deleteBranch.name": "Supprimer la branche…",
+  "deleteBranch.current": "C’est la branche courante : passez d’abord sur une autre",
   "deleteBranch.question": "Supprimer la branche « {name} » ?",
   "deleteBranch.detail": "Seulement dans votre dépôt : si vous l’avez publiée, le dépôt distant la garde.",
   "deleteRef.lost": {

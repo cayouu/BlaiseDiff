@@ -120,6 +120,7 @@
   "deleteTag.question": "要删除标记“{name}”吗？",
   "deleteTag.detail": "仅从你的存储库中删除：如果已推送，远程仍会保留它。",
   "deleteBranch.name": "删除分支…",
+  "deleteBranch.current": "这是当前分支：请先签出其他分支",
   "deleteBranch.question": "要删除分支“{name}”吗？",
   "deleteBranch.detail": "仅从你的存储库中删除：如果已发布，远程仍会保留它。",
   "deleteRef.lost": {
