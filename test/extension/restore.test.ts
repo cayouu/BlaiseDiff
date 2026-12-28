@@ -128,7 +128,7 @@ suite('A file brought back', () => {
     await restore('main');
     await eventually(() => {
       assert.equal(page.problem?.action, 'restoreFile');
-      assert.match(page.problem.details, /cart\.js is in the way/);
+      assert.match(page.problem.details, /There is a folder named cart\.js/);
     });
     assert.equal(await read('cart.js/kept.txt'), 'Kept\n');
   });

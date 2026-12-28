@@ -25,7 +25,8 @@ export async function restoreFile(
     return;
   }
   const obstacle = await findObstacle(root, path);
-  if (obstacle !== undefined) throw new Error(`${obstacle} is in the way of ${path}.`);
+  if (obstacle === path) throw new Error(`There is a folder named ${path}.`);
+  if (obstacle !== undefined) throw new Error(`${obstacle} is not a folder.`);
 
   const file = keyOf(vscode.Uri.joinPath(repository.rootUri, path));
   const unsaved = vscode.workspace.textDocuments.find(
