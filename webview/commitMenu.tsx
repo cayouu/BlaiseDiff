@@ -323,6 +323,17 @@ function describeRef({ kind, name }: RefLabel, props: CommitMenuProps): MenuSect
       onPress: () => post({ type: 'pushTag', repository: id, ref }),
     });
   }
+  if (kind === 'currentBranch' || kind === 'branch') {
+    // Git refuses it for the branch that it rebases, and the page does not know which one it is.
+    const isMoving = repository.operation === 'rebase';
+    items.push({
+      name: t('renameBranch.name'),
+      icon: 'edit',
+      disabled: isBusy || isMoving,
+      reason: isMoving ? t('operation.first') : undefined,
+      onPress: () => post({ type: 'renameBranch', repository: id, ref }),
+    });
+  }
   if (kind !== 'remoteBranch') {
     const type = kind === 'tag' ? 'deleteTag' : 'deleteBranch';
     const isCurrent = kind === 'currentBranch';

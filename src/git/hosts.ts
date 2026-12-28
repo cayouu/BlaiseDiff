@@ -1,6 +1,6 @@
 /** Opens the web pages that a host has about a repository, in the browser of the user. */
 import * as vscode from 'vscode';
-import { isBaseBranch } from '../core/branches.ts';
+import { isBaseBranch, nameAtHome } from '../core/branches.ts';
 import { commitPage, nameOf, requestPage } from '../core/hosts.ts';
 import type { Translate } from '../core/i18n.ts';
 import { shorten } from './actions.ts';
@@ -50,8 +50,8 @@ export async function offerRequest(
     t(project.host === 'gitlab' ? 'host.mergeRequest' : 'host.pullRequest'),
   );
   if (answer === undefined) return;
-  const target = base?.replace(/^refs\/(heads|remotes\/[^/]+)\//, '');
-  await open(requestPage(project, branch, target ?? 'master'));
+  const target = base === undefined ? 'master' : nameAtHome(base);
+  await open(requestPage(project, branch, target));
 }
 
 /**

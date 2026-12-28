@@ -1,6 +1,7 @@
 /** What the user can do to a repository from the tab, with the questions that it raises. */
 import { basename } from 'node:path';
 import * as vscode from 'vscode';
+import { cleanName, isSame } from '../core/branches.ts';
 import { parseRefs, REF_FORMAT, type Ref } from '../core/history.ts';
 import type { Translate } from '../core/i18n.ts';
 import type { Draft, Stash } from '../protocol.ts';
@@ -317,32 +318,42 @@ export async function createBranch(
   commit: string,
   t: Translate,
 ): Promise<void> {
-  const name = await askName('branch', await readRefs(git, 'refs/heads'), commit, t);
+  const prompt = t('branch.prompt', { commit: shorten(commit) });
+  const name = await askName('branch', await readRefs(git, 'refs/heads'), prompt, t);
   if (name !== undefined) await repository.createBranch(name, true, commit);
 }
 
-/** Asks for a name that none of these branches or tags has. Missing when the user gives up. */
+/** Whether Git finds a branch or a tag under a name that only differs by its case. */
+export const ignoresCase = process.platform !== 'linux';
+
+/**
+ * Asks for a name that none of these branches or tags has. Missing when the user gives up, or keeps
+ * the `current` one.
+ */
 export async function askName(
   kind: 'branch' | 'tag',
   others: readonly Ref[],
-  commit: string,
+  prompt: string,
   t: Translate,
+  current?: string,
 ): Promise<string | undefined> {
-  const taken = new Set(others.map(({ label }) => label.name));
-  // Like VS Code: Git refuses the spaces.
-  const clean = (typed: string) => typed.trim().replace(/\s+/g, '-');
+  const names = others.map(({ label }) => label.name);
+  const clean = (typed: string) => cleanName(typed, names, ignoresCase);
   const typed = await vscode.window.showInputBox({
-    prompt: t(`${kind}.prompt`, { commit: shorten(commit) }),
+    prompt,
     placeHolder: t(`${kind}.placeholder`),
+    ...(current !== undefined && { value: current }),
     validateInput(value) {
       const name = clean(value);
-      if (taken.has(name)) return t(`${kind}.taken`, { name });
+      const taken = names.find((each) => isSame(each, name, ignoresCase));
+      if (taken !== undefined) return t(`${kind}.taken`, { name: taken });
       if (name === value) return undefined;
       const severity = vscode.InputBoxValidationSeverity.Info;
       return { message: t(`${kind}.cleaned`, { name }), severity };
     },
   });
-  return clean(typed ?? '') || undefined;
+  const name = clean(typed ?? '');
+  return name === '' || name === current ? undefined : name;
 }
 
 export const shorten = (hash: string) => hash.slice(0, 7);

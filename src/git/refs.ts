@@ -1,11 +1,14 @@
 /** What the user can do to the branches and the tags of a repository from the tab. */
 import * as vscode from 'vscode';
 import type { Translate } from '../core/i18n.ts';
-import { ask, askName, chooseRemote, findRef, readRefs, shorten } from './actions.ts';
+import { isSame, nameAtHome } from '../core/branches.ts';
+import { ask, askName, chooseRemote, findRef, ignoresCase, readRefs, shorten } from './actions.ts';
 import { describeHead } from './changes.ts';
 import { countLost, isAncestor } from './commits.ts';
 import type { GitRepository } from './gitExtension.ts';
 import { hasConflicts } from './problems.ts';
+import { readBase } from './push.ts';
+import type { Tools } from './replay.ts';
 import type { Git } from './run.ts';
 
 /** Merges a branch into the current one, or into the current commit when HEAD is detached. */
@@ -58,6 +61,49 @@ export async function deleteRef(
   else await repository.deleteBranch(name, true);
 }
 
+/**
+ * Gives a local branch another name, which the user types. The remote keeps its own, and the branch
+ * still follows it. `onRename` receives both full names before Git moves the branch, then the other
+ * way round if Git refuses: what shows this branch can go on with it.
+ */
+export async function renameBranch(
+  repository: GitRepository,
+  { git, write, t }: Tools,
+  ref: string,
+  onRename: (from: string, to: string) => void,
+): Promise<void> {
+  const refs = await readRefs(git, 'refs/heads', 'refs/remotes');
+  const { label, upstream } = findRef(refs, ref);
+  const { name } = label;
+  // The remote may have lost the branch since, and another local one can be followed too.
+  const published = refs.find((each) => each.ref === upstream && each.label.kind === 'remoteBranch')
+    ?.label.name;
+  const prompt =
+    published === undefined
+      ? t('renameBranch.prompt', { name })
+      : t('renameBranch.published', { name, upstream: published });
+  const others = refs.filter((each) => each.label.kind !== 'remoteBranch' && each.ref !== ref);
+  const wanted = await askName('branch', others, prompt, t, name);
+  if (wanted === undefined) return;
+
+  const base = await readBase(repository, git);
+  if (base !== undefined && nameAtHome(base) === name) {
+    const question = t('renameBranch.baseQuestion', { name, wanted });
+    const detail = t('renameBranch.baseDetail');
+    if ((await ask(question, detail, t('renameBranch.confirm'))) === undefined) return;
+  }
+  // Where the files ignore case, Git takes the branch itself for another one that has this name.
+  const force = ignoresCase && isSame(name, wanted, ignoresCase) ? ['--force'] : [];
+  const renamed = `refs/heads/${wanted}`;
+  onRename(ref, renamed);
+  try {
+    await write(['branch', '--move', ...force, '--', name, wanted]);
+  } catch (error) {
+    onRename(renamed, ref);
+    throw error;
+  }
+}
+
 /** Creates a tag on a commit, with the name and the message that the user gives. */
 export async function createTag(
   repository: GitRepository,
@@ -65,7 +111,8 @@ export async function createTag(
   commit: string,
   t: Translate,
 ): Promise<void> {
-  const name = await askName('tag', await readRefs(git, 'refs/tags'), commit, t);
+  const prompt = t('tag.prompt', { commit: shorten(commit) });
+  const name = await askName('tag', await readRefs(git, 'refs/tags'), prompt, t);
   if (name === undefined) return;
   const message = await vscode.window.showInputBox({
     prompt: t('tag.messagePrompt', { name }),

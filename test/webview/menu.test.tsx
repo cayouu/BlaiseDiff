@@ -268,6 +268,30 @@ describe('the menu of a branch or of a tag', () => {
     expect(reasonOf(merge)).toBe('Finish or abort the operation in progress first');
   });
 
+  it('renames a local one, the current one too, but not during a rebase', () => {
+    const { takeAsked, receive } = openQuiet();
+    const rename = 'Rename the branch…';
+    void rightClick(label(1, 'main'));
+    void click(menuItem(rename));
+    void rightClick(label(5, 'feature/export'));
+    void click(menuItem(rename));
+    expect(takeAsked()).toEqual([
+      { type: 'renameBranch', repository, ref: 'refs/heads/main' },
+      { type: 'renameBranch', repository, ref: 'refs/heads/feature/export' },
+    ]);
+    void rightClick(label(5, 'origin/feature/export'));
+    expect(menuItems()).not.toContain(rename);
+    void press('Escape');
+
+    // A merge leaves the branches where they are.
+    void receive(state({ operation: 'merge' }));
+    void rightClick(label(5, 'feature/export'));
+    expect(isDisabled(menuItem(rename))).toBe(false);
+    void receive(state({ operation: 'rebase', branch: undefined }));
+    expect(isDisabled(menuItem(rename))).toBe(true);
+    expect(reasonOf(menuItem(rename))).toBe('Finish or abort the operation in progress first');
+  });
+
   it('pushes or deletes a tag', () => {
     const { takeAsked, receive } = openQuiet();
     const target = { repository, ref: 'refs/tags/v1.0' };
@@ -287,7 +311,9 @@ describe('the menu of a branch or of a tag', () => {
   it('says why the user cannot delete the current branch', () => {
     const { takeAsked } = openQuiet();
     void rightClick(label(1, 'main'));
-    expect(menuItems()).toEqual(['Show only this branch', 'Copy the name', 'Delete the branch…']);
+    expect(menuItems()).toEqual([
+      ...['Show only this branch', 'Copy the name', 'Rename the branch…', 'Delete the branch…'],
+    ]);
     const remove = menuItem('Delete the branch…');
     expect(isDisabled(remove)).toBe(true);
     expect(reasonOf(remove)).toBe('This is your current branch: go to another one first');

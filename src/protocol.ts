@@ -225,6 +225,7 @@ const isAction = isOneOf(
   'push',
   'pushTag',
   'rebase',
+  'renameBranch',
   'reset',
   'resume',
   'revert',
@@ -373,6 +374,8 @@ const webviewMessages = {
   createBranch: isShape({ repository, commit: isHash }),
   /** The same for a tag. */
   createTag: isShape({ repository, commit: isHash }),
+  /** Gives a local branch, by its `ref`, another name: the extension asks for it. */
+  renameBranch: isShape({ repository, ref: isString }),
   deleteBranch: isShape({ repository, ref: isString }),
   deleteTag: isShape({ repository, ref: isString }),
   /** Sends a tag to the remote. */

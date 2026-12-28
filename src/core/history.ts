@@ -7,10 +7,13 @@ export interface Ref {
   ref: string;
   commit: string;
   label: Label;
+  /** The full name of the branch that this one follows, if any. */
+  upstream?: string | undefined;
 }
 
 /** What to ask `git for-each-ref` for. */
-export const REF_FORMAT = '%(refname)%00%(objectname)%00%(*objectname)%00%(HEAD)%00%(symref)';
+export const REF_FORMAT =
+  '%(refname)%00%(objectname)%00%(*objectname)%00%(HEAD)%00%(symref)%00%(upstream)';
 
 const folders = [
   ['refs/heads/', 'branch'],
@@ -21,7 +24,7 @@ const folders = [
 export function parseRefs(output: string): Ref[] {
   const refs: Ref[] = [];
   for (const line of output.split('\n')) {
-    const [ref = '', object = '', tagged = '', head, target] = line.split('\0');
+    const [ref = '', object = '', tagged = '', head, target, upstream] = line.split('\0');
     const folder = folders.find(([start]) => ref.startsWith(start));
     // `origin/HEAD` is another name of a branch that is already there.
     if (!folder || target !== '') continue;
@@ -31,6 +34,7 @@ export function parseRefs(output: string): Ref[] {
       // An annotated tag is an object of its own, which leads to the commit.
       commit: tagged || object,
       label: { kind: head === '*' ? 'currentBranch' : kind, name: ref.slice(start.length) },
+      upstream: upstream === '' ? undefined : upstream,
     });
   }
   return refs;

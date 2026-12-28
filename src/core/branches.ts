@@ -30,6 +30,9 @@ export function findBase(
   return found?.ref;
 }
 
+/** The name of a branch in its own repository: `main` for `refs/remotes/origin/main`. */
+export const nameAtHome = (ref: string) => ref.replace(/^refs\/(heads|remotes\/[^/]+)\//, '');
+
 /** Whether the user is on this branch, or on one that they push to it. */
 export function isBaseBranch(
   { branch, upstream }: Pick<Repository, 'branch' | 'upstream'>,
@@ -38,3 +41,24 @@ export function isBaseBranch(
   if (base === undefined || branch === undefined) return false;
   return base === `refs/heads/${branch}` || base === `refs/remotes/${upstream?.name}`;
 }
+
+/**
+ * The name that a branch or a tag gets when the user types this one. Like VS Code, without the
+ * spaces, which Git refuses. Where the files ignore case, Git would write `Feature/x` in the folder
+ * of `feature/y`, then no longer find it: the name takes the case of the folder that is there.
+ */
+export function cleanName(typed: string, others: readonly string[], ignoresCase: boolean): string {
+  const name = typed.trim().replace(/\s+/g, '-');
+  if (!ignoresCase) return name;
+  // The deepest folder first: the ones above it then have the right case too.
+  for (let end = name.lastIndexOf('/'); end > 0; end = name.lastIndexOf('/', end - 1)) {
+    const folder = name.slice(0, end + 1);
+    const other = others.find((each) => isSame(each.slice(0, end + 1), folder, ignoresCase));
+    if (other !== undefined) return other.slice(0, end + 1) + name.slice(end + 1);
+  }
+  return name;
+}
+
+/** Whether two names are the same for Git, which keeps each one in a file. */
+export const isSame = (one: string, other: string, ignoresCase: boolean) =>
+  one === other || (ignoresCase && one.toLowerCase() === other.toLowerCase());

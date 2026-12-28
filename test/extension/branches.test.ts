@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { FixtureName } from '../fixtures/repositories.ts';
 import {
   answerWith,
   chooseWith,
   eventually,
+  fillBoxes,
   letUserAnswer,
   openProject,
   Page,
@@ -149,6 +151,142 @@ suite('From the menu', () => {
 
       page.ask({ type: 'deleteBranch', repository, ref: search });
       await eventually(() => assert.equal(page.problem?.reason, 'refGone'));
+    });
+  });
+
+  suite('the name of a branch', () => {
+    const search = 'refs/heads/feature/search';
+    const rename = (ref: string) => page.ask({ type: 'renameBranch', repository, ref });
+    const names = () => refs('refs/heads').then((all) => all.map((ref) => ref.slice(11)).join(' '));
+    const isNamed = (expected: string) =>
+      eventually(async () => assert.equal(await names(), expected));
+    /** The boxes that the extension opens, which receive these texts. */
+    const boxes = (...texts: (string | undefined)[]) => {
+      const opened: string[] = [];
+      fillBoxes(texts, ({ prompt, value, remark }) =>
+        opened.push([prompt, value, remark].filter(Boolean).join(' | ')),
+      );
+      return opened;
+    };
+
+    test('is the one that the user types, unless another branch has it', async () => {
+      await open('merge');
+      const commit = await hashOf(search);
+      const opened = boxes(undefined, 'feature/search', 'my search', 'main');
+      const box = 'New name of “feature/search” | feature/search';
+      // The user gives up, then keeps the name.
+      rename(search);
+      rename(search);
+      await eventually(() => assert.deepEqual(opened, [box, box]));
+      await isIdle();
+      assert.equal(await names(), 'feature/export feature/search main');
+
+      rename(search);
+      await isNamed('feature/export main my-search');
+      assert.equal(opened[2], `${box} | The branch will be named “my-search”.`);
+      assert.equal(await hashOf('my-search'), commit);
+      await eventually(() => {
+        const labels = page.state.history?.commits.flatMap((each) => each.labels) ?? [];
+        assert.ok(labels.some(({ kind, name }) => kind === 'branch' && name === 'my-search'));
+      });
+      await isIdle();
+
+      // VS Code keeps the box open for a name that is taken, which the test cannot do.
+      rename('refs/heads/my-search');
+      await eventually(() => assert.equal(page.problem?.action, 'renameBranch'));
+      assert.match(opened[3] ?? '', /A branch named “main” already exists\.$/);
+      assert.equal(await names(), 'feature/export main my-search');
+      rename(search);
+      await eventually(() => assert.equal(page.problem?.reason, 'refGone'));
+    });
+
+    test('changes for the one that the others are merged into once the user agrees', async () => {
+      await open('merge');
+      const opened = boxes('trunk', 'trunk');
+      const questions = answerWith(undefined, 'Rename');
+      const main = 'refs/heads/main';
+      const question = 'Rename “main”, which the others are merged into, to “trunk”?';
+      rename(main);
+      await asks(questions, question);
+      await isIdle();
+      assert.equal(page.shown?.branch, 'main');
+      assert.deepEqual(opened, [
+        'New name of “main”. The remote keeps “origin/main”, and your pushes still go there. | main',
+      ]);
+
+      rename(main);
+      await asks(questions, question, question);
+      await eventually(() => {
+        assert.equal(page.shown?.branch, 'trunk');
+        assert.equal(page.shown.upstream?.name, 'origin/main');
+      });
+
+      // As the box said.
+      await project.write('README.md', '# The shop\n');
+      await project.run('commit', '--quiet', '--all', '--message=Mine');
+      await project.refresh();
+      await eventually(() => assert.equal(page.shown?.upstream?.ahead, 1));
+      page.ask({ type: 'push', repository });
+      await eventually(() => assert.equal(page.shown?.upstream?.ahead, 0));
+      await isIdle();
+      const remote = ['--git-dir', project.remote];
+      assert.equal(await project.run(...remote, 'log', '-1', '--format=%s', 'main'), 'Mine');
+      assert.equal(await project.run(...remote, 'branch', '--list', 'trunk'), '');
+    });
+
+    test('can change by its case alone', async () => {
+      await open('merge');
+      answerWith('Rename');
+      const opened = boxes('Main', 'feature/Search', 'Feature/Search');
+      rename('refs/heads/main');
+      await eventually(() => assert.equal(page.shown?.branch, 'Main'));
+      rename(search);
+      await isNamed('Main feature/Search feature/export');
+
+      // Where the files ignore case, Git would put it in the folder of the other one all the same.
+      rename('refs/heads/feature/Search');
+      await eventually(() => assert.equal(opened.length, 3));
+      await isIdle();
+      const [names, remark] =
+        process.platform === 'linux'
+          ? ['Feature/Search Main feature/export', /Search$/]
+          : ['Main feature/Search feature/export', /The branch will be named “feature\/Search”\.$/];
+      await isNamed(names);
+      assert.match(opened[2] ?? '', remark);
+    });
+
+    test('changes in the other folder where the user works on it', async () => {
+      await open('merge');
+      const tree = join(project.directory, '..', 'repository-tree');
+      await project.run('worktree', 'add', '--quiet', tree, 'feature/search');
+      boxes('feature/find');
+      rename(search);
+      await isNamed('feature/export feature/find main');
+      await isIdle();
+      assert.equal(await project.run('-C', tree, 'branch', '--show-current'), 'feature/find');
+    });
+
+    test('changes without bringing back the branches that the user does not want', async () => {
+      await open('merge');
+      page.ask({ type: 'filter', repository, branch: search });
+      const isAlone = (ref: string) =>
+        eventually(() => {
+          assert.equal(page.state.branches?.shown, ref);
+          assert.equal(page.state.history?.commits[0]?.subject, 'Add the search');
+        });
+      await isAlone(search);
+      const count = page.state.history?.commits.length;
+      const { length } = page.received;
+      // Git refuses the first name.
+      boxes('a..b', 'feature/find');
+      rename(search);
+      await eventually(() => assert.equal(page.problem?.action, 'renameBranch'));
+      rename(search);
+      await isAlone('refs/heads/feature/find');
+      await isIdle();
+      const sent = page.received.slice(length);
+      const counts = sent.flatMap((each) => (each.type === 'history' ? [each.commits.length] : []));
+      assert.deepEqual(new Set(counts), new Set([count]));
     });
   });
 

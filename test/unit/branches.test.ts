@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { hashOf } from '../../bench/page/commits.ts';
-import { findBase, isBaseBranch, listBranches } from '../../src/core/branches.ts';
+import {
+  cleanName,
+  findBase,
+  isBaseBranch,
+  isSame,
+  listBranches,
+  nameAtHome,
+} from '../../src/core/branches.ts';
 import type { Ref } from '../../src/core/history.ts';
 
 const commit = hashOf(1);
@@ -54,6 +61,42 @@ describe('findBase', () => {
     expect(findBase(branches.slice(0, 2), '', undefined)).toBe('refs/heads/main');
     expect(findBase(branches.slice(0, 1), '', undefined)).toBeUndefined();
   });
+});
+
+it.each([
+  ['refs/heads/feature/shop', 'feature/shop'],
+  ['refs/remotes/origin/feature/shop', 'feature/shop'],
+  ['refs/remotes/origin/main', 'main'],
+])('finds the name of %s in its own repository', (full, expected) => {
+  expect(nameAtHome(full)).toBe(expected);
+});
+
+describe('cleanName', () => {
+  const others = ['main', 'Feature/Cart/total', 'feature/export', 'docs'];
+
+  it('replaces the spaces, which Git refuses', () => {
+    expect(cleanName('  my new  branch ', others, false)).toBe('my-new-branch');
+  });
+
+  it.each([
+    // The same folder, whatever the user typed, but the name that they want.
+    ['FEATURE/Shop', 'Feature/Shop'],
+    ['feature/cart/Shop', 'Feature/Cart/Shop'],
+    ['feature/other/Shop', 'Feature/other/Shop'],
+    // A branch is not a folder.
+    ['Docs/shop', 'Docs/shop'],
+    ['Main', 'Main'],
+    ['shop', 'shop'],
+  ])('puts %s with the others where the files ignore case', (typed, expected) => {
+    expect(cleanName(typed, others, true)).toBe(expected);
+    expect(cleanName(typed, others, false)).toBe(typed);
+  });
+});
+
+it('only takes two cases for the same name where the files ignore it', () => {
+  expect(isSame('Shop', 'shop', true)).toBe(true);
+  expect(isSame('Shop', 'shop', false)).toBe(false);
+  expect(isSame('shop', 'shops', true)).toBe(false);
 });
 
 describe('isBaseBranch', () => {
