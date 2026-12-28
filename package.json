@@ -25,7 +25,6 @@
     "diff",
     "graph",
     "history",
-    "log",
     "commit",
     "branch",
     "compare",
@@ -49,7 +48,8 @@
     "分支",
     "差异",
     "历史记录",
-    "储藏"
+    "储藏",
+    "español"
   ],
   "engines": {
     "node": ">=24.5",

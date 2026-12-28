@@ -65,5 +65,7 @@ function addSettings(userData) {
 export default defineConfig([
   inLanguage('en', 'dist/test/*.test.cjs'),
   // The other tests read and answer questions in English.
-  ...['fr', 'ja', 'zh-cn'].map((language) => inLanguage(language, 'dist/test/extension.test.cjs')),
+  ...['es', 'fr', 'ja', 'zh-cn'].map((language) =>
+    inLanguage(language, 'dist/test/extension.test.cjs'),
+  ),
 ]);

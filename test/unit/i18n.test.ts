@@ -7,6 +7,10 @@ describe('resolveLocale', () => {
     ['fr', 'fr'],
     ['fr-CA', 'fr'],
     ['FR', 'fr'],
+    ['es', 'es'],
+    // Latin America has the same texts.
+    ['es-419', 'es'],
+    ['es-MX', 'es'],
     ['ja', 'ja'],
     ['ja-JP', 'ja'],
     // What VS Code says for simplified Chinese, then for the traditional one.
@@ -38,6 +42,11 @@ describe('createTranslator', () => {
     expect(fr('delete.files', { count: 1 })).toBe('Supprimer 1 fichier\u202f?');
     expect(fr('delete.files', { count: 2 })).toBe('Supprimer 2 fichiers\u202f?');
 
+    const es = createTranslator('es');
+    expect(es('delete.files', { count: 0 })).toBe('¿Desea eliminar 0 archivos?');
+    expect(es('delete.files', { count: 1 })).toBe('¿Desea eliminar 1 archivo?');
+    expect(es('delete.files', { count: 2 })).toBe('¿Desea eliminar 2 archivos?');
+
     // Japanese and Chinese have one form for every number.
     const ja = createTranslator('ja');
     expect(ja('delete.files', { count: 1 })).toBe('1 個のファイルを削除しますか?');
@@ -53,6 +62,9 @@ describe('createTranslator', () => {
     expect(fr('delete.files', { count: 1_000_000 })).toBe(
       'Supprimer 1\u202f000\u202f000 de fichiers\u202f?',
     );
+
+    const es = createTranslator('es');
+    expect(es('delete.files', { count: 1_000_000 })).toBe('¿Desea eliminar 1.000.000 de archivos?');
   });
 
   it('leaves the text that it inserts as it is', () => {
